@@ -57,8 +57,29 @@ final class PageIntegration {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_shortcodes_and_blocks' ) );
+		add_action( 'template_redirect', array( $this, 'prevent_portal_caching' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_assets' ), 30 );
 		add_filter( 'render_block', array( $this, 'bridge_theme_patterns' ), 10, 2 );
+	}
+
+	/**
+	 * Send strict no-cache headers on Client Portal routes so logged-out users
+	 * cannot view authenticated dashboard snapshots via browser history or page cache.
+	 */
+	public function prevent_portal_caching(): void {
+		if ( ! $this->is_portal_page_request() ) {
+			return;
+		}
+
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
+		}
+
+		nocache_headers();
+		if ( ! headers_sent() ) {
+			header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
+			header( 'Pragma: no-cache' );
+		}
 	}
 
 	/**
@@ -210,6 +231,27 @@ final class PageIntegration {
 		$this->assets_needed = true;
 		wp_enqueue_style( 'archondigital-portal-style' );
 		wp_enqueue_script( 'archondigital-portal-script' );
+	}
+
+	/**
+	 * Detect whether current request is specifically the Client Portal page.
+	 */
+	private function is_portal_page_request(): bool {
+		if ( is_page( 'client-portal' ) ) {
+			return true;
+		}
+
+		$post = get_post();
+		if ( $post instanceof \WP_Post ) {
+			if ( has_shortcode( $post->post_content, 'archondigital_client_portal' ) ) {
+				return true;
+			}
+			if ( function_exists( 'has_block' ) && has_block( 'archondigital/client-portal', $post ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

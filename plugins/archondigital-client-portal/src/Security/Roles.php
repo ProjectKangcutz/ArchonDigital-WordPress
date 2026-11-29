@@ -114,6 +114,16 @@ final class Roles {
 			return;
 		}
 
+		global $pagenow;
+		$script_name = isset( $_SERVER['SCRIPT_NAME'] ) ? basename( sanitize_text_field( wp_unslash( (string) $_SERVER['SCRIPT_NAME'] ) ) ) : '';
+		if ( 'admin-post.php' === $pagenow || 'admin-post.php' === $script_name ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Action routing gate; each handler validates its own nonce and capabilities.
+			$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['action'] ) ) : '';
+			if ( 0 === strpos( $action, 'ad_portal_' ) ) {
+				return;
+			}
+		}
+
 		if ( self::is_portal_client_only() ) {
 			wp_safe_redirect( PortalHelpers::get_portal_url() );
 			exit;

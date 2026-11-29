@@ -71,8 +71,6 @@ final class DashboardViews {
 		$unread_notifs  = $this->notifications->count_unread( $user_id );
 		$flash          = PortalHelpers::consume_flash( 'portal_' . $user_id );
 
-		$logout_url = wp_nonce_url( admin_url( 'admin-post.php?action=ad_portal_logout' ), 'ad_portal_logout' );
-
 		$nav_items = array(
 			'overview'      => __( 'Ringkasan', 'archondigital-client-portal' ),
 			'briefs'        => sprintf( '%s (%d)', __( 'Client Brief', 'archondigital-client-portal' ), $briefs_count ),
@@ -117,7 +115,11 @@ final class DashboardViews {
 							</div>
 							<div class="ad-portal-actions">
 								<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( PortalHelpers::get_brief_url() ); ?>"><?php echo esc_html__( '+ Kirim Brief Baru', 'archondigital-client-portal' ); ?></a>
-								<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( $logout_url ); ?>"><?php echo esc_html__( 'Keluar', 'archondigital-client-portal' ); ?></a>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ad-portal-logout-form">
+									<input type="hidden" name="action" value="ad_portal_logout" />
+									<?php wp_nonce_field( 'ad_portal_logout', 'ad_logout_nonce' ); ?>
+									<button type="submit" class="ad-btn ad-btn-outline-light"><?php echo esc_html__( 'Keluar', 'archondigital-client-portal' ); ?></button>
+								</form>
 							</div>
 						</div>
 					</div>
@@ -144,7 +146,11 @@ final class DashboardViews {
 								<?php endforeach; ?>
 							</nav>
 							<div class="ad-portal-sidebar__footer">
-								<a class="ad-portal-nav__item" href="<?php echo esc_url( $logout_url ); ?>"><?php echo esc_html__( 'Keluar dari Akun', 'archondigital-client-portal' ); ?></a>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ad-portal-logout-form">
+									<input type="hidden" name="action" value="ad_portal_logout" />
+									<?php wp_nonce_field( 'ad_portal_logout', 'ad_logout_nonce' ); ?>
+									<button type="submit" class="ad-portal-nav__item ad-portal-nav__item--button"><?php echo esc_html__( 'Keluar dari Akun', 'archondigital-client-portal' ); ?></button>
+								</form>
 							</div>
 						</aside>
 

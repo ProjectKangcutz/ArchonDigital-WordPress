@@ -297,6 +297,24 @@
 	padding-top: 12px;
 }
 
+.ad-portal-logout-form {
+	margin: 0;
+	display: inline-flex;
+}
+
+.ad-portal-sidebar__footer .ad-portal-logout-form {
+	display: block;
+	width: 100%;
+}
+
+.ad-portal-nav__item--button {
+	width: 100%;
+	background: transparent;
+	border: 0;
+	text-align: left;
+	cursor: pointer;
+}
+
 @media (min-width: 1024px) {
 	.ad-portal-mobile-bar {
 		display: none;

@@ -50,6 +50,7 @@ final class AuthModule {
 		add_action( 'admin_post_ad_portal_reset_password', array( $this, 'handle_reset_password' ) );
 
 		add_action( 'admin_post_ad_portal_logout', array( $this, 'handle_logout' ) );
+		add_action( 'admin_post_nopriv_ad_portal_logout', array( $this, 'handle_logout' ) );
 		add_action( 'admin_post_ad_portal_update_profile', array( $this, 'handle_update_profile' ) );
 		add_action( 'admin_post_ad_portal_change_password', array( $this, 'handle_change_password' ) );
 
@@ -486,15 +487,24 @@ final class AuthModule {
 	}
 
 	/**
-	 * Handle portal logout securely with nonce check.
+	 * Handle portal logout securely with POST + nonce verification and WordPress session termination.
 	 */
 	public function handle_logout(): void {
-		$nonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $_REQUEST['_wpnonce'] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, 'ad_portal_logout' ) ) {
+		if ( ! is_user_logged_in() ) {
+			wp_safe_redirect( PortalHelpers::get_portal_url( array( 'auth' => 'login' ) ) );
+			exit;
+		}
+
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+		$nonce  = isset( $_POST['ad_logout_nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['ad_logout_nonce'] ) ) : '';
+
+		if ( 'POST' !== $method || ! wp_verify_nonce( $nonce, 'ad_portal_logout' ) ) {
 			wp_die( esc_html__( 'Permintaan logout tidak valid.', 'archondigital-client-portal' ), 403 );
 		}
 
 		wp_logout();
+		wp_set_current_user( 0 );
+		nocache_headers();
 
 		$flash = PortalHelpers::set_flash( 'auth', 'info', __( 'Anda telah keluar dari Client Portal.', 'archondigital-client-portal' ) );
 		wp_safe_redirect( PortalHelpers::get_portal_url( array( 'auth' => 'login', 'ad_notice' => $flash ) ) );
