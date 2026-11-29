@@ -58,19 +58,53 @@ final class MidtransWebhookHandler {
 	 * @param WP_REST_Request $request Incoming REST request.
 	 */
 	public function handle_notification( WP_REST_Request $request ): WP_REST_Response {
+		$received_at = gmdate( 'c' );
+		$diag        = array(
+			'received_at'            => $received_at,
+			'wc_order_id'            => '-',
+			'midtrans_order_id'      => '-',
+			'transaction_status'     => '-',
+			'signature_verification' => 'pending',
+			'currency_validation'    => 'pending',
+			'amount_validation'      => 'pending',
+			'payment_complete'       => 'not_run',
+		);
+
+		$this->write_diagnostic_log( null, 'notice', 'webhook_entry', $diag );
+
 		if ( ! class_exists( 'WooCommerce' ) || ! class_exists( MidtransGateway::class ) ) {
-			return new WP_REST_Response( array( 'message' => 'WooCommerce unavailable.' ), 503 );
+			return $this->respond_with_log(
+				null,
+				'error',
+				'woocommerce_unavailable',
+				$diag,
+				array( 'message' => 'WooCommerce unavailable.' ),
+				503
+			);
 		}
 
 		$gateway = $this->get_gateway_instance();
 		if ( ! $gateway instanceof MidtransGateway ) {
-			return new WP_REST_Response( array( 'message' => 'Midtrans gateway unavailable.' ), 503 );
+			return $this->respond_with_log(
+				null,
+				'error',
+				'gateway_unavailable',
+				$diag,
+				array( 'message' => 'Midtrans gateway unavailable.' ),
+				503
+			);
 		}
 
 		$server_key = $gateway->get_server_key();
 		if ( '' === $server_key ) {
-			$gateway->log( 'error', 'Webhook rejected: Server Key is not configured.' );
-			return new WP_REST_Response( array( 'message' => 'Gateway server key unconfigured.' ), 503 );
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'server_key_unconfigured',
+				$diag,
+				array( 'message' => 'Gateway server key unconfigured.' ),
+				503
+			);
 		}
 
 		$payload = $request->get_json_params();
@@ -85,8 +119,14 @@ final class MidtransWebhookHandler {
 		}
 
 		if ( ! is_array( $payload ) || empty( $payload ) ) {
-			$gateway->log( 'warning', 'Webhook rejected: invalid or empty JSON payload.' );
-			return new WP_REST_Response( array( 'message' => 'Invalid JSON payload.' ), 400 );
+			return $this->respond_with_log(
+				$gateway,
+				'warning',
+				'invalid_json_payload',
+				$diag,
+				array( 'message' => 'Invalid JSON payload.' ),
+				400
+			);
 		}
 
 		$midtrans_order_id  = isset( $payload['order_id'] ) ? sanitize_text_field( (string) $payload['order_id'] ) : '';
@@ -102,61 +142,71 @@ final class MidtransWebhookHandler {
 			? sanitize_text_field( (string) $payload['settlement_time'] )
 			: ( isset( $payload['transaction_time'] ) ? sanitize_text_field( (string) $payload['transaction_time'] ) : '' );
 
-		$gateway->log(
-			'info',
-			sprintf(
-				'Webhook HTTP received: order_id=%s status=%s code=%s fraud=%s.',
-				'' !== $midtrans_order_id ? $midtrans_order_id : '-',
-				'' !== $transaction_status ? $transaction_status : '-',
-				'' !== $status_code ? $status_code : '-',
-				'' !== $fraud_status ? $fraud_status : '-'
-			)
-		);
+		$diag['midtrans_order_id']  = self::mask_order_id( $midtrans_order_id );
+		$diag['transaction_status'] = '' !== $transaction_status ? $transaction_status : '-';
+		$diag['status_code']        = '' !== $status_code ? $status_code : '-';
+		$diag['fraud_status']       = '' !== $fraud_status ? $fraud_status : '-';
+
+		$this->write_diagnostic_log( $gateway, 'notice', 'webhook_received', $diag );
 
 		if ( '' === $midtrans_order_id || '' === $status_code || '' === $gross_amount_raw || '' === $signature_key || '' === $transaction_status ) {
-			$gateway->log( 'warning', 'Webhook rejected: missing required notification fields.' );
-			return new WP_REST_Response( array( 'message' => 'Missing required fields.' ), 400 );
+			return $this->respond_with_log(
+				$gateway,
+				'warning',
+				'missing_required_fields',
+				$diag,
+				array( 'message' => 'Missing required fields.' ),
+				400
+			);
 		}
 
 		// 1. Cryptographic SHA-512 signature verification using Server Key (never logged).
 		$expected_signature = hash( 'sha512', $midtrans_order_id . $status_code . $gross_amount_raw . $server_key );
 		if ( ! hash_equals( strtolower( $expected_signature ), strtolower( $signature_key ) ) ) {
-			$gateway->log(
+			$diag['signature_verification'] = 'failed';
+			return $this->respond_with_log(
+				$gateway,
 				'warning',
-				sprintf( 'Webhook rejected: invalid SHA-512 signature for Midtrans order_id %s.', $midtrans_order_id )
+				'invalid_signature',
+				$diag,
+				array( 'message' => 'Invalid signature.' ),
+				401
 			);
-			return new WP_REST_Response( array( 'message' => 'Invalid signature.' ), 401 );
 		}
+
+		$diag['signature_verification'] = 'valid';
+		$this->write_diagnostic_log( $gateway, 'notice', 'signature_verified', $diag );
 
 		// 2. Match exact WooCommerce order via HPOS-compatible API.
 		$order = $this->find_order_by_midtrans_id( $midtrans_order_id );
 		if ( ! $order instanceof \WC_Order ) {
-			$gateway->log(
+			return $this->respond_with_log(
+				$gateway,
 				'warning',
-				sprintf( 'Webhook rejected: matching WooCommerce order not found for %s.', $midtrans_order_id )
+				'order_not_found',
+				$diag,
+				array( 'message' => 'Order not found.' ),
+				404
 			);
-			return new WP_REST_Response( array( 'message' => 'Order not found.' ), 404 );
 		}
 
+		$diag['wc_order_id'] = '#' . (string) $order->get_id();
+
 		if ( MidtransGateway::GATEWAY_ID !== $order->get_payment_method() ) {
-			$gateway->log(
+			$diag['payment_method'] = $order->get_payment_method();
+			return $this->respond_with_log(
+				$gateway,
 				'warning',
-				sprintf( 'Webhook rejected: WC Order #%d payment method (%s) is not Midtrans.', $order->get_id(), $order->get_payment_method() )
+				'payment_method_mismatch',
+				$diag,
+				array( 'message' => 'Order payment method mismatch.' ),
+				400
 			);
-			return new WP_REST_Response( array( 'message' => 'Order payment method mismatch.' ), 400 );
 		}
 
 		// 3. Validate currency and gross amount against authoritative WooCommerce order total.
 		if ( '' !== $currency && strtoupper( $order->get_currency() ) !== $currency ) {
-			$gateway->log(
-				'warning',
-				sprintf(
-					'Webhook rejected: currency mismatch for WC Order #%d (expected %s, received %s).',
-					$order->get_id(),
-					strtoupper( $order->get_currency() ),
-					$currency
-				)
-			);
+			$diag['currency_validation'] = sprintf( 'mismatch(%s!=%s)', $currency, strtoupper( $order->get_currency() ) );
 			$order->add_order_note(
 				sprintf(
 					/* translators: 1: received currency, 2: expected currency */
@@ -166,21 +216,22 @@ final class MidtransWebhookHandler {
 				)
 			);
 			$order->save();
-			return new WP_REST_Response( array( 'message' => 'Currency mismatch.' ), 400 );
+			return $this->respond_with_log(
+				$gateway,
+				'warning',
+				'currency_mismatch',
+				$diag,
+				array( 'message' => 'Currency mismatch.' ),
+				400
+			);
 		}
+
+		$diag['currency_validation'] = '' !== $currency ? 'valid' : 'omitted_ok';
 
 		$expected_amount = (int) round( (float) $order->get_total() );
 		$received_amount = (int) round( (float) $gross_amount_raw );
 		if ( $expected_amount !== $received_amount ) {
-			$gateway->log(
-				'error',
-				sprintf(
-					'Webhook rejected: amount mismatch for WC Order #%d (expected %d, received %d).',
-					$order->get_id(),
-					$expected_amount,
-					$received_amount
-				)
-			);
+			$diag['amount_validation'] = sprintf( 'mismatch(%d!=%d)', $received_amount, $expected_amount );
 			$order->add_order_note(
 				sprintf(
 					/* translators: 1: received amount, 2: expected amount */
@@ -190,18 +241,28 @@ final class MidtransWebhookHandler {
 				)
 			);
 			$order->save();
-			return new WP_REST_Response( array( 'message' => 'Amount mismatch.' ), 400 );
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'amount_mismatch',
+				$diag,
+				array( 'message' => 'Amount mismatch.' ),
+				400
+			);
 		}
+
+		$diag['amount_validation'] = 'valid';
+		$this->write_diagnostic_log( $gateway, 'notice', 'amount_currency_validated', $diag );
 
 		// 4. Short-lived lock + idempotency guard against duplicate or concurrent retries.
 		// Return non-2xx (409) on lock contention so Midtrans retries instead of treating HTTP 202 as delivered.
 		$lock_key = 'ad_midtrans_lock_' . $order->get_id();
 		if ( false !== get_transient( $lock_key ) ) {
-			$gateway->log(
+			return $this->respond_with_log(
+				$gateway,
 				'warning',
-				sprintf( 'Webhook lock active for WC Order #%d (%s %s); returning 409 for retry.', $order->get_id(), $midtrans_order_id, $transaction_status )
-			);
-			return new WP_REST_Response(
+				'concurrent_lock_active',
+				$diag,
 				array( 'message' => 'Concurrent notification in progress; please retry.' ),
 				409,
 				array( 'Retry-After' => '2' )
@@ -217,11 +278,15 @@ final class MidtransWebhookHandler {
 			}
 
 			if ( in_array( $event_key, $processed_events, true ) ) {
-				$gateway->log(
-					'info',
-					sprintf( 'Idempotent webhook skip for WC Order #%d (%s).', $order->get_id(), $event_key )
+				$diag['payment_complete'] = 'skipped_idempotent';
+				return $this->respond_with_log(
+					$gateway,
+					'notice',
+					'idempotent_skip',
+					$diag,
+					array( 'status' => 'already_processed' ),
+					200
 				);
-				return new WP_REST_Response( array( 'status' => 'already_processed' ), 200 );
 			}
 
 			// Re-fetch fresh order inside lock to ensure latest HPOS state.
@@ -243,7 +308,13 @@ final class MidtransWebhookHandler {
 			);
 
 			if ( 'payment_failed' === $result_status ) {
-				return new WP_REST_Response(
+				$diag['payment_complete'] = 'returned_false';
+				$diag['wc_status']        = $order->get_status();
+				return $this->respond_with_log(
+					$gateway,
+					'error',
+					'payment_completion_failed',
+					$diag,
 					array(
 						'status'   => 'payment_completion_failed',
 						'order_id' => $order->get_id(),
@@ -256,7 +327,14 @@ final class MidtransWebhookHandler {
 			$order->update_meta_data( MidtransGateway::META_PROCESSED_EVENTS, array_values( array_unique( $processed_events ) ) );
 			$order->save();
 
-			return new WP_REST_Response(
+			$diag['payment_complete'] = 'paid' === $result_status ? 'success' : 'not_applicable_' . $result_status;
+			$diag['wc_status']        = $order->get_status();
+
+			return $this->respond_with_log(
+				$gateway,
+				'notice',
+				'webhook_processed',
+				$diag,
 				array(
 					'status'   => $result_status,
 					'order_id' => $order->get_id(),
@@ -264,16 +342,8 @@ final class MidtransWebhookHandler {
 				200
 			);
 		} catch ( \Throwable $exception ) {
-			$gateway->log(
-				'error',
-				sprintf(
-					'Webhook exception while processing WC Order #%d (%s %s): %s',
-					$order->get_id(),
-					$midtrans_order_id,
-					$transaction_status,
-					$exception->getMessage()
-				)
-			);
+			$diag['payment_complete'] = 'exception';
+			$diag['error']            = sanitize_text_field( $exception->getMessage() );
 			$order->add_order_note(
 				sprintf(
 					/* translators: 1: Midtrans status, 2: error message */
@@ -284,7 +354,14 @@ final class MidtransWebhookHandler {
 			);
 			$order->save();
 
-			return new WP_REST_Response( array( 'message' => 'Internal error processing notification.' ), 500 );
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'webhook_exception',
+				$diag,
+				array( 'message' => 'Internal error processing notification.' ),
+				500
+			);
 		} finally {
 			delete_transient( $lock_key );
 		}
@@ -661,5 +738,103 @@ final class MidtransWebhookHandler {
 		}
 
 		return new MidtransGateway();
+	}
+
+	/**
+	 * Mask Midtrans order_id suffix for safe diagnostic logging.
+	 */
+	private static function mask_order_id( string $midtrans_order_id ): string {
+		$clean = trim( $midtrans_order_id );
+		if ( '' === $clean ) {
+			return '-';
+		}
+
+		if ( preg_match( '/^(AD-\d+-)(.+)$/', $clean, $matches ) ) {
+			$prefix = $matches[1];
+			$suffix = $matches[2];
+			$head   = substr( $suffix, 0, 2 );
+			return $prefix . $head . str_repeat( '*', max( 2, strlen( $suffix ) - 2 ) );
+		}
+
+		if ( strlen( $clean ) <= 6 ) {
+			return substr( $clean, 0, 2 ) . '***';
+		}
+
+		return substr( $clean, 0, 4 ) . '***' . substr( $clean, -2 );
+	}
+
+	/**
+	 * Emit structured diagnostic log safely via gateway logger or direct wc_get_logger fallback.
+	 * Never logs Server Key, Client Key, signature_key, or customer PII.
+	 *
+	 * @param MidtransGateway|null $gateway Gateway instance if available.
+	 * @param string               $level   Log severity (`notice`, `warning`, `error`, `info`).
+	 * @param string               $event   Machine-readable event slug.
+	 * @param array<string, mixed> $context Sanitized non-secret fields.
+	 */
+	private function write_diagnostic_log( ?MidtransGateway $gateway, string $level, string $event, array $context ): void {
+		$safe_context = array();
+		foreach ( $context as $key => $value ) {
+			$key_str = sanitize_key( (string) $key );
+			if ( in_array( $key_str, array( 'server_key', 'client_key', 'signature_key', 'expected_signature', 'email', 'phone', 'first_name', 'last_name', 'customer_details' ), true ) ) {
+				continue;
+			}
+			$safe_context[ $key_str ] = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '-';
+		}
+
+		$encoded = wp_json_encode( $safe_context );
+		$message = sprintf( '[%s] %s', sanitize_key( $event ), false !== $encoded ? $encoded : '{}' );
+
+		if ( $gateway instanceof MidtransGateway ) {
+			$gateway->log( $level, $message );
+			return;
+		}
+
+		if ( function_exists( 'wc_get_logger' ) ) {
+			try {
+				$logger = wc_get_logger();
+				if ( is_object( $logger ) ) {
+					$wc_context = array( 'source' => 'archondigital-midtrans' );
+					if ( method_exists( $logger, $level ) ) {
+						$logger->{$level}( $message, $wc_context );
+						return;
+					}
+					if ( method_exists( $logger, 'log' ) ) {
+						$logger->log( $level, $message, $wc_context );
+						return;
+					}
+				}
+			} catch ( \Throwable $e ) {
+				error_log( '[archondigital-midtrans] [logger_error] ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			}
+		}
+
+		error_log( sprintf( '[archondigital-midtrans] [%s] %s', $level, $message ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+	}
+
+	/**
+	 * Log final HTTP response status and return WP_REST_Response consistently.
+	 *
+	 * @param MidtransGateway|null $gateway Gateway instance if available.
+	 * @param string               $level   Log level.
+	 * @param string               $event   Event slug.
+	 * @param array<string, mixed> $diag    Diagnostic context.
+	 * @param array<string, mixed> $body    JSON response body.
+	 * @param int                  $status  HTTP response status code.
+	 * @param array<string, string> $headers Optional response headers.
+	 */
+	private function respond_with_log(
+		?MidtransGateway $gateway,
+		string $level,
+		string $event,
+		array $diag,
+		array $body,
+		int $status,
+		array $headers = array()
+	): WP_REST_Response {
+		$diag['http_status'] = $status;
+		$this->write_diagnostic_log( $gateway, $level, $event, $diag );
+
+		return new WP_REST_Response( $body, $status, $headers );
 	}
 }

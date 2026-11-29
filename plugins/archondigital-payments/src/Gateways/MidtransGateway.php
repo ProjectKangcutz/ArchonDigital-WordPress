@@ -744,29 +744,45 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
-	 * Write diagnostic log to WooCommerce logger.
-	 * Critical/error/warning entries are always logged safely; info/debug require debug_log=yes.
+	 * Write diagnostic log to WooCommerce logger (`source => archondigital-midtrans`).
+	 * Critical/error/warning/notice entries are always logged safely; info/debug require debug_log=yes.
 	 */
 	public function log( string $level, string $message ): void {
-		if ( ! function_exists( 'wc_get_logger' ) ) {
-			return;
-		}
-
-		$always_log = in_array( $level, array( 'emergency', 'alert', 'critical', 'error', 'warning' ), true );
+		$always_log = in_array( $level, array( 'emergency', 'alert', 'critical', 'error', 'warning', 'notice' ), true );
 		if ( ! $always_log && 'yes' !== $this->debug_log ) {
 			return;
 		}
 
 		$server_key = $this->get_server_key();
 		if ( '' !== $server_key ) {
-			$message = str_replace( $server_key, '[REDACTED]', $message );
+			$message = str_replace( $server_key, '[REDACTED_SERVER_KEY]', $message );
 		}
 
-		$logger = wc_get_logger();
-		if ( method_exists( $logger, $level ) ) {
-			$logger->{$level}( $message, array( 'source' => 'archondigital-midtrans' ) );
-		} else {
-			$logger->info( $message, array( 'source' => 'archondigital-midtrans' ) );
+		$client_key = $this->get_client_key();
+		if ( '' !== $client_key ) {
+			$message = str_replace( $client_key, '[REDACTED_CLIENT_KEY]', $message );
 		}
+
+		if ( function_exists( 'wc_get_logger' ) ) {
+			try {
+				$logger = wc_get_logger();
+				if ( is_object( $logger ) ) {
+					$context = array( 'source' => 'archondigital-midtrans' );
+					if ( method_exists( $logger, $level ) ) {
+						$logger->{$level}( $message, $context );
+						return;
+					}
+					if ( method_exists( $logger, 'log' ) ) {
+						$logger->log( $level, $message, $context );
+						return;
+					}
+				}
+			} catch ( \Throwable $e ) {
+				// Fall through to PHP error_log when WooCommerce logger fails.
+				error_log( '[archondigital-midtrans] [logger_error] ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			}
+		}
+
+		error_log( sprintf( '[archondigital-midtrans] [%s] %s', $level, $message ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 	}
 }
