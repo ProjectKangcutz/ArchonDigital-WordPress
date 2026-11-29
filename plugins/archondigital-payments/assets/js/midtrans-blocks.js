@@ -55,6 +55,10 @@
 		return createElement( 'div', { className: 'ad-midtrans-blocks-desc' }, children );
 	};
 
+	var features = Array.isArray( settings.supports ) && settings.supports.length > 0
+		? settings.supports
+		: [ 'products' ];
+
 	registerPaymentMethod( {
 		name: 'archondigital_midtrans',
 		label: createElement( Label, null ),
@@ -65,7 +69,7 @@
 		},
 		ariaLabel: label,
 		supports: {
-			features: Array.isArray( settings.supports ) ? settings.supports : [ 'products' ],
+			features: features,
 		},
 	} );
 } )();

@@ -209,6 +209,12 @@ class MidtransGateway extends \WC_Payment_Gateway {
 			echo '</p></div>';
 		}
 
+		if ( 'yes' === $this->enabled && ( '' === $this->get_client_key() || '' === $this->get_server_key() ) ) {
+			echo '<div class="notice notice-warning inline"><p>';
+			echo esc_html__( 'Peringatan: Gateway Midtrans sedang diaktifkan, namun Client Key atau Server Key belum diisi. Gateway tidak akan tampil pada halaman Checkout hingga kedua kunci Midtrans terkonfigurasi.', 'archondigital-payments' );
+			echo '</p></div>';
+		}
+
 		parent::admin_options();
 	}
 
