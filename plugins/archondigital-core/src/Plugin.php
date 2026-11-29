@@ -11,6 +11,7 @@ namespace ArchonDigital\Core;
 
 use ArchonDigital\Core\Admin\AdminMenu;
 use ArchonDigital\Core\Portfolio\PortfolioModule;
+use ArchonDigital\Core\WooCommerce\WooCommerceModule;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -62,6 +63,7 @@ final class Plugin {
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 
 		( new PortfolioModule() )->register();
+		( new WooCommerceModule() )->register();
 
 		if ( is_admin() ) {
 			( new AdminMenu() )->register();

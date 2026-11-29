@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace ArchonDigital\Core\Admin;
 
 use ArchonDigital\Core\Portfolio\PortfolioModule;
+use ArchonDigital\Core\WooCommerce\WooCommerceModule;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -46,20 +47,21 @@ final class AdminMenu {
 	}
 
 	/**
-	 * Render ArchonDigital Core foundation status page.
+	 * Render ArchonDigital Core status page.
 	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Anda tidak memiliki izin untuk mengakses halaman ini.', 'archondigital-core' ) );
 		}
 
-		$theme = wp_get_theme();
+		$theme     = wp_get_theme();
+		$wc_active = WooCommerceModule::is_woocommerce_active();
 		?>
 		<div class="wrap">
-			<h1><?php echo esc_html__( 'ArchonDigital — Fondasi Teknis (Tahap 1)', 'archondigital-core' ); ?></h1>
-			<p><?php echo esc_html__( 'Plugin ArchonDigital Core aktif dan siap menjadi fondasi untuk modul portfolio serta layanan inti pada tahap berikutnya.', 'archondigital-core' ); ?></p>
+			<h1><?php echo esc_html__( 'ArchonDigital — Status Platform & Integrasi', 'archondigital-core' ); ?></h1>
+			<p><?php echo esc_html__( 'Ringkasan status theme, plugin inti, dan kesiapan integrasi WooCommerce Produk Digital (Tahap 5).', 'archondigital-core' ); ?></p>
 
-			<table class="widefat striped" style="max-width: 720px; margin-top: 16px;">
+			<table class="widefat striped" style="max-width: 780px; margin-top: 16px;">
 				<tbody>
 					<tr>
 						<th scope="row"><?php echo esc_html__( 'Versi Plugin Core', 'archondigital-core' ); ?></th>
@@ -73,6 +75,86 @@ final class AdminMenu {
 						<th scope="row"><?php echo esc_html__( 'Modul Portfolio', 'archondigital-core' ); ?></th>
 						<td><?php echo esc_html( PortfolioModule::get_stage_status() ); ?></td>
 					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'WooCommerce (Tahap 5)', 'archondigital-core' ); ?></th>
+						<td>
+							<?php if ( $wc_active && defined( 'WC_VERSION' ) ) : ?>
+								<?php
+								echo esc_html(
+									sprintf(
+										/* translators: %s: WooCommerce version */
+										__( 'Aktif (WooCommerce %s)', 'archondigital-core' ),
+										WC_VERSION
+									)
+								);
+								?>
+							<?php else : ?>
+								<?php echo esc_html__( 'Belum aktif — instal dan aktifkan plugin WooCommerce resmi untuk menjalankan katalog produk digital, keranjang, checkout, dan unduhan.', 'archondigital-core' ); ?>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<?php if ( $wc_active ) : ?>
+						<?php
+						$shop_id       = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'shop' ) : 0;
+						$cart_id       = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'cart' ) : 0;
+						$checkout_id   = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'checkout' ) : 0;
+						$account_id    = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'myaccount' ) : 0;
+						$product_count = wp_count_posts( 'product' );
+						$published     = isset( $product_count->publish ) ? (int) $product_count->publish : 0;
+						$gateways      = array();
+						if ( function_exists( 'WC' ) && WC()->payment_gateways() ) {
+							foreach ( WC()->payment_gateways()->get_available_payment_gateways() as $gateway ) {
+								$gateways[] = $gateway->get_title();
+							}
+						}
+						?>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Halaman Shop / Katalog', 'archondigital-core' ); ?></th>
+							<td>
+								<?php if ( $shop_id > 0 && 'publish' === get_post_status( $shop_id ) ) : ?>
+									<?php
+									$shop_post = get_post( $shop_id );
+									$shop_slug = $shop_post instanceof \WP_Post ? $shop_post->post_name : '';
+									echo esc_html( get_permalink( $shop_id ) );
+									if ( 'products' !== $shop_slug ) {
+										echo ' — <em>' . esc_html__( 'Disarankan mengatur Shop page ke halaman berslug /products/ di WooCommerce -> Settings -> Products.', 'archondigital-core' ) . '</em>';
+									}
+									?>
+								<?php else : ?>
+									<?php echo esc_html__( 'Belum diatur atau belum dipublikasikan (disarankan memakai halaman /products/).', 'archondigital-core' ); ?>
+								<?php endif; ?>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Halaman Cart / Checkout / My Account', 'archondigital-core' ); ?></th>
+							<td>
+								<?php
+								echo esc_html(
+									sprintf(
+										'Cart: %s · Checkout: %s · My Account: %s',
+										$cart_id > 0 ? get_post_status( $cart_id ) : 'unset',
+										$checkout_id > 0 ? get_post_status( $checkout_id ) : 'unset',
+										$account_id > 0 ? get_post_status( $account_id ) : 'unset'
+									)
+								);
+								?>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Produk Digital Terpublikasi', 'archondigital-core' ); ?></th>
+							<td><?php echo esc_html( (string) $published ); ?></td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Metode Pembayaran Aktif', 'archondigital-core' ); ?></th>
+							<td>
+								<?php
+								echo ! empty( $gateways )
+									? esc_html( implode( ', ', $gateways ) )
+									: esc_html__( 'Belum ada metode pembayaran aktif (untuk uji lokal gunakan metode offline bawaan WooCommerce; Midtrans masuk Tahap 6).', 'archondigital-core' );
+								?>
+							</td>
+						</tr>
+					<?php endif; ?>
 				</tbody>
 			</table>
 		</div>

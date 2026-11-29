@@ -1,0 +1,309 @@
+<?php
+/**
+ * WooCommerce integration module for ArchonDigital Core.
+ *
+ * Handles WooCommerce feature compatibility (HPOS & Cart/Checkout Blocks),
+ * preserves the Client Portal role alongside WooCommerce customer role,
+ * provides administrator metadata fields for digital products, and renders
+ * clear Stage 5 boundaries on Checkout and My Account.
+ *
+ * @package ArchonDigital\Core\WooCommerce
+ */
+
+declare( strict_types=1 );
+
+namespace ArchonDigital\Core\WooCommerce;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Class WooCommerceModule
+ */
+final class WooCommerceModule {
+
+	/**
+	 * Product meta keys for optional administrator digital product specs.
+	 */
+	public const META_VERSION       = '_ad_product_version';
+	public const META_COMPATIBILITY = '_ad_product_compatibility';
+	public const META_FILE_FORMAT   = '_ad_product_file_format';
+	public const META_LICENSE_NOTE  = '_ad_product_license_note';
+	public const META_DEMO_URL      = '_ad_product_demo_url';
+
+	/**
+	 * Client Portal role slug (kept compatible without hard-coupling).
+	 */
+	private const PORTAL_CLIENT_ROLE = 'archondigital_client';
+
+	/**
+	 * Register WooCommerce integration hooks.
+	 */
+	public function register(): void {
+		add_action( 'before_woocommerce_init', array( $this, 'declare_compatibility' ) );
+		add_action( 'set_user_role', array( $this, 'preserve_portal_role_on_customer_update' ), 10, 3 );
+
+		if ( ! self::is_woocommerce_active() ) {
+			return;
+		}
+
+		// Administrator Digital Product Metadata fields inside WooCommerce Product Data.
+		add_action( 'woocommerce_product_options_general_product_data', array( $this, 'render_admin_digital_fields' ) );
+		add_action( 'woocommerce_admin_process_product_object', array( $this, 'save_admin_digital_fields' ) );
+
+		// Honest Stage 5 payment boundary notice on Checkout (Midtrans deferred to Stage 6).
+		add_action( 'woocommerce_review_order_before_payment', array( $this, 'render_checkout_stage5_notice' ) );
+
+		// Cross-navigation from WooCommerce My Account to Client Portal.
+		add_action( 'woocommerce_account_dashboard', array( $this, 'render_account_portal_bridge' ) );
+	}
+
+	/**
+	 * Check whether WooCommerce is installed and loaded.
+	 */
+	public static function is_woocommerce_active(): bool {
+		return class_exists( 'WooCommerce' );
+	}
+
+	/**
+	 * Declare compatibility with WooCommerce HPOS and Cart/Checkout Blocks.
+	 */
+	public function declare_compatibility(): void {
+		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) && defined( 'ARCHONDIGITAL_CORE_FILE' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
+				'custom_order_tables',
+				ARCHONDIGITAL_CORE_FILE,
+				true
+			);
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
+				'cart_checkout_blocks',
+				ARCHONDIGITAL_CORE_FILE,
+				true
+			);
+		}
+	}
+
+	/**
+	 * Preserve `archondigital_client` role if WordPress/WooCommerce updates a user's primary role to `customer`.
+	 *
+	 * @param int      $user_id   User ID.
+	 * @param string   $role      New role assigned.
+	 * @param string[] $old_roles Previous roles before update.
+	 */
+	public function preserve_portal_role_on_customer_update( int $user_id, string $role, array $old_roles ): void {
+		static $restoring = array();
+
+		if ( 'customer' !== $role || isset( $restoring[ $user_id ] ) ) {
+			return;
+		}
+
+		if ( ! in_array( self::PORTAL_CLIENT_ROLE, $old_roles, true ) ) {
+			return;
+		}
+
+		$user = get_userdata( $user_id );
+		if ( ! $user instanceof \WP_User || ! $user->exists() ) {
+			return;
+		}
+
+		if ( ! in_array( self::PORTAL_CLIENT_ROLE, (array) $user->roles, true ) && null !== get_role( self::PORTAL_CLIENT_ROLE ) ) {
+			$restoring[ $user_id ] = true;
+			$user->add_role( self::PORTAL_CLIENT_ROLE );
+			unset( $restoring[ $user_id ] );
+		}
+	}
+
+	/**
+	 * Render optional digital product specification fields in WooCommerce Product Data -> General.
+	 */
+	public function render_admin_digital_fields(): void {
+		if ( ! current_user_can( 'edit_products' ) ) {
+			return;
+		}
+
+		echo '<div class="options_group show_if_simple show_if_variable">';
+		echo '<p class="form-field"><strong>' . esc_html__( 'Informasi Produk Digital & Kompatibilitas (ArchonDigital)', 'archondigital-core' ) . '</strong></p>';
+
+		woocommerce_wp_text_input(
+			array(
+				'id'          => self::META_VERSION,
+				'label'       => __( 'Versi Produk', 'archondigital-core' ),
+				'placeholder' => __( 'Contoh: v1.0.0', 'archondigital-core' ),
+				'desc_tip'    => true,
+				'description' => __( 'Opsional. Ditampilkan di halaman detail produk jika diisi.', 'archondigital-core' ),
+			)
+		);
+
+		woocommerce_wp_text_input(
+			array(
+				'id'          => self::META_COMPATIBILITY,
+				'label'       => __( 'Kompatibilitas Sistem', 'archondigital-core' ),
+				'placeholder' => __( 'Contoh: WordPress 6.5+ · PHP 8.1+ · Gutenberg Native', 'archondigital-core' ),
+				'desc_tip'    => true,
+				'description' => __( 'Opsional. Menjelaskan syarat versi CMS, PHP, atau server.', 'archondigital-core' ),
+			)
+		);
+
+		woocommerce_wp_text_input(
+			array(
+				'id'          => self::META_FILE_FORMAT,
+				'label'       => __( 'Format & Isi Paket', 'archondigital-core' ),
+				'placeholder' => __( 'Contoh: ZIP (Paket Source + Dokumentasi PDF)', 'archondigital-core' ),
+				'desc_tip'    => true,
+				'description' => __( 'Opsional. Ringkasan format file digital yang diterima pembeli.', 'archondigital-core' ),
+			)
+		);
+
+		woocommerce_wp_textarea_input(
+			array(
+				'id'          => self::META_LICENSE_NOTE,
+				'label'       => __( 'Catatan Lisensi', 'archondigital-core' ),
+				'placeholder' => __( 'Contoh: Berlaku sesuai variasi lisensi yang dipilih saat pembelian.', 'archondigital-core' ),
+				'desc_tip'    => true,
+				'description' => __( 'Opsional. Penjelasan singkat ketentuan lisensi penggunaan.', 'archondigital-core' ),
+			)
+		);
+
+		woocommerce_wp_text_input(
+			array(
+				'id'          => self::META_DEMO_URL,
+				'label'       => __( 'URL Pratinjau / Dokumentasi', 'archondigital-core' ),
+				'placeholder' => 'https://',
+				'data_type'   => 'url',
+				'desc_tip'    => true,
+				'description' => __( 'Opsional. Gunakan URL http/https yang valid jika tersedia pratinjau resmi.', 'archondigital-core' ),
+			)
+		);
+
+		echo '</div>';
+	}
+
+	/**
+	 * Save sanitized digital product specification fields via WooCommerce product object hook.
+	 *
+	 * @param \WC_Product $product WooCommerce product instance being saved.
+	 */
+	public function save_admin_digital_fields( \WC_Product $product ): void {
+		if ( ! current_user_can( 'edit_products' ) ) {
+			return;
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce already verified by WC_Meta_Box_Product_Data::save().
+		$version       = isset( $_POST[ self::META_VERSION ] ) ? sanitize_text_field( wp_unslash( (string) $_POST[ self::META_VERSION ] ) ) : '';
+		$compatibility = isset( $_POST[ self::META_COMPATIBILITY ] ) ? sanitize_text_field( wp_unslash( (string) $_POST[ self::META_COMPATIBILITY ] ) ) : '';
+		$file_format   = isset( $_POST[ self::META_FILE_FORMAT ] ) ? sanitize_text_field( wp_unslash( (string) $_POST[ self::META_FILE_FORMAT ] ) ) : '';
+		$license_note  = isset( $_POST[ self::META_LICENSE_NOTE ] ) ? sanitize_textarea_field( wp_unslash( (string) $_POST[ self::META_LICENSE_NOTE ] ) ) : '';
+		$demo_raw      = isset( $_POST[ self::META_DEMO_URL ] ) ? trim( (string) wp_unslash( $_POST[ self::META_DEMO_URL ] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		$demo_url = '';
+		if ( '' !== $demo_raw ) {
+			$validated = esc_url_raw( $demo_raw, array( 'http', 'https' ) );
+			if ( '' !== $validated && ( 0 === strpos( $validated, 'http://' ) || 0 === strpos( $validated, 'https://' ) ) ) {
+				$demo_url = $validated;
+			}
+		}
+
+		self::sync_meta_value( $product, self::META_VERSION, $version );
+		self::sync_meta_value( $product, self::META_COMPATIBILITY, $compatibility );
+		self::sync_meta_value( $product, self::META_FILE_FORMAT, $file_format );
+		self::sync_meta_value( $product, self::META_LICENSE_NOTE, $license_note );
+		self::sync_meta_value( $product, self::META_DEMO_URL, $demo_url );
+	}
+
+	/**
+	 * Update or delete a product meta key cleanly.
+	 *
+	 * @param \WC_Product $product Product object.
+	 * @param string      $key     Meta key.
+	 * @param string      $value   Sanitized value.
+	 */
+	private static function sync_meta_value( \WC_Product $product, string $key, string $value ): void {
+		if ( '' === $value ) {
+			$product->delete_meta_data( $key );
+		} else {
+			$product->update_meta_data( $key, $value );
+		}
+	}
+
+	/**
+	 * Retrieve sanitized digital product specs entered by an administrator.
+	 *
+	 * @param \WC_Product $product Product instance.
+	 * @return array<string, string>
+	 */
+	public static function get_digital_product_meta( \WC_Product $product ): array {
+		$demo_raw = (string) $product->get_meta( self::META_DEMO_URL, true );
+		$demo_url = '' !== $demo_raw ? esc_url_raw( $demo_raw, array( 'http', 'https' ) ) : '';
+
+		return array(
+			'version'       => sanitize_text_field( (string) $product->get_meta( self::META_VERSION, true ) ),
+			'compatibility' => sanitize_text_field( (string) $product->get_meta( self::META_COMPATIBILITY, true ) ),
+			'file_format'   => sanitize_text_field( (string) $product->get_meta( self::META_FILE_FORMAT, true ) ),
+			'license_note'  => sanitize_textarea_field( (string) $product->get_meta( self::META_LICENSE_NOTE, true ) ),
+			'demo_url'      => $demo_url,
+		);
+	}
+
+	/**
+	 * Render an explicit Stage 5 payment notice on classic Checkout before payment methods.
+	 */
+	public function render_checkout_stage5_notice(): void {
+		?>
+		<div class="ad-wc-stage-notice" role="status">
+			<p class="ad-wc-stage-notice__title"><?php echo esc_html__( 'Status Pembayaran (Tahap 5)', 'archondigital-core' ); ?></p>
+			<p class="ad-wc-stage-notice__body">
+				<?php echo esc_html__( 'Integrasi gateway pembayaran online (Midtrans) belum diaktifkan pada tahap ini. Untuk pengujian transaksi lokal, hanya metode pembayaran offline bawaan WooCommerce yang diaktifkan administrator yang tersedia.', 'archondigital-core' ); ?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render a clear separation card inside WooCommerce My Account linking to Client Portal.
+	 */
+	public function render_account_portal_bridge(): void {
+		$portal_page = get_page_by_path( 'client-portal' );
+		$portal_url  = $portal_page instanceof \WP_Post && 'publish' === $portal_page->post_status
+			? (string) get_permalink( $portal_page )
+			: home_url( '/client-portal/' );
+
+		$brief_page = get_page_by_path( 'client-brief' );
+		$brief_url  = $brief_page instanceof \WP_Post && 'publish' === $brief_page->post_status
+			? (string) get_permalink( $brief_page )
+			: home_url( '/client-brief/' );
+		?>
+		<div class="ad-wc-account-bridge">
+			<h3><?php echo esc_html__( 'Layanan Proyek & Client Portal', 'archondigital-core' ); ?></h3>
+			<p>
+				<?php echo esc_html__( 'Halaman Akun Toko ini mengelola pesanan produk digital dan file unduhan WooCommerce Anda. Untuk pengajuan Client Brief, pemantauan progres proyek website, atau komunikasi dengan tim ArchonDigital, gunakan Client Portal.', 'archondigital-core' ); ?>
+			</p>
+			<div class="ad-wc-account-bridge__actions">
+				<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( $portal_url ); ?>"><?php echo esc_html__( 'Buka Client Portal', 'archondigital-core' ); ?></a>
+				<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( $brief_url ); ?>"><?php echo esc_html__( 'Kirim Client Brief', 'archondigital-core' ); ?></a>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Resolve public Shop URL safely.
+	 */
+	public static function get_shop_url(): string {
+		if ( self::is_woocommerce_active() && function_exists( 'wc_get_page_permalink' ) ) {
+			$shop_id = wc_get_page_id( 'shop' );
+			if ( $shop_id > 0 && 'publish' === get_post_status( $shop_id ) ) {
+				$url = wc_get_page_permalink( 'shop' );
+				if ( is_string( $url ) && '' !== $url ) {
+					return $url;
+				}
+			}
+		}
+
+		$products_page = get_page_by_path( 'products' );
+		if ( $products_page instanceof \WP_Post && 'publish' === $products_page->post_status ) {
+			return (string) get_permalink( $products_page );
+		}
+
+		return home_url( '/products/' );
+	}
+}

@@ -370,7 +370,12 @@
 		},
 		{
 			"name": "page-products",
-			"title": "ArchonDigital — Products (WooCommerce Ready)",
+			"title": "ArchonDigital — Products Catalog",
+			"postTypes": [ "page" ]
+		},
+		{
+			"name": "page-store",
+			"title": "ArchonDigital — Store (Cart / Checkout / Account)",
 			"postTypes": [ "page" ]
 		},
 		{

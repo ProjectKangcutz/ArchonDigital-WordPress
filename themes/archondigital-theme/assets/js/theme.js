@@ -180,65 +180,7 @@
 	}
 
 	/**
-	 * 3. Products Catalog Filter & License / Tab Preview (No Fake Checkout).
-	 */
-	function initProductsCatalog() {
-		const section = document.querySelector( '[data-ad-products]' );
-		if ( ! section ) {
-			return;
-		}
-
-		const filterBtns = Array.from( section.querySelectorAll( '[data-ad-prod-filter]' ) );
-		const searchInput = section.querySelector( '[data-ad-prod-search]' );
-		const cards = Array.from( section.querySelectorAll( '[data-ad-prod-cat]' ) );
-		let activeCat = 'Semua';
-
-		function updateGrid() {
-			const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-			cards.forEach( function ( card ) {
-				const catMatch = 'Semua' === activeCat || card.getAttribute( 'data-ad-prod-cat' ) === activeCat;
-				const textMatch = ! query || ( card.textContent || '' ).toLowerCase().includes( query );
-				if ( catMatch && textMatch ) {
-					card.removeAttribute( 'hidden' );
-				} else {
-					card.setAttribute( 'hidden', 'hidden' );
-				}
-			} );
-		}
-
-		filterBtns.forEach( function ( btn ) {
-			btn.addEventListener( 'click', function () {
-				activeCat = btn.getAttribute( 'data-ad-prod-filter' ) || 'Semua';
-				filterBtns.forEach( function ( b ) {
-					b.setAttribute( 'aria-pressed', b === btn ? 'true' : 'false' );
-				} );
-				updateGrid();
-			} );
-		} );
-
-		if ( searchInput ) {
-			searchInput.addEventListener( 'input', updateGrid );
-		}
-
-		// Visual license switchers inside each product preview card.
-		section.querySelectorAll( '[data-ad-license-btn]' ).forEach( function ( btn ) {
-			btn.addEventListener( 'click', function () {
-				const card = btn.closest( '[data-ad-prod-cat]' );
-				if ( ! card ) return;
-				const priceTarget = card.querySelector( '[data-ad-price-display]' );
-				const nextPrice = btn.getAttribute( 'data-price' );
-				if ( priceTarget && nextPrice ) {
-					priceTarget.textContent = nextPrice;
-				}
-				card.querySelectorAll( '[data-ad-license-btn]' ).forEach( function ( b ) {
-					b.setAttribute( 'aria-pressed', b === btn ? 'true' : 'false' );
-				} );
-			} );
-		} );
-	}
-
-	/**
-	 * 4. Client Brief 3-Step Visual UI Switcher (Preview Only — No Data Submission).
+	 * 3. Client Brief 3-Step Visual UI Switcher (Preview Only — No Data Submission).
 	 */
 	function initClientBriefPreview() {
 		const container = document.querySelector( '[data-ad-brief-preview]' );
@@ -278,7 +220,7 @@
 	}
 
 	/**
-	 * 5. Prevent non-backend preview forms from submitting falsely.
+	 * 4. Prevent non-backend preview forms from submitting falsely.
 	 */
 	function initPreviewFormNotice() {
 		document.querySelectorAll( '[data-ad-preview-form]' ).forEach( function ( form ) {
@@ -295,7 +237,6 @@
 
 	initArticleToc();
 	initPortfolioInteractions();
-	initProductsCatalog();
 	initClientBriefPreview();
 	initPreviewFormNotice();
 } )();

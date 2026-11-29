@@ -1,14 +1,30 @@
 <?php
 /**
- * Title: Preview Produk Digital (WooCommerce Ready)
+ * Title: Preview Produk Digital (WooCommerce)
  * Slug: archondigital-theme/products-preview
  * Categories: archondigital
- * Description: Pratinjau 3 produk digital katalog acuan yang disiapkan untuk integrasi WooCommerce.
+ * Description: Pratinjau hingga 3 produk digital nyata dari WooCommerce atau empty state informatif jika belum ada produk.
  *
  * @package ArchonDigital\Theme
  */
 
 defined( 'ABSPATH' ) || exit;
+
+$wc_active = class_exists( 'WooCommerce' ) && function_exists( 'wc_get_products' );
+$products  = $wc_active
+	? wc_get_products(
+		array(
+			'status'  => 'publish',
+			'limit'   => 3,
+			'orderby' => 'date',
+			'order'   => 'DESC',
+		)
+	)
+	: array();
+
+$shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
+	? \ArchonDigital\Theme\WooCommerce\get_shop_url()
+	: home_url( '/products/' );
 ?>
 <!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"surface","layout":{"type":"default"}} -->
 <div class="wp-block-group alignfull ad-section has-surface-background-color has-background">
@@ -19,7 +35,7 @@ defined( 'ABSPATH' ) || exit;
 			<!-- wp:group {"layout":{"type":"default"}} -->
 			<div class="wp-block-group">
 				<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-				<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)"><?php echo esc_html__( 'PRODUK DIGITAL (WOOCOMMERCE READY)', 'archondigital-theme' ); ?></p>
+				<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)"><?php echo esc_html__( 'PRODUK DIGITAL ARCHONDIGITAL', 'archondigital-theme' ); ?></p>
 				<!-- /wp:paragraph -->
 
 				<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
@@ -29,86 +45,66 @@ defined( 'ABSPATH' ) || exit;
 			<!-- /wp:group -->
 
 			<!-- wp:paragraph {"style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-			<p style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/products/' ) ); ?>"><?php echo esc_html__( 'Lihat katalog produk →', 'archondigital-theme' ); ?></a></p>
+			<p style="margin-bottom:0"><a href="<?php echo esc_url( $shop_url ); ?>"><?php echo esc_html__( 'Lihat katalog produk →', 'archondigital-theme' ); ?></a></p>
 			<!-- /wp:paragraph -->
 		</div>
 		<!-- /wp:group -->
 
-		<!-- wp:columns {"style":{"spacing":{"blockGap":{"top":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
-		<div class="wp-block-columns">
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"fontSize":"caption","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}}} -->
-					<p class="has-caption-font-size" style="margin-bottom:var(--wp--preset--spacing--20)"><span class="ad-badge ad-badge-neutral"><?php echo esc_html__( 'Template WordPress', 'archondigital-theme' ); ?></span></p>
-					<!-- /wp:paragraph -->
+		<?php if ( ! empty( $products ) ) : ?>
+			<div class="ad-grid-3">
+				<?php foreach ( $products as $product ) : ?>
+					<?php
+					if ( ! $product instanceof \WC_Product ) {
+						continue;
+					}
+					$terms      = get_the_terms( $product->get_id(), 'product_cat' );
+					$cat_name   = is_array( $terms ) && ! empty( $terms ) && $terms[0] instanceof \WP_Term ? $terms[0]->name : '';
+					$summary    = wp_trim_words( wp_strip_all_tags( $product->get_short_description() ? $product->get_short_description() : $product->get_description() ), 22 );
+					$price_html = $product->get_price_html();
+					?>
+					<article class="ad-card ad-wc-preview-card">
+						<a class="ad-card-media-4x3" href="<?php echo esc_url( $product->get_permalink() ); ?>">
+							<?php echo wp_kses_post( $product->get_image( 'archondigital-card', array( 'alt' => $product->get_name(), 'loading' => 'lazy' ) ) ); ?>
+						</a>
+						<div class="ad-wc-card-body">
+							<div class="ad-wc-card-meta">
+								<?php if ( '' !== $cat_name ) : ?>
+									<span class="ad-badge ad-badge-neutral"><?php echo esc_html( $cat_name ); ?></span>
+								<?php endif; ?>
+								<?php if ( $product->is_downloadable() || $product->is_virtual() ) : ?>
+									<span class="ad-badge ad-badge-info"><?php echo esc_html__( 'Produk Digital', 'archondigital-theme' ); ?></span>
+								<?php endif; ?>
+							</div>
 
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Archon FSE Business Starter Theme', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
+							<h3 class="ad-wc-preview-card__title">
+								<a href="<?php echo esc_url( $product->get_permalink() ); ?>"><?php echo esc_html( $product->get_name() ); ?></a>
+							</h3>
 
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Paket block patterns dan tema WordPress ringan yang dirancang khusus untuk profil usaha UMKM dengan struktur Gutenberg native.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
+							<?php if ( '' !== $summary ) : ?>
+								<p class="ad-wc-preview-card__summary"><?php echo esc_html( $summary ); ?></p>
+							<?php endif; ?>
 
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:0"><?php echo esc_html__( 'Rp [Harga Acuan Single]', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
+							<?php if ( '' !== $price_html ) : ?>
+								<div class="ad-wc-preview-card__price"><?php echo wp_kses_post( $price_html ); ?></div>
+							<?php endif; ?>
+
+							<div class="ad-wc-card-actions">
+								<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( $product->get_permalink() ); ?>"><?php echo esc_html__( 'Lihat Detail Produk', 'archondigital-theme' ); ?></a>
+							</div>
+						</div>
+					</article>
+				<?php endforeach; ?>
 			</div>
-			<!-- /wp:column -->
-
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"fontSize":"caption","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}}} -->
-					<p class="has-caption-font-size" style="margin-bottom:var(--wp--preset--spacing--20)"><span class="ad-badge ad-badge-neutral"><?php echo esc_html__( 'Panduan Teknis', 'archondigital-theme' ); ?></span></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Panduan & Skrip Setup VPS WordPress', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Dokumentasi terstruktur dan skrip konfigurasi awal Nginx, PHP-FPM, firewall, dan backup otomatis untuk deployment WordPress.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:0"><?php echo esc_html__( 'Rp [Harga Acuan Personal]', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
+		<?php else : ?>
+			<div class="ad-wc-empty-state">
+				<h3><?php echo esc_html__( 'Katalog Produk Digital Siap Diterbitkan', 'archondigital-theme' ); ?></h3>
+				<p><?php echo esc_html__( 'Belum ada produk digital yang dipublikasikan di WooCommerce saat ini. Produk yang ditambahkan administrator akan muncul otomatis di halaman ini dan halaman Produk.', 'archondigital-theme' ); ?></p>
+				<div class="ad-wc-empty-state__actions">
+					<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( $shop_url ); ?>"><?php echo esc_html__( 'Buka Halaman Produk', 'archondigital-theme' ); ?></a>
+					<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( home_url( '/client-brief/' ) ); ?>"><?php echo esc_html__( 'Ajukan Kebutuhan Proyek', 'archondigital-theme' ); ?></a>
 				</div>
-				<!-- /wp:group -->
 			</div>
-			<!-- /wp:column -->
-
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"fontSize":"caption","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}}} -->
-					<p class="has-caption-font-size" style="margin-bottom:var(--wp--preset--spacing--20)"><span class="ad-badge ad-badge-neutral"><?php echo esc_html__( 'Otomasi', 'archondigital-theme' ); ?></span></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Formulir ke Notifikasi Webhook Kit', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Pola integrasi ringan untuk meneruskan data formulir website ke endpoint notifikasi tim maupun pencatatan spreadsheet.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:0"><?php echo esc_html__( 'Rp [Harga Acuan Single]', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
-		</div>
-		<!-- /wp:columns -->
+		<?php endif; ?>
 	</div>
 	<!-- /wp:group -->
 </div>
