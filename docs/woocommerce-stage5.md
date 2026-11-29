@@ -95,7 +95,8 @@ Setelah mengaktifkan plugin **WooCommerce**, **ArchonDigital Core**, **ArchonDig
      - Isi field opsional **Informasi Produk Digital & Kompatibilitas (ArchonDigital)** di tab *General* bila ingin menampilkan versi, kompatibilitas sistem, format paket, dan catatan lisensi.
 4. **Metode Pembayaran Pengujian Lokal (Tahap 5):**
    - Buka **WooCommerce -> Settings -> Payments**.
-   - Untuk menguji checkout hingga status `Completed` dan membuka akses unduhan secara lokal di Laragon, aktifkan metode pembayaran offline bawaan WooCommerce (misalnya **Direct bank transfer** atau **Cash on delivery**), dan beri label yang jelas pada *Title / Description* bahwa metode tersebut khusus **Pengujian Lokal (Tahap 5)**.
+   - Untuk menguji checkout produk digital hingga status `Completed` dan membuka akses unduhan secara lokal di Laragon, aktifkan metode pembayaran bawaan WooCommerce yang mendukung pesanan **virtual / digital** serta **WooCommerce Checkout Blocks**, yaitu **Direct bank transfer (`bacs`)** atau **Check payments (`cheque`)** (beri label yang jelas pada *Title / Description* bahwa metode tersebut khusus **Pengujian Lokal (Tahap 5)**).
+   - *Catatan:* Apabila hanya mengaktifkan **Cash on delivery (`cod`)**, WooCommerce secara default menyembunyikan COD untuk produk virtual/digital sehingga Checkout akan menghasilkan error `No payment method provided.` kecuali opsi **Enable for virtual orders** dicentang.
 5. **Permalink:**
    - Buka **Settings -> Permalinks**, pastikan menggunakan **Post name** (`/%postname%/`) dan klik **Save Changes**.
 
@@ -122,7 +123,7 @@ Setelah mengaktifkan plugin **WooCommerce**, **ArchonDigital Core**, **ArchonDig
 
 ---
 
-## 7. Batasan Tahap 5 (Masuk Ruang Lingkup Tahap 6)
+## 7. Integrasi Pembayaran Lanjutan (Tahap 6)
 
-- **Gateway Pembayaran Midtrans:** Integrasi Snap/Core API Midtrans, konfigurasi kunci API berbasis environment, halaman instruksi pembayaran online otomatis, serta webhook verifikasi signature Midtrans pada `plugins/archondigital-payments/` belum diaktifkan pada Tahap 5 dan dijadwalkan pada **Tahap 6**.
-- **Otomasi Invoice Layanan Client Portal:** Penagihan proyek layanan kustom di Client Portal tetap terpisah dari transaksi produk digital WooCommerce hingga integrasi `archondigital-payments` pada Tahap 6.
+- **Gateway Pembayaran Midtrans:** Integrasi resmi Midtrans Snap (`archondigital_midtrans`), dukungan Checkout Block & HPOS, serta endpoint webhook SHA-512 pada `plugins/archondigital-payments/` telah diimplementasikan pada **Tahap 6**. Lihat panduan konfigurasi, keamanan webhook, dan prosedur pengujian pada [`docs/midtrans-stage6.md`](midtrans-stage6.md).
+- **Otomasi Invoice Layanan Client Portal:** Penagihan proyek layanan kustom di Client Portal tetap terpisah dari transaksi produk digital WooCommerce.

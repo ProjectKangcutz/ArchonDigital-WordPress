@@ -101,11 +101,13 @@ final class AdminMenu {
 						$account_id    = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'myaccount' ) : 0;
 						$product_count = wp_count_posts( 'product' );
 						$published     = isset( $product_count->publish ) ? (int) $product_count->publish : 0;
-						$gateways      = array();
-						if ( function_exists( 'WC' ) && WC()->payment_gateways() ) {
-							foreach ( WC()->payment_gateways()->get_available_payment_gateways() as $gateway ) {
-								$gateways[] = $gateway->get_title();
-							}
+						$gateways         = array();
+						$blocked_gateways = array();
+						foreach ( WooCommerceModule::get_digital_ready_gateways() as $gateway ) {
+							$gateways[] = $gateway->get_title();
+						}
+						foreach ( WooCommerceModule::get_virtual_blocked_gateways() as $gateway ) {
+							$blocked_gateways[] = $gateway->get_title();
 						}
 						?>
 						<tr>
@@ -145,13 +147,26 @@ final class AdminMenu {
 							<td><?php echo esc_html( (string) $published ); ?></td>
 						</tr>
 						<tr>
-							<th scope="row"><?php echo esc_html__( 'Metode Pembayaran Aktif', 'archondigital-core' ); ?></th>
+							<th scope="row"><?php echo esc_html__( 'Metode Pembayaran Produk Digital Aktif', 'archondigital-core' ); ?></th>
 							<td>
-								<?php
-								echo ! empty( $gateways )
-									? esc_html( implode( ', ', $gateways ) )
-									: esc_html__( 'Belum ada metode pembayaran aktif (untuk uji lokal gunakan metode offline bawaan WooCommerce; Midtrans masuk Tahap 6).', 'archondigital-core' );
-								?>
+								<?php if ( ! empty( $gateways ) ) : ?>
+									<?php echo esc_html( implode( ', ', $gateways ) ); ?>
+								<?php else : ?>
+									<?php echo esc_html__( 'Belum ada metode pembayaran aktif yang mendukung produk digital (untuk uji lokal aktifkan Direct Bank Transfer / Check Payments di WooCommerce → Settings → Payments; Midtrans masuk Tahap 6).', 'archondigital-core' ); ?>
+								<?php endif; ?>
+								<?php if ( ! empty( $blocked_gateways ) ) : ?>
+									<br /><em>
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %s: comma-separated list of enabled gateways not supporting virtual orders */
+											__( 'Catatan: Gateway berikut aktif tetapi belum mendukung produk virtual/digital: %s.', 'archondigital-core' ),
+											implode( ', ', $blocked_gateways )
+										)
+									);
+									?>
+									</em>
+								<?php endif; ?>
 							</td>
 						</tr>
 					<?php endif; ?>

@@ -1,14 +1,15 @@
 <?php
 /**
- * Webhook REST endpoint stub for future payment gateway notifications.
+ * Admin-only REST status route for ArchonDigital Payments.
  *
  * @package ArchonDigital\Payments\Webhooks
  */
 
-declare(strict_types=1);
+declare( strict_types=1 );
 
 namespace ArchonDigital\Payments\Webhooks;
 
+use ArchonDigital\Payments\Gateways\MidtransGateway;
 use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
@@ -21,7 +22,7 @@ final class WebhookEndpointStub {
 	/**
 	 * REST namespace.
 	 */
-	public const REST_NAMESPACE = 'archondigital-payments/v1';
+	public const REST_NAMESPACE = MidtransWebhookHandler::REST_NAMESPACE;
 
 	/**
 	 * Register REST API initialization hook.
@@ -31,7 +32,7 @@ final class WebhookEndpointStub {
 	}
 
 	/**
-	 * Register read-only admin status route as Stage 1 scaffold.
+	 * Register read-only admin status route.
 	 */
 	public function register_routes(): void {
 		register_rest_route(
@@ -48,15 +49,20 @@ final class WebhookEndpointStub {
 	}
 
 	/**
-	 * Return Stage 1 payments foundation status.
+	 * Return Stage 6 payments status without exposing secrets.
 	 */
 	public function get_status(): WP_REST_Response {
+		$settings = get_option( 'woocommerce_' . MidtransGateway::GATEWAY_ID . '_settings', array() );
+		$enabled  = is_array( $settings ) && isset( $settings['enabled'] ) && 'yes' === $settings['enabled'];
+		$env      = is_array( $settings ) && isset( $settings['environment'] ) && 'production' === $settings['environment'] ? 'production' : 'sandbox';
+
 		return new WP_REST_Response(
 			array(
-				'plugin'  => 'archondigital-payments',
-				'version' => ARCHONDIGITAL_PAYMENTS_VERSION,
-				'stage'   => 'foundation',
-				'active'  => false,
+				'plugin'      => 'archondigital-payments',
+				'version'     => ARCHONDIGITAL_PAYMENTS_VERSION,
+				'stage'       => 'midtrans-snap',
+				'active'      => $enabled,
+				'environment' => $env,
 			),
 			200
 		);

@@ -55,8 +55,10 @@ final class WooCommerceModule {
 		add_action( 'admin_notices', array( $this, 'render_untitled_product_admin_notice' ) );
 		add_filter( 'posts_where', array( $this, 'exclude_untitled_products_from_frontend' ), 10, 2 );
 
-		// Honest Stage 5 payment boundary notice on Checkout (Midtrans deferred to Stage 6).
+		// Honest Stage 5 payment boundary & gateway readiness notices on Checkout (Classic + Blocks) and WP Admin.
 		add_action( 'woocommerce_review_order_before_payment', array( $this, 'render_checkout_stage5_notice' ) );
+		add_filter( 'render_block_woocommerce/checkout', array( $this, 'prepend_checkout_block_stage5_notice' ), 10, 2 );
+		add_action( 'admin_notices', array( $this, 'render_payment_gateway_admin_notice' ) );
 
 		// Cross-navigation from WooCommerce My Account to Client Portal.
 		add_action( 'woocommerce_account_dashboard', array( $this, 'render_account_portal_bridge' ) );
@@ -328,14 +330,213 @@ final class WooCommerceModule {
 	}
 
 	/**
-	 * Render an explicit Stage 5 payment notice on classic Checkout before payment methods.
+	 * Track whether the Stage 5 Checkout notice has already been rendered in the current request.
+	 */
+	private bool $checkout_notice_rendered = false;
+
+	/**
+	 * Retrieve enabled WooCommerce payment gateways compatible with digital (virtual) products.
+	 *
+	 * Never forces or injects any gateway; strictly inspects WooCommerce's active gateway configuration.
+	 *
+	 * @return array<string, \WC_Payment_Gateway>
+	 */
+	public static function get_digital_ready_gateways(): array {
+		if ( ! self::is_woocommerce_active() || ! function_exists( 'WC' ) || ! WC()->payment_gateways() ) {
+			return array();
+		}
+
+		if ( ! is_admin() && null !== WC()->cart ) {
+			$available = WC()->payment_gateways()->get_available_payment_gateways();
+			return is_array( $available ) ? $available : array();
+		}
+
+		$ready = array();
+		foreach ( WC()->payment_gateways()->payment_gateways() as $gateway_id => $gateway ) {
+			if ( ! $gateway instanceof \WC_Payment_Gateway || 'yes' !== $gateway->enabled ) {
+				continue;
+			}
+
+			if ( 'cod' === $gateway_id && 'yes' !== $gateway->get_option( 'enable_for_virtual', 'no' ) ) {
+				continue;
+			}
+
+			$ready[ $gateway_id ] = $gateway;
+		}
+
+		return $ready;
+	}
+
+	/**
+	 * Retrieve enabled gateways that are incompatible with virtual/digital products (e.g. COD without virtual support).
+	 *
+	 * @return array<string, \WC_Payment_Gateway>
+	 */
+	public static function get_virtual_blocked_gateways(): array {
+		if ( ! self::is_woocommerce_active() || ! function_exists( 'WC' ) || ! WC()->payment_gateways() ) {
+			return array();
+		}
+
+		$blocked = array();
+		foreach ( WC()->payment_gateways()->payment_gateways() as $gateway_id => $gateway ) {
+			if ( ! $gateway instanceof \WC_Payment_Gateway || 'yes' !== $gateway->enabled ) {
+				continue;
+			}
+
+			if ( 'cod' === $gateway_id && 'yes' !== $gateway->get_option( 'enable_for_virtual', 'no' ) ) {
+				$blocked[ $gateway_id ] = $gateway;
+			}
+		}
+
+		return $blocked;
+	}
+
+	/**
+	 * Build Stage 5 payment boundary and gateway availability notice markup for Checkout.
+	 */
+	private function get_checkout_stage5_notice_html(): string {
+		$ready_gateways   = self::get_digital_ready_gateways();
+		$blocked_gateways = self::get_virtual_blocked_gateways();
+		$has_gateways     = ! empty( $ready_gateways );
+
+		$gateway_titles = array();
+		foreach ( $ready_gateways as $gateway ) {
+			$gateway_titles[] = wp_strip_all_tags( (string) $gateway->get_title() );
+		}
+
+		$midtrans_active = isset( $ready_gateways['archondigital_midtrans'] );
+		$midtrans_env    = 'sandbox';
+		if ( $midtrans_active ) {
+			$midtrans_gateway = $ready_gateways['archondigital_midtrans'];
+			if ( is_object( $midtrans_gateway ) && property_exists( $midtrans_gateway, 'environment' ) ) {
+				$midtrans_env = 'production' === $midtrans_gateway->environment ? 'production' : 'sandbox';
+			}
+		}
+
+		if ( $midtrans_active && 'production' === $midtrans_env ) {
+			return '';
+		}
+
+		ob_start();
+		if ( $midtrans_active ) :
+			?>
+			<div class="ad-wc-stage-notice" role="status">
+				<p class="ad-wc-stage-notice__title"><?php echo esc_html__( 'Mode Pengujian Pembayaran (Midtrans Sandbox)', 'archondigital-core' ); ?></p>
+				<p class="ad-wc-stage-notice__body">
+					<?php echo esc_html__( 'Pembayaran online Midtrans Snap berjalan dalam mode Sandbox untuk pengujian. Status pesanan dan akses unduhan produk digital diaktifkan setelah notifikasi webhook terverifikasi.', 'archondigital-core' ); ?>
+				</p>
+			</div>
+			<?php
+		elseif ( $has_gateways ) :
+			?>
+			<div class="ad-wc-stage-notice" role="status">
+				<p class="ad-wc-stage-notice__title"><?php echo esc_html__( 'Status Pembayaran (Tahap 5)', 'archondigital-core' ); ?></p>
+				<p class="ad-wc-stage-notice__body">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %s: comma-separated list of active WooCommerce payment gateway titles */
+							__( 'Gateway Midtrans belum diaktifkan. Silakan pilih metode pembayaran WooCommerce yang aktif di bawah ini (%s).', 'archondigital-core' ),
+							implode( ', ', $gateway_titles )
+						)
+					);
+					?>
+				</p>
+			</div>
+			<?php
+		else :
+			?>
+			<div class="ad-wc-stage-notice ad-wc-stage-notice--warning" role="alert">
+				<p class="ad-wc-stage-notice__title"><?php echo esc_html__( 'Metode Pembayaran Produk Digital Belum Aktif', 'archondigital-core' ); ?></p>
+				<p class="ad-wc-stage-notice__body">
+					<?php
+					if ( ! empty( $blocked_gateways ) ) {
+						echo esc_html__( 'Saat ini hanya metode pembayaran yang tidak mendukung produk digital/virtual yang aktif. Aktifkan Direct Bank Transfer atau Check Payments di WooCommerce → Settings → Payments agar pesanan dapat diproses.', 'archondigital-core' );
+					} else {
+						echo esc_html__( 'Belum ada metode pembayaran WooCommerce yang diaktifkan untuk produk digital. Administrator perlu mengaktifkan Direct Bank Transfer atau Check Payments di WooCommerce → Settings → Payments untuk pengujian lokal (Midtrans masuk Tahap 6).', 'archondigital-core' );
+					}
+					?>
+				</p>
+			</div>
+			<?php
+		endif;
+
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render Stage 5 payment notice on Classic Checkout before payment methods.
 	 */
 	public function render_checkout_stage5_notice(): void {
+		if ( $this->checkout_notice_rendered ) {
+			return;
+		}
+
+		$this->checkout_notice_rendered = true;
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaped inside get_checkout_stage5_notice_html().
+		echo $this->get_checkout_stage5_notice_html();
+	}
+
+	/**
+	 * Prepend Stage 5 payment notice outside the WooCommerce Checkout Block root so React hydration stays intact.
+	 *
+	 * @param string               $block_content Rendered block HTML.
+	 * @param array<string, mixed> $block         Parsed block data.
+	 * @return string
+	 */
+	public function prepend_checkout_block_stage5_notice( string $block_content, array $block ): string {
+		if ( is_admin() || $this->checkout_notice_rendered || '' === trim( $block_content ) ) {
+			return $block_content;
+		}
+
+		if ( function_exists( 'is_checkout' ) && ( ! is_checkout() || is_wc_endpoint_url() ) ) {
+			return $block_content;
+		}
+
+		$this->checkout_notice_rendered = true;
+
+		return $this->get_checkout_stage5_notice_html() . $block_content;
+	}
+
+	/**
+	 * Warn store administrators in WP Admin when no active payment method supports digital (virtual) products.
+	 */
+	public function render_payment_gateway_admin_notice(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		if ( ! empty( self::get_digital_ready_gateways() ) ) {
+			return;
+		}
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen instanceof \WP_Screen ) {
+			$allowed = false !== strpos( $screen->id, 'woocommerce' )
+				|| false !== strpos( $screen->id, 'archondigital' )
+				|| 'edit-product' === $screen->id
+				|| 'edit-shop_order' === $screen->id
+				|| 'dashboard' === $screen->id;
+			if ( ! $allowed ) {
+				return;
+			}
+		}
+
+		$payments_url     = admin_url( 'admin.php?page=wc-settings&tab=checkout' );
+		$blocked_gateways = self::get_virtual_blocked_gateways();
 		?>
-		<div class="ad-wc-stage-notice" role="status">
-			<p class="ad-wc-stage-notice__title"><?php echo esc_html__( 'Status Pembayaran (Tahap 5)', 'archondigital-core' ); ?></p>
-			<p class="ad-wc-stage-notice__body">
-				<?php echo esc_html__( 'Integrasi gateway pembayaran online (Midtrans) belum diaktifkan pada tahap ini. Untuk pengujian transaksi lokal, hanya metode pembayaran offline bawaan WooCommerce yang diaktifkan administrator yang tersedia.', 'archondigital-core' ); ?>
+		<div class="notice notice-warning">
+			<p>
+				<strong><?php echo esc_html__( 'ArchonDigital WooCommerce:', 'archondigital-core' ); ?></strong>
+				<?php
+				if ( ! empty( $blocked_gateways ) ) {
+					echo esc_html__( 'Gateway COD aktif, tetapi belum mendukung pesanan produk digital (virtual), sehingga Checkout akan menampilkan error "No payment method provided.".', 'archondigital-core' );
+				} else {
+					echo esc_html__( 'Belum ada metode pembayaran WooCommerce yang aktif untuk produk digital, sehingga Checkout akan gagal dengan error "No payment method provided.".', 'archondigital-core' );
+				}
+				?>
+				<?php echo esc_html__( 'Untuk pengujian lokal Tahap 5, aktifkan Direct Bank Transfer (bacs) atau Check Payments (cheque).', 'archondigital-core' ); ?>
+				<a href="<?php echo esc_url( $payments_url ); ?>"><?php echo esc_html__( 'Buka Pengaturan Pembayaran WooCommerce →', 'archondigital-core' ); ?></a>
 			</p>
 		</div>
 		<?php

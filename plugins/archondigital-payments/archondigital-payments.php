@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       ArchonDigital Payments
  * Plugin URI:        https://archondigital.web.id
- * Description:       Kerangka plugin untuk invoice, pembayaran jasa, stub gateway Midtrans, dan webhook ArchonDigital. Tidak menyimpan kredensial.
- * Version:           0.1.0
+ * Description:       Integrasi payment gateway resmi Midtrans Snap untuk WooCommerce (Sandbox & Production), Checkout Block, HPOS, dan verifikasi webhook SHA-512.
+ * Version:           0.6.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            ArchonDigital
@@ -22,7 +22,7 @@ namespace ArchonDigital\Payments;
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ARCHONDIGITAL_PAYMENTS_VERSION', '0.1.0' );
+define( 'ARCHONDIGITAL_PAYMENTS_VERSION', '0.6.0' );
 define( 'ARCHONDIGITAL_PAYMENTS_FILE', __FILE__ );
 define( 'ARCHONDIGITAL_PAYMENTS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ARCHONDIGITAL_PAYMENTS_URL', plugin_dir_url( __FILE__ ) );
