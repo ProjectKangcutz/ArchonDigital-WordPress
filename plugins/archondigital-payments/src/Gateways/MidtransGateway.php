@@ -744,10 +744,16 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
-	 * Write diagnostic log to WooCommerce logger only when debug logging is enabled.
+	 * Write diagnostic log to WooCommerce logger.
+	 * Critical/error/warning entries are always logged safely; info/debug require debug_log=yes.
 	 */
 	public function log( string $level, string $message ): void {
-		if ( 'yes' !== $this->debug_log || ! function_exists( 'wc_get_logger' ) ) {
+		if ( ! function_exists( 'wc_get_logger' ) ) {
+			return;
+		}
+
+		$always_log = in_array( $level, array( 'emergency', 'alert', 'critical', 'error', 'warning' ), true );
+		if ( ! $always_log && 'yes' !== $this->debug_log ) {
 			return;
 		}
 

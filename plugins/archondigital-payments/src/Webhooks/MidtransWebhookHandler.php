@@ -75,6 +75,17 @@ final class MidtransWebhookHandler {
 
 		$payload = $request->get_json_params();
 		if ( ! is_array( $payload ) || empty( $payload ) ) {
+			$raw_body = (string) $request->get_body();
+			if ( '' !== trim( $raw_body ) ) {
+				$decoded_body = json_decode( $raw_body, true );
+				if ( is_array( $decoded_body ) ) {
+					$payload = $decoded_body;
+				}
+			}
+		}
+
+		if ( ! is_array( $payload ) || empty( $payload ) ) {
+			$gateway->log( 'warning', 'Webhook rejected: invalid or empty JSON payload.' );
 			return new WP_REST_Response( array( 'message' => 'Invalid JSON payload.' ), 400 );
 		}
 
@@ -90,6 +101,17 @@ final class MidtransWebhookHandler {
 		$settled_at         = isset( $payload['settlement_time'] )
 			? sanitize_text_field( (string) $payload['settlement_time'] )
 			: ( isset( $payload['transaction_time'] ) ? sanitize_text_field( (string) $payload['transaction_time'] ) : '' );
+
+		$gateway->log(
+			'info',
+			sprintf(
+				'Webhook HTTP received: order_id=%s status=%s code=%s fraud=%s.',
+				'' !== $midtrans_order_id ? $midtrans_order_id : '-',
+				'' !== $transaction_status ? $transaction_status : '-',
+				'' !== $status_code ? $status_code : '-',
+				'' !== $fraud_status ? $fraud_status : '-'
+			)
+		);
 
 		if ( '' === $midtrans_order_id || '' === $status_code || '' === $gross_amount_raw || '' === $signature_key || '' === $transaction_status ) {
 			$gateway->log( 'warning', 'Webhook rejected: missing required notification fields.' );
@@ -119,13 +141,22 @@ final class MidtransWebhookHandler {
 		if ( MidtransGateway::GATEWAY_ID !== $order->get_payment_method() ) {
 			$gateway->log(
 				'warning',
-				sprintf( 'Webhook rejected: WC Order #%d payment method is not Midtrans.', $order->get_id() )
+				sprintf( 'Webhook rejected: WC Order #%d payment method (%s) is not Midtrans.', $order->get_id(), $order->get_payment_method() )
 			);
 			return new WP_REST_Response( array( 'message' => 'Order payment method mismatch.' ), 400 );
 		}
 
 		// 3. Validate currency and gross amount against authoritative WooCommerce order total.
 		if ( '' !== $currency && strtoupper( $order->get_currency() ) !== $currency ) {
+			$gateway->log(
+				'warning',
+				sprintf(
+					'Webhook rejected: currency mismatch for WC Order #%d (expected %s, received %s).',
+					$order->get_id(),
+					strtoupper( $order->get_currency() ),
+					$currency
+				)
+			);
 			$order->add_order_note(
 				sprintf(
 					/* translators: 1: received currency, 2: expected currency */
@@ -163,9 +194,18 @@ final class MidtransWebhookHandler {
 		}
 
 		// 4. Short-lived lock + idempotency guard against duplicate or concurrent retries.
+		// Return non-2xx (409) on lock contention so Midtrans retries instead of treating HTTP 202 as delivered.
 		$lock_key = 'ad_midtrans_lock_' . $order->get_id();
 		if ( false !== get_transient( $lock_key ) ) {
-			return new WP_REST_Response( array( 'message' => 'Concurrent notification in progress.' ), 202 );
+			$gateway->log(
+				'warning',
+				sprintf( 'Webhook lock active for WC Order #%d (%s %s); returning 409 for retry.', $order->get_id(), $midtrans_order_id, $transaction_status )
+			);
+			return new WP_REST_Response(
+				array( 'message' => 'Concurrent notification in progress; please retry.' ),
+				409,
+				array( 'Retry-After' => '2' )
+			);
 		}
 		set_transient( $lock_key, '1', 15 );
 
@@ -202,6 +242,16 @@ final class MidtransWebhookHandler {
 				$payload
 			);
 
+			if ( 'payment_failed' === $result_status ) {
+				return new WP_REST_Response(
+					array(
+						'status'   => 'payment_completion_failed',
+						'order_id' => $order->get_id(),
+					),
+					500
+				);
+			}
+
 			$processed_events[] = $event_key;
 			$order->update_meta_data( MidtransGateway::META_PROCESSED_EVENTS, array_values( array_unique( $processed_events ) ) );
 			$order->save();
@@ -213,6 +263,28 @@ final class MidtransWebhookHandler {
 				),
 				200
 			);
+		} catch ( \Throwable $exception ) {
+			$gateway->log(
+				'error',
+				sprintf(
+					'Webhook exception while processing WC Order #%d (%s %s): %s',
+					$order->get_id(),
+					$midtrans_order_id,
+					$transaction_status,
+					$exception->getMessage()
+				)
+			);
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: Midtrans status, 2: error message */
+					__( 'Gagal memproses notifikasi Midtrans (%1$s): %2$s', 'archondigital-payments' ),
+					$transaction_status,
+					sanitize_text_field( $exception->getMessage() )
+				)
+			);
+			$order->save();
+
+			return new WP_REST_Response( array( 'message' => 'Internal error processing notification.' ), 500 );
 		} finally {
 			delete_transient( $lock_key );
 		}
@@ -272,17 +344,8 @@ final class MidtransWebhookHandler {
 		}
 
 		if ( 'capture' === $transaction_status ) {
-			if ( 'challenge' === $fraud_status ) {
-				$order->update_status(
-					'on-hold',
-					sprintf(
-						/* translators: 1: transaction ID, 2: payment type */
-						__( 'Pembayaran Midtrans dalam peninjauan FDS (challenge). Transaction ID: %1$s · Metode: %2$s.', 'archondigital-payments' ),
-						$transaction_id,
-						$payment_type
-					)
-				);
-				return 'challenged';
+			if ( 'accept' === $fraud_status ) {
+				return $this->mark_order_paid( $order, $gateway, $midtrans_order_id, $transaction_id, $payment_type, $settled_at, 'capture' );
 			}
 
 			if ( 'deny' === $fraud_status ) {
@@ -297,7 +360,21 @@ final class MidtransWebhookHandler {
 				return 'denied';
 			}
 
-			return $this->mark_order_paid( $order, $gateway, $midtrans_order_id, $transaction_id, $payment_type, $settled_at, 'capture' );
+			$order->update_status(
+				'on-hold',
+				sprintf(
+					/* translators: 1: fraud status, 2: transaction ID, 3: payment type */
+					__( 'Pembayaran Midtrans capture ditahan (fraud_status: %1$s). Transaction ID: %2$s · Metode: %3$s.', 'archondigital-payments' ),
+					'' !== $fraud_status ? $fraud_status : '-',
+					$transaction_id,
+					'' !== $payment_type ? $payment_type : '-'
+				)
+			);
+			$gateway->log(
+				'warning',
+				sprintf( 'WC Order #%d placed on-hold for capture fraud_status="%s" (txn %s).', $order->get_id(), $fraud_status, $transaction_id )
+			);
+			return 'challenged';
 		}
 
 		if ( 'settlement' === $transaction_status ) {
@@ -349,6 +426,11 @@ final class MidtransWebhookHandler {
 			return 'cancelled';
 		}
 
+		$gateway->log(
+			'warning',
+			sprintf( 'Webhook status "%s" ignored for WC Order #%d (%s).', $transaction_status, $order->get_id(), $midtrans_order_id )
+		);
+
 		return 'ignored';
 	}
 
@@ -371,7 +453,30 @@ final class MidtransWebhookHandler {
 		$order->update_meta_data( MidtransGateway::META_ORDER_ID, $midtrans_order_id );
 		$order->save();
 
-		$order->payment_complete( $transaction_id );
+		$completed = $order->payment_complete( $transaction_id );
+		if ( ! $completed && ! $order->is_paid() ) {
+			$gateway->log(
+				'error',
+				sprintf(
+					'WC Order #%d payment_complete() returned false for Midtrans %s (txn %s, current status %s).',
+					$order->get_id(),
+					$source_status,
+					$transaction_id,
+					$order->get_status()
+				)
+			);
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: Midtrans status, 2: transaction ID, 3: WooCommerce status */
+					__( 'Pembayaran Midtrans (%1$s, txn %2$s) terverifikasi, tetapi WooCommerce gagal menyelesaikan order dari status "%3$s".', 'archondigital-payments' ),
+					$source_status,
+					$transaction_id,
+					$order->get_status()
+				)
+			);
+			$order->save();
+			return 'payment_failed';
+		}
 
 		$order->add_order_note(
 			sprintf(
@@ -385,7 +490,13 @@ final class MidtransWebhookHandler {
 
 		$gateway->log(
 			'info',
-			sprintf( 'WC Order #%d marked paid via %s (txn %s).', $order->get_id(), $source_status, $transaction_id )
+			sprintf(
+				'WC Order #%d marked paid via %s (txn %s, wc_status=%s).',
+				$order->get_id(),
+				$source_status,
+				$transaction_id,
+				$order->get_status()
+			)
 		);
 
 		return 'paid';
@@ -488,8 +599,12 @@ final class MidtransWebhookHandler {
 		$orders = wc_get_orders(
 			array(
 				'limit'      => 1,
-				'meta_key'   => MidtransGateway::META_ORDER_ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- HPOS fallback lookup.
-				'meta_value' => $midtrans_order_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- HPOS fallback lookup.
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- HPOS fallback lookup.
+					array(
+						'key'   => MidtransGateway::META_ORDER_ID,
+						'value' => $midtrans_order_id,
+					),
+				),
 			)
 		);
 
