@@ -1,0 +1,81 @@
+# ==============================================================================
+# ArchonDigital WordPress Foundation — .gitignore
+# ==============================================================================
+
+# --- WordPress Core & Local Config (NEVER commit) ---
+wp-admin/
+wp-includes/
+wp-activate.php
+wp-blog-header.php
+wp-comments-post.php
+wp-config.php
+wp-config-local.php
+wp-config-sample.php
+wp-cron.php
+wp-links-opml.php
+wp-load.php
+wp-login.php
+wp-mail.php
+wp-settings.php
+wp-signup.php
+wp-trackback.php
+xmlrpc.php
+license.txt
+readme.html
+
+# --- WordPress Content, Uploads, Cache & Logs ---
+wp-content/uploads/
+wp-content/cache/
+wp-content/upgrade/
+wp-content/backup-db/
+wp-content/backups/
+wp-content/wflogs/
+wp-content/debug.log
+advanced-cache.php
+object-cache.php
+*.log
+debug.log
+
+# --- Database Dumps & Backups ---
+*.sql
+*.sql.gz
+*.sql.zip
+*.dump
+*.bak
+*.backup
+*.wpress
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
+# --- Secrets, Environment & Credentials ---
+.env*
+!.env.example
+*.key
+*.pem
+*.crt
+*.p12
+secrets.*
+credentials.*
+
+# --- IDE, Editor & OS Temporary Files ---
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Dependency & Build Artifacts ---
+node_modules/
+vendor/
+build/
+dist/
+coverage/
+.phpunit.result.cache

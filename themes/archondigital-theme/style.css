@@ -1,0 +1,53 @@
+/*
+Theme Name: ArchonDigital Theme
+Theme URI: https://archondigital.web.id
+Author: ArchonDigital
+Author URI: https://archondigital.web.id
+Description: Native WordPress Block Theme (Full Site Editing) untuk fondasi website ArchonDigital.
+Requires at least: 6.5
+Tested up to: 6.7
+Requires PHP: 8.1
+Version: 0.1.0
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: archondigital-theme
+Tags: full-site-editing, block-patterns, custom-colors, custom-menu, editor-style
+*/
+
+/* Base accessibility and reset refinements (core design tokens live in theme.json). */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+.skip-link.screen-reader-text {
+	border: 0;
+	clip: rect(1px, 1px, 1px, 1px);
+	clip-path: inset(50%);
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	padding: 0;
+	position: absolute;
+	width: 1px;
+	word-wrap: normal !important;
+}
+
+.skip-link.screen-reader-text:focus {
+	background-color: #10243b;
+	color: #ffffff;
+	clip: auto !important;
+	clip-path: none;
+	display: block;
+	font-size: 0.875rem;
+	font-weight: 600;
+	height: auto;
+	left: 1rem;
+	line-height: normal;
+	padding: 0.75rem 1rem;
+	text-decoration: none;
+	top: 1rem;
+	width: auto;
+	z-index: 100000;
+}

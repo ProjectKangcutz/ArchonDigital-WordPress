@@ -1,0 +1,23 @@
+# Copyright (C) 2026 ArchonDigital
+# This file is distributed under the GNU General Public License v2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: ArchonDigital Theme 0.1.0\n"
+"Report-Msgid-Bugs-To: https://archondigital.web.id\n"
+"POT-Creation-Date: 2026-11-28 00:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: archondigital-theme\n"
+
+#: functions.php
+msgid "ArchonDigital"
+msgstr ""
+
+#: patterns/foundation-section.php
+msgid "Kerangka Section ArchonDigital"
+msgstr ""
+
+#: patterns/foundation-section.php
+msgid "Pola blok struktural untuk menguji tipografi Manrope/Inter dan palet warna ArchonDigital di Gutenberg."
+msgstr ""

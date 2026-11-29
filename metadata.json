@@ -1,0 +1,6 @@
+{
+  "name": "ArchonDigital WordPress Foundation",
+  "description": "Fondasi proyek WordPress Tahap 1 untuk ArchonDigital: Custom Block Theme, tiga plugin modular, dokumentasi Laragon, dan konfigurasi Git.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

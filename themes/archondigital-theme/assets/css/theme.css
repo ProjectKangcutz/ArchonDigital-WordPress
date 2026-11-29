@@ -1,0 +1,22 @@
+/* ArchonDigital Theme — Accessibility & Responsive Refinements */
+
+:where(a, button, input, select, textarea):focus-visible {
+	outline: 2px solid #29d5e8;
+	outline-offset: 2px;
+}
+
+.wp-site-blocks {
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.wp-site-blocks > main {
+	flex: 1 0 auto;
+}
+
+@media (max-width: 782px) {
+	.wp-block-navigation__responsive-container-open {
+		color: #10243b;
+	}
+}
