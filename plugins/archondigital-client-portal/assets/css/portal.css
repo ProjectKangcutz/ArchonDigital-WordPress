@@ -1,0 +1,734 @@
+/* ArchonDigital Client Portal & Client Brief — Frontend Styles (Stage 2 Design System Aligned) */
+
+.ad-portal-root {
+	--adp-navy: var(--ad-navy, #10243b);
+	--adp-navy-hover: var(--ad-navy-hover, #1a3658);
+	--adp-cyan: var(--ad-cyan, #29d5e8);
+	--adp-cyan-ink: var(--ad-cyan-ink, #0a7e8c);
+	--adp-white: var(--ad-white, #ffffff);
+	--adp-surface: var(--ad-surface, #f3f6fa);
+	--adp-surface-muted: var(--ad-surface-muted, #e8eef5);
+	--adp-dark: var(--ad-dark, #0b1726);
+	--adp-slate: var(--ad-slate, #475569);
+	--adp-muted: var(--ad-muted, #64748b);
+	--adp-border: var(--ad-border, #d8e2ee);
+	--adp-border-strong: var(--ad-border-strong, #b9c7d9);
+	--adp-font-heading: var(--wp--preset--font-family--manrope, "Manrope", system-ui, -apple-system, sans-serif);
+	--adp-font-body: var(--wp--preset--font-family--inter, "Inter", system-ui, -apple-system, sans-serif);
+	--adp-font-mono: var(--wp--preset--font-family--jetbrains-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+	color: var(--adp-navy);
+	font-family: var(--adp-font-body);
+}
+
+.ad-portal-root *,
+.ad-portal-root *::before,
+.ad-portal-root *::after {
+	box-sizing: border-box;
+}
+
+.ad-portal-root .ad-container-wide {
+	max-width: 1280px;
+	margin-left: auto;
+	margin-right: auto;
+	width: 100%;
+}
+
+.ad-portal-root .ad-container-prose {
+	max-width: 780px;
+	margin-left: auto;
+	margin-right: auto;
+	width: 100%;
+}
+
+.ad-portal-page-header {
+	background-color: var(--adp-white);
+	border-bottom: 1px solid var(--adp-border);
+	padding: 32px 16px;
+}
+
+.ad-portal-page-header h1 {
+	font-family: var(--adp-font-heading);
+	font-size: clamp(1.75rem, 3vw, 2.375rem);
+	font-weight: 800;
+	line-height: 1.2;
+	margin: 0 0 10px;
+	color: var(--adp-navy);
+}
+
+.ad-portal-lead {
+	font-size: 1rem;
+	line-height: 1.6;
+	color: var(--adp-slate);
+	margin: 0;
+}
+
+.ad-portal-header-row {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.ad-portal-section {
+	padding: 32px 16px 64px;
+}
+
+.ad-portal-workspace-bg {
+	background-color: var(--adp-surface);
+	min-height: 60vh;
+}
+
+@media (min-width: 768px) {
+	.ad-portal-page-header {
+		padding: 40px 24px;
+	}
+
+	.ad-portal-section {
+		padding: 40px 24px 72px;
+	}
+}
+
+@media (min-width: 1024px) {
+	.ad-portal-page-header {
+		padding: 44px 32px;
+	}
+
+	.ad-portal-header-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.ad-portal-section {
+		padding: 44px 32px 80px;
+	}
+}
+
+/* Typography & Utility Helpers */
+.ad-portal-h2 {
+	font-family: var(--adp-font-heading);
+	font-size: 1.375rem;
+	font-weight: 700;
+	line-height: 1.3;
+	margin: 0 0 14px;
+	color: var(--adp-navy);
+}
+
+.ad-portal-h3 {
+	font-family: var(--adp-font-heading);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	line-height: 1.35;
+	margin: 0 0 8px;
+	color: var(--adp-navy);
+}
+
+.ad-portal-h4 {
+	font-family: var(--adp-font-heading);
+	font-size: 0.9375rem;
+	font-weight: 700;
+	margin: 0 0 8px;
+	color: var(--adp-navy);
+}
+
+.ad-portal-muted {
+	color: var(--adp-muted);
+	font-size: 0.875rem;
+	line-height: 1.55;
+}
+
+.ad-portal-empty {
+	color: var(--adp-slate);
+	background-color: var(--adp-surface);
+	border: 1px dashed var(--adp-border-strong);
+	border-radius: 8px;
+	padding: 20px;
+	margin: 0 0 16px;
+	font-size: 0.9375rem;
+	line-height: 1.6;
+}
+
+.ad-portal-root .ad-mono-meta {
+	font-family: var(--adp-font-mono);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--adp-cyan-ink);
+}
+
+.ad-portal-root .ad-tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Cards */
+.ad-portal-card {
+	background-color: var(--adp-white);
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+}
+
+.ad-portal-card--padded {
+	padding: 24px;
+}
+
+.ad-portal-subcard {
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+	padding: 20px;
+}
+
+.ad-portal-subcard.is-unread {
+	background-color: #f0fdff;
+	border-color: #67e8f9;
+}
+
+.ad-portal-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+
+/* Auth Tabs */
+.ad-portal-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	border-bottom: 1px solid var(--adp-border);
+	padding-bottom: 16px;
+	margin-bottom: 24px;
+}
+
+.ad-portal-tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0 14px;
+	border-radius: 6px;
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--adp-slate);
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	text-decoration: none;
+}
+
+.ad-portal-tab.is-active {
+	background-color: var(--adp-navy);
+	border-color: var(--adp-navy);
+	color: var(--adp-white);
+}
+
+/* Dashboard Sidebar & Layout */
+.ad-portal-mobile-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	background-color: var(--adp-white);
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+	padding: 10px 14px;
+	margin-bottom: 16px;
+}
+
+.ad-portal-mobile-bar__title {
+	font-family: var(--adp-font-heading);
+	font-weight: 700;
+	font-size: 0.9375rem;
+	color: var(--adp-navy);
+}
+
+.ad-portal-layout {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 24px;
+	align-items: start;
+}
+
+.ad-portal-sidebar {
+	display: none;
+	background-color: var(--adp-white);
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+	padding: 12px;
+}
+
+.ad-portal-sidebar.is-open {
+	display: block;
+}
+
+.ad-portal-nav {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.ad-portal-nav__item {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 10px 14px;
+	border-radius: 6px;
+	font-family: var(--adp-font-heading);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: var(--adp-slate);
+	text-decoration: none;
+	transition: background-color 150ms ease, color 150ms ease;
+}
+
+.ad-portal-nav__item:hover {
+	background-color: var(--adp-surface);
+	color: var(--adp-navy);
+}
+
+.ad-portal-nav__item.is-active {
+	background-color: var(--adp-navy);
+	color: var(--adp-white);
+}
+
+.ad-portal-sidebar__footer {
+	border-top: 1px solid var(--adp-border);
+	margin-top: 12px;
+	padding-top: 12px;
+}
+
+@media (min-width: 1024px) {
+	.ad-portal-mobile-bar {
+		display: none;
+	}
+
+	.ad-portal-layout {
+		grid-template-columns: 264px minmax(0, 1fr);
+		gap: 28px;
+	}
+
+	.ad-portal-sidebar {
+		display: block;
+		position: sticky;
+		top: 96px;
+	}
+}
+
+/* KPI Grid & Content Grids */
+.ad-portal-kpi-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 16px;
+}
+
+.ad-portal-grid-2 {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 20px;
+}
+
+@media (min-width: 640px) {
+	.ad-portal-kpi-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 768px) {
+	.ad-portal-grid-2 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1200px) {
+	.ad-portal-kpi-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+.ad-portal-kpi {
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.ad-portal-kpi__label {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--adp-muted);
+}
+
+.ad-portal-kpi__value {
+	font-family: var(--adp-font-heading);
+	font-size: 1.875rem;
+	font-weight: 800;
+	color: var(--adp-navy);
+	line-height: 1.15;
+}
+
+.ad-portal-kpi a {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--adp-cyan-ink);
+	text-decoration: none;
+	margin-top: 4px;
+}
+
+/* Forms & Controls (44px desktop, 48px mobile, 16px mobile font-size) */
+.ad-portal-form {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.ad-portal-fieldset {
+	border: 0;
+	padding: 0;
+	margin: 0 0 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.ad-portal-fieldset legend {
+	font-family: var(--adp-font-heading);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	color: var(--adp-navy);
+	padding: 0 0 8px;
+	border-bottom: 1px solid var(--adp-border);
+	width: 100%;
+}
+
+.ad-portal-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.ad-portal-field label {
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--adp-navy);
+}
+
+.ad-portal-root .ad-input,
+.ad-portal-root .ad-select,
+.ad-portal-root .ad-textarea {
+	width: 100%;
+	border: 1px solid var(--adp-border-strong);
+	border-radius: 6px;
+	background-color: var(--adp-white);
+	color: var(--adp-navy);
+	font-family: var(--adp-font-body);
+	font-size: 0.9375rem;
+}
+
+.ad-portal-root .ad-input,
+.ad-portal-root .ad-select {
+	min-height: 44px;
+	padding: 0 14px;
+}
+
+.ad-portal-root .ad-textarea {
+	padding: 12px 14px;
+	line-height: 1.55;
+}
+
+.ad-portal-root .ad-input[readonly],
+.ad-portal-root .ad-input[disabled] {
+	background-color: var(--adp-surface);
+	color: var(--adp-slate);
+	cursor: not-allowed;
+}
+
+.ad-portal-checkbox {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+
+.ad-portal-checkbox input[type="checkbox"] {
+	width: 20px;
+	height: 20px;
+	margin-top: 2px;
+	flex-shrink: 0;
+}
+
+.ad-portal-checkbox label {
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: var(--adp-slate);
+}
+
+.ad-portal-hint {
+	font-size: 0.8125rem;
+	color: var(--adp-muted);
+}
+
+.ad-portal-hp {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+.ad-portal-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.ad-portal-root .ad-btn {
+	min-height: 44px;
+	min-width: 44px;
+	padding: 0.625rem 1.25rem;
+	border-radius: 6px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.ad-portal-root .ad-btn-primary {
+	background-color: var(--adp-navy);
+	color: var(--adp-white);
+	border: 1px solid var(--adp-navy);
+}
+
+.ad-portal-root .ad-btn-primary:hover {
+	background-color: var(--adp-navy-hover);
+}
+
+.ad-portal-root .ad-btn-outline-light {
+	background-color: var(--adp-white);
+	color: var(--adp-navy);
+	border: 1px solid var(--adp-border-strong);
+}
+
+.ad-portal-root .ad-btn-outline-light:hover {
+	background-color: var(--adp-surface);
+}
+
+@media (max-width: 767px) {
+	.ad-portal-tab,
+	.ad-portal-nav__item,
+	.ad-portal-root .ad-btn,
+	.ad-portal-root .ad-input,
+	.ad-portal-root .ad-select {
+		min-height: 48px;
+	}
+
+	.ad-portal-root .ad-input,
+	.ad-portal-root .ad-select,
+	.ad-portal-root .ad-textarea {
+		font-size: 1rem;
+	}
+}
+
+/* Badges & Alerts */
+.ad-portal-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 9px;
+	border-radius: 4px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.ad-portal-badge--info {
+	color: #0e7490;
+	background-color: #ecfeff;
+	border: 1px solid #a5f3fc;
+}
+
+.ad-portal-badge--success {
+	color: #166534;
+	background-color: #f0fdf4;
+	border: 1px solid #bbf7d0;
+}
+
+.ad-portal-badge--warning {
+	color: #92400e;
+	background-color: #fffbeb;
+	border: 1px solid #fde68a;
+}
+
+.ad-portal-badge--danger {
+	color: #991b1b;
+	background-color: #fef2f2;
+	border: 1px solid #fecaca;
+}
+
+.ad-portal-badge--neutral {
+	color: var(--adp-navy);
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+}
+
+.ad-portal-alert {
+	border-radius: 8px;
+	padding: 14px 16px;
+	font-size: 0.9375rem;
+	line-height: 1.55;
+	margin-bottom: 16px;
+}
+
+.ad-portal-alert--success {
+	color: #166534;
+	background-color: #f0fdf4;
+	border: 1px solid #bbf7d0;
+}
+
+.ad-portal-alert--warning {
+	color: #92400e;
+	background-color: #fffbeb;
+	border: 1px solid #fde68a;
+}
+
+.ad-portal-alert--error {
+	color: #991b1b;
+	background-color: #fef2f2;
+	border: 1px solid #fecaca;
+}
+
+.ad-portal-alert--info {
+	color: #0e7490;
+	background-color: #ecfeff;
+	border: 1px solid #a5f3fc;
+}
+
+.ad-portal-alert--neutral {
+	color: var(--adp-navy);
+	background-color: var(--adp-white);
+	border: 1px solid var(--adp-border);
+}
+
+/* Lists, DL & Project Progress */
+.ad-portal-dl {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.ad-portal-dl > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--adp-border);
+	font-size: 0.9375rem;
+}
+
+.ad-portal-dl dt {
+	color: var(--adp-muted);
+	font-weight: 500;
+}
+
+.ad-portal-dl dd {
+	margin: 0;
+	color: var(--adp-navy);
+	font-weight: 600;
+	text-align: right;
+	word-break: break-word;
+}
+
+.ad-portal-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.ad-portal-list li {
+	padding: 10px 12px;
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	border-radius: 6px;
+	font-size: 0.875rem;
+	line-height: 1.5;
+}
+
+.ad-portal-meta-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	font-size: 0.875rem;
+	color: var(--adp-slate);
+	margin: 12px 0 8px;
+}
+
+.ad-portal-progress {
+	width: 100%;
+	height: 10px;
+	border-radius: 999px;
+	background-color: var(--adp-surface-muted);
+	overflow: hidden;
+	border: 1px solid var(--adp-border);
+}
+
+.ad-portal-progress__bar {
+	height: 100%;
+	background: linear-gradient(90deg, var(--adp-navy) 0%, var(--adp-cyan-ink) 100%);
+	transition: width 250ms ease;
+}
+
+/* Two-way Messaging Thread */
+.ad-portal-filter-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ad-portal-thread {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-height: 440px;
+	overflow-y: auto;
+	padding: 14px;
+	background-color: var(--adp-white);
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+}
+
+.ad-portal-msg {
+	max-width: 88%;
+	padding: 12px 14px;
+	border-radius: 8px;
+	font-size: 0.9375rem;
+	line-height: 1.55;
+}
+
+.ad-portal-msg--client {
+	align-self: flex-end;
+	background-color: var(--adp-navy);
+	color: var(--adp-white);
+}
+
+.ad-portal-msg--admin {
+	align-self: flex-start;
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	color: var(--adp-navy);
+}
+
+.ad-portal-msg__meta {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 0.75rem;
+	opacity: 0.85;
+	margin-bottom: 4px;
+}

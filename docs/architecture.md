@@ -26,11 +26,12 @@ Repository ArchonDigital dirancang menggunakan pendekatan **Clean Custom Code Re
 | - theme.json Tokens   |       |    - Portfolio Module (Stub)      |
 | - Base Patterns       |       |                                   |
 +-----------------------+       | 2. archondigital-client-portal    |
-                                |    - Auth & Registration (Stub)   |
-                                |    - Client Dashboard (Stub)      |
-                                |    - Client Brief (Stub)          |
-                                |    - Service Orders (Stub)        |
-                                |    - Admin Communication (Stub)   |
+                                |    - Auth, Verify & Reset Password|
+                                |    - Client Dashboard (Owner-Only)|
+                                |    - Client Brief (Auth & Guest)  |
+                                |    - Service Requests & Projects  |
+                                |    - 2-Way Messages & Notifs      |
+                                |    - 6 Custom DB Tables + Admin   |
                                 |                                   |
                                 | 3. archondigital-payments         |
                                 |    - Invoices (Stub)              |
@@ -44,11 +45,11 @@ Repository ArchonDigital dirancang menggunakan pendekatan **Clean Custom Code Re
 
 ## 3. Batas Tanggung Jawab Tiap Komponen
 
-| Komponen | Tanggung Jawab Tahap 1 | Target Tahap Berikutnya |
+| Komponen | Status & Tanggung Jawab Terimplementasi | Target Tahap Berikutnya |
 | :--- | :--- | :--- |
-| `archondigital-theme` | Setup Block Theme native, `theme.json` tokens, template dasar (`index`, `page`, `single`, `404`), `header`/`footer` parts | Desain lengkap homepage, halaman layanan, halaman portfolio, dan pola blok final |
+| `archondigital-theme` | Custom Block Theme lengkap (Tahap 3): `theme.json` tokens, template FSE publik, pattern, responsive & SEO-friendly | Pemeliharaan visual sejalan dengan integrasi lanjutan |
 | `archondigital-core` | Namespace `ArchonDigital\Core`, PSR-style autoloader, lifecycle hooks, halaman status admin, kerangka `PortfolioModule` | Custom Post Type Portfolio, taksonomi layanan/industri, helper utilitas bersama |
-| `archondigital-client-portal` | Kerangka modul Auth, Dashboard, Client Brief, Pemesanan Jasa, dan Komunikasi Admin | Sistem akun klien penuh, formulir Client Brief interaktif, tracking progres proyek |
+| `archondigital-client-portal` | Implementasi penuh Tahap 4: role `archondigital_client`, autentikasi & verifikasi email, Client Brief (login & guest + verified claim), dashboard klien, permintaan layanan, tracking proyek, pesan 2 arah, notifikasi, REST terproteksi, dan konsol admin (`docs/client-portal-stage4.md`) | Integrasi tautan invoice/status pembayaran pada Tahap 5–6 tanpa duplikasi skema portal |
 | `archondigital-payments` | Kerangka modul Invoice, Checkout, `MidtransGatewayStub`, dan stub REST Webhook | Integrasi Midtrans Snap/Core API melalui environment secret, pembuatan invoice PDF/HTML, verifikasi signature webhook |
 
 ---

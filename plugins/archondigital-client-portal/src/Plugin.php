@@ -9,12 +9,19 @@ declare(strict_types=1);
 
 namespace ArchonDigital\ClientPortal;
 
+use ArchonDigital\ClientPortal\Admin\AdminActionHandler;
 use ArchonDigital\ClientPortal\Admin\PortalAdminPage;
+use ArchonDigital\ClientPortal\Api\PortalRestController;
+use ArchonDigital\ClientPortal\Database\Migrator;
+use ArchonDigital\ClientPortal\Integration\PageIntegration;
 use ArchonDigital\ClientPortal\Modules\AuthModule;
 use ArchonDigital\ClientPortal\Modules\BriefModule;
 use ArchonDigital\ClientPortal\Modules\CommunicationModule;
 use ArchonDigital\ClientPortal\Modules\DashboardModule;
+use ArchonDigital\ClientPortal\Modules\NotificationModule;
+use ArchonDigital\ClientPortal\Modules\ProjectModule;
 use ArchonDigital\ClientPortal\Modules\ServiceOrderModule;
+use ArchonDigital\ClientPortal\Security\Roles;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -54,7 +61,7 @@ final class Plugin {
 	private function __construct() {}
 
 	/**
-	 * Boot plugin modules and hooks.
+	 * Boot plugin modules, roles, schema checks, integrations, REST API, and admin handlers.
 	 */
 	public function boot(): void {
 		if ( $this->booted ) {
@@ -64,14 +71,36 @@ final class Plugin {
 		$this->booted = true;
 
 		add_action( 'init', array( $this, 'load_textdomain' ) );
+		add_action( 'init', array( Migrator::class, 'maybe_upgrade' ), 4 );
 
-		( new AuthModule() )->register();
-		( new DashboardModule() )->register();
-		( new BriefModule() )->register();
-		( new ServiceOrderModule() )->register();
-		( new CommunicationModule() )->register();
+		( new Roles() )->register();
+
+		$notifications = new NotificationModule();
+		$notifications->register();
+
+		$auth = new AuthModule();
+		$auth->register();
+
+		$dashboard = new DashboardModule();
+		$dashboard->register();
+
+		$brief = new BriefModule( $notifications );
+		$brief->register();
+
+		$service_orders = new ServiceOrderModule( $notifications );
+		$service_orders->register();
+
+		$projects = new ProjectModule();
+		$projects->register();
+
+		$communication = new CommunicationModule( $notifications );
+		$communication->register();
+
+		( new PageIntegration( $brief, $dashboard ) )->register();
+		( new PortalRestController() )->register();
 
 		if ( is_admin() ) {
+			( new AdminActionHandler( $notifications, $communication ) )->register();
 			( new PortalAdminPage() )->register();
 		}
 

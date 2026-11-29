@@ -27,16 +27,23 @@ Setiap plugin di dalam `plugins/` menerapkan konvensi teknis berikut:
   - `Portfolio\PortfolioModule` — Kerangka modul Portfolio & fungsi inti untuk Tahap 2
   - `Security\SecurityHelpers` — Contoh pola helper sanitasi dan verifikasi akses
 
-### B. `archondigital-client-portal`
+### B. `archondigital-client-portal` (Aktif — Tahap 4)
 - **Namespace:** `ArchonDigital\ClientPortal`
 - **File utama:** `plugins/archondigital-client-portal/archondigital-client-portal.php`
-- **Modul Kerangka:**
-  - `Modules\AuthModule` — Kerangka registrasi & login klien
-  - `Modules\DashboardModule` — Kerangka dashboard klien
-  - `Modules\BriefModule` — Kerangka Client Brief
-  - `Modules\ServiceOrderModule` — Kerangka pemesanan jasa
-  - `Modules\CommunicationModule` — Kerangka komunikasi klien-admin
-  - `Admin\PortalAdminPage` — Halaman status modul Client Portal
+- **Dokumentasi detail:** [`docs/client-portal-stage4.md`](./client-portal-stage4.md)
+- **Komponen & Modul:**
+  - `Database\Schema` & `Database\Migrator` — 6 custom table (`ad_client_briefs`, `ad_service_requests`, `ad_projects`, `ad_project_updates`, `ad_messages`, `ad_notifications`)
+  - `Security\Roles` & `Security\RateLimiter` — Role `archondigital_client`, 6 capabilities portal, rate limiting & honeypot
+  - `Repositories\*` — Akses SQL *prepared statements* terisolasi per pemilik
+  - `Modules\AuthModule` — Registrasi, verifikasi email SHA-256, login/logout, reset kata sandi WP native, profil
+  - `Modules\DashboardModule` — Orkestrasi guest (`Views\AuthViews`) & dashboard terproteksi (`Views\DashboardViews`)
+  - `Modules\BriefModule` — Pengajuan Client Brief (login & guest), idempotency guard, klaim brief tamu terverifikasi email
+  - `Modules\ServiceOrderModule` — Permintaan layanan (7 status) & respons informasi tambahan
+  - `Modules\ProjectModule` — Tracking proyek & log progres *read-only* bagi klien
+  - `Modules\CommunicationModule` — Komunikasi dua arah klien-admin per entitas
+  - `Modules\NotificationModule` — Notifikasi internal dashboard + `wp_mail()` non-blocking
+  - `Integration\PageIntegration` & `Api\PortalRestController` — Shortcodes, dynamic blocks, theme pattern bridge, dan REST terproteksi
+  - `Admin\PortalAdminPage` & `Admin\AdminActionHandler` — Konsol manajemen admin 6 tab (`ad_portal_manage`)
 
 ### C. `archondigital-payments`
 - **Namespace:** `ArchonDigital\Payments`

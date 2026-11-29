@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       ArchonDigital Client Portal
  * Plugin URI:        https://archondigital.web.id
- * Description:       Kerangka plugin portal klien ArchonDigital untuk registrasi, login, dashboard klien, Client Brief, pemesanan jasa, dan komunikasi admin.
- * Version:           0.1.0
+ * Description:       Sistem Client Portal dan Client Brief ArchonDigital: autentikasi klien, dashboard terproteksi, formulir Client Brief, permintaan layanan, tracking proyek, notifikasi, dan komunikasi dua arah.
+ * Version:           0.4.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            ArchonDigital
@@ -22,7 +22,7 @@ namespace ArchonDigital\ClientPortal;
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ARCHONDIGITAL_PORTAL_VERSION', '0.1.0' );
+define( 'ARCHONDIGITAL_PORTAL_VERSION', '0.4.0' );
 define( 'ARCHONDIGITAL_PORTAL_FILE', __FILE__ );
 define( 'ARCHONDIGITAL_PORTAL_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ARCHONDIGITAL_PORTAL_URL', plugin_dir_url( __FILE__ ) );

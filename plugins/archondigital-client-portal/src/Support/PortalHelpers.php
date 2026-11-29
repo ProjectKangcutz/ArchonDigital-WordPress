@@ -1,0 +1,374 @@
+<?php
+/**
+ * Shared helpers, status catalogs, permalink lookup, and safe mail/notice utilities.
+ *
+ * @package ArchonDigital\ClientPortal\Support
+ */
+
+declare(strict_types=1);
+
+namespace ArchonDigital\ClientPortal\Support;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Class PortalHelpers
+ */
+final class PortalHelpers {
+
+	/**
+	 * Resolve the Client Portal page URL without hardcoding hostnames.
+	 *
+	 * @param array<string, string|int> $args Optional query arguments.
+	 */
+	public static function get_portal_url( array $args = array() ): string {
+		$base = self::find_page_url(
+			'client-portal',
+			array( 'archondigital_client_portal' ),
+			array( 'archondigital/client-portal' ),
+			'page-client-portal'
+		);
+
+		return ! empty( $args ) ? add_query_arg( $args, $base ) : $base;
+	}
+
+	/**
+	 * Resolve the Client Brief page URL without hardcoding hostnames.
+	 *
+	 * @param array<string, string|int> $args Optional query arguments.
+	 */
+	public static function get_brief_url( array $args = array() ): string {
+		$base = self::find_page_url(
+			'client-brief',
+			array( 'archondigital_client_brief' ),
+			array( 'archondigital/client-brief' ),
+			'page-client-brief'
+		);
+
+		return ! empty( $args ) ? add_query_arg( $args, $base ) : $base;
+	}
+
+	/**
+	 * Locate published page URL by template, shortcode/block, or fallback slug.
+	 *
+	 * @param string   $fallback_slug   Expected slug.
+	 * @param string[] $shortcodes      Shortcode tags to look for.
+	 * @param string[] $blocks          Block names to look for.
+	 * @param string   $template_slug   Theme custom template slug.
+	 */
+	private static function find_page_url(
+		string $fallback_slug,
+		array $shortcodes,
+		array $blocks,
+		string $template_slug
+	): string {
+		$page = get_page_by_path( $fallback_slug );
+		if ( $page instanceof \WP_Post && 'publish' === $page->post_status ) {
+			$permalink = get_permalink( $page );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				return $permalink;
+			}
+		}
+
+		$template_pages = get_pages(
+			array(
+				'meta_key'    => '_wp_page_template',
+				'meta_value'  => $template_slug,
+				'post_status' => 'publish',
+				'number'      => 1,
+			)
+		);
+		if ( ! empty( $template_pages ) && $template_pages[0] instanceof \WP_Post ) {
+			$permalink = get_permalink( $template_pages[0] );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				return $permalink;
+			}
+		}
+
+		$all_pages = get_pages(
+			array(
+				'post_status' => 'publish',
+				'number'      => 50,
+			)
+		);
+		if ( is_array( $all_pages ) ) {
+			foreach ( $all_pages as $candidate ) {
+				if ( ! $candidate instanceof \WP_Post ) {
+					continue;
+				}
+				foreach ( $shortcodes as $tag ) {
+					if ( has_shortcode( $candidate->post_content, $tag ) ) {
+						$permalink = get_permalink( $candidate );
+						if ( is_string( $permalink ) && '' !== $permalink ) {
+							return $permalink;
+						}
+					}
+				}
+				foreach ( $blocks as $block_name ) {
+					if ( function_exists( 'has_block' ) && has_block( $block_name, $candidate ) ) {
+						$permalink = get_permalink( $candidate );
+						if ( is_string( $permalink ) && '' !== $permalink ) {
+							return $permalink;
+						}
+					}
+				}
+			}
+		}
+
+		return home_url( '/' . trim( $fallback_slug, '/' ) . '/' );
+	}
+
+	/**
+	 * Supported service types for Client Brief and Service Requests.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_service_types(): array {
+		return array(
+			'landing_page'          => __( 'Landing Page', 'archondigital-client-portal' ),
+			'company_profile'       => __( 'Company Profile', 'archondigital-client-portal' ),
+			'website_umkm'          => __( 'Website UMKM', 'archondigital-client-portal' ),
+			'ecommerce'             => __( 'E-commerce', 'archondigital-client-portal' ),
+			'custom_web_app'        => __( 'Custom Web Application', 'archondigital-client-portal' ),
+			'seo_optimization'      => __( 'SEO Optimization', 'archondigital-client-portal' ),
+			'vps_server_management' => __( 'VPS dan Server Management', 'archondigital-client-portal' ),
+			'digital_automation'    => __( 'Digital Automation', 'archondigital-client-portal' ),
+			'other'                 => __( 'Other', 'archondigital-client-portal' ),
+		);
+	}
+
+	/**
+	 * Budget estimate options for Client Brief.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_budget_options(): array {
+		return array(
+			'under_3m'    => __( 'Di bawah Rp 3.000.000 (Estimasi awal)', 'archondigital-client-portal' ),
+			'3m_to_7m'    => __( 'Rp 3.000.000 – Rp 7.500.000 (Estimasi awal)', 'archondigital-client-portal' ),
+			'7m_to_15m'   => __( 'Rp 7.500.000 – Rp 15.000.000 (Estimasi awal)', 'archondigital-client-portal' ),
+			'above_15m'   => __( 'Di atas Rp 15.000.000 (Estimasi awal)', 'archondigital-client-portal' ),
+			'to_discuss'  => __( 'Perlu diskusi ruang lingkup terlebih dahulu', 'archondigital-client-portal' ),
+		);
+	}
+
+	/**
+	 * Target timeline options for Client Brief.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_timeline_options(): array {
+		return array(
+			'1_2_weeks'   => __( '1–2 minggu kerja', 'archondigital-client-portal' ),
+			'2_4_weeks'   => __( '2–4 minggu kerja', 'archondigital-client-portal' ),
+			'1_2_months'  => __( '1–2 bulan', 'archondigital-client-portal' ),
+			'phased'      => __( 'Bertahap sesuai kompleksitas sistem', 'archondigital-client-portal' ),
+			'flexible'    => __( 'Fleksibel / belum ditentukan', 'archondigital-client-portal' ),
+		);
+	}
+
+	/**
+	 * Client Brief statuses.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_brief_statuses(): array {
+		return array(
+			'submitted'      => __( 'Submitted', 'archondigital-client-portal' ),
+			'under_review'   => __( 'Under Review', 'archondigital-client-portal' ),
+			'need_more_info' => __( 'Need More Information', 'archondigital-client-portal' ),
+			'approved'       => __( 'Approved', 'archondigital-client-portal' ),
+			'rejected'       => __( 'Rejected', 'archondigital-client-portal' ),
+			'converted'      => __( 'Converted', 'archondigital-client-portal' ),
+		);
+	}
+
+	/**
+	 * Service Request statuses.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_request_statuses(): array {
+		return array(
+			'submitted'            => __( 'Submitted', 'archondigital-client-portal' ),
+			'under_review'         => __( 'Under Review', 'archondigital-client-portal' ),
+			'need_more_info'       => __( 'Need More Information', 'archondigital-client-portal' ),
+			'quoted'               => __( 'Quoted', 'archondigital-client-portal' ),
+			'approved'             => __( 'Approved', 'archondigital-client-portal' ),
+			'rejected'             => __( 'Rejected', 'archondigital-client-portal' ),
+			'converted_to_project' => __( 'Converted to Project', 'archondigital-client-portal' ),
+		);
+	}
+
+	/**
+	 * Project statuses.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_project_statuses(): array {
+		return array(
+			'planning'    => __( 'Planning', 'archondigital-client-portal' ),
+			'in_progress' => __( 'In Progress', 'archondigital-client-portal' ),
+			'review'      => __( 'Review', 'archondigital-client-portal' ),
+			'revision'    => __( 'Revision', 'archondigital-client-portal' ),
+			'completed'   => __( 'Completed', 'archondigital-client-portal' ),
+			'on_hold'     => __( 'On Hold', 'archondigital-client-portal' ),
+		);
+	}
+
+	/**
+	 * Map status key to CSS badge modifier class.
+	 *
+	 * @param string $status Status key.
+	 */
+	public static function get_status_badge_class( string $status ): string {
+		$info    = array( 'submitted', 'under_review', 'planning', 'in_progress', 'quoted' );
+		$warning = array( 'need_more_info', 'review', 'revision', 'on_hold' );
+		$success = array( 'approved', 'completed', 'converted', 'converted_to_project' );
+		$danger  = array( 'rejected' );
+
+		if ( in_array( $status, $success, true ) ) {
+			return 'ad-portal-badge--success';
+		}
+		if ( in_array( $status, $warning, true ) ) {
+			return 'ad-portal-badge--warning';
+		}
+		if ( in_array( $status, $danger, true ) ) {
+			return 'ad-portal-badge--danger';
+		}
+		if ( in_array( $status, $info, true ) ) {
+			return 'ad-portal-badge--info';
+		}
+
+		return 'ad-portal-badge--neutral';
+	}
+
+	/**
+	 * Generate a collision-resistant unique reference code.
+	 *
+	 * @param string $prefix Prefix like BRF, REQ, PRJ.
+	 */
+	public static function generate_reference( string $prefix ): string {
+		$date   = gmdate( 'Ymd' );
+		$random = strtoupper( substr( bin2hex( random_bytes( 4 ) ), 0, 6 ) );
+
+		return strtoupper( $prefix ) . '-' . $date . '-' . $random;
+	}
+
+	/**
+	 * Validate optional HTTP/HTTPS URL safely.
+	 *
+	 * @param string $raw_url Raw URL string.
+	 */
+	public static function sanitize_http_url( string $raw_url ): string {
+		$trimmed = trim( $raw_url );
+		if ( '' === $trimmed ) {
+			return '';
+		}
+
+		$clean = esc_url_raw( $trimmed, array( 'http', 'https' ) );
+		if ( '' === $clean ) {
+			return '';
+		}
+
+		$scheme = wp_parse_url( $clean, PHP_URL_SCHEME );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) ) {
+			return '';
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Format MySQL DATETIME/DATE string cleanly using site timezone/format.
+	 *
+	 * @param string|null $datetime MySQL date/datetime string.
+	 * @param bool        $with_time Include time portion.
+	 */
+	public static function format_date( ?string $datetime, bool $with_time = true ): string {
+		if ( null === $datetime || '' === trim( $datetime ) || '0000-00-00' === substr( $datetime, 0, 10 ) ) {
+			return '—';
+		}
+
+		$timestamp = strtotime( $datetime . ' UTC' );
+		if ( false === $timestamp ) {
+			return esc_html( $datetime );
+		}
+
+		$format = $with_time ? 'd M Y, H:i' : 'd M Y';
+
+		return wp_date( $format, $timestamp );
+	}
+
+	/**
+	 * Send email safely via wp_mail(), returning exact boolean status without throwing or faking delivery.
+	 *
+	 * @param string $to      Recipient email.
+	 * @param string $subject Email subject.
+	 * @param string $message Plain text email body.
+	 */
+	public static function send_mail_safe( string $to, string $subject, string $message ): bool {
+		if ( ! is_email( $to ) ) {
+			return false;
+		}
+
+		$headers = array( 'Content-Type: text/plain; charset=UTF-8' );
+		$sent    = wp_mail( $to, $subject, $message, $headers );
+
+		return true === $sent;
+	}
+
+	/**
+	 * Store transient flash notice scoped to a visitor token or user ID.
+	 *
+	 * @param string $scope   Unique scope key (e.g. 'auth', 'brief', 'portal_' . $user_id).
+	 * @param string $type    Notice type: 'success' | 'warning' | 'error' | 'info'.
+	 * @param string $message Notice text.
+	 * @return string Flash key to pass via query arg.
+	 */
+	public static function set_flash( string $scope, string $type, string $message ): string {
+		$token = bin2hex( random_bytes( 8 ) );
+		set_transient(
+			'ad_flash_' . $token,
+			array(
+				'scope'   => $scope,
+				'type'    => $type,
+				'message' => $message,
+			),
+			120
+		);
+
+		return $token;
+	}
+
+	/**
+	 * Retrieve and delete flash notice once.
+	 *
+	 * @param string $expected_scope Expected scope name.
+	 * @return array{type:string,message:string}|null
+	 */
+	public static function consume_flash( string $expected_scope ): ?array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only one-time flash token.
+		if ( ! isset( $_GET['ad_notice'] ) ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$token = sanitize_key( wp_unslash( (string) $_GET['ad_notice'] ) );
+		if ( '' === $token ) {
+			return null;
+		}
+
+		$data = get_transient( 'ad_flash_' . $token );
+		if ( ! is_array( $data ) || ( $data['scope'] ?? '' ) !== $expected_scope ) {
+			return null;
+		}
+
+		delete_transient( 'ad_flash_' . $token );
+
+		return array(
+			'type'    => (string) ( $data['type'] ?? 'info' ),
+			'message' => (string) ( $data['message'] ?? '' ),
+		);
+	}
+}

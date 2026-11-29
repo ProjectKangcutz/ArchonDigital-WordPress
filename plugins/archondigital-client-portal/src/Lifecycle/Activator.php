@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace ArchonDigital\ClientPortal\Lifecycle;
 
+use ArchonDigital\ClientPortal\Database\Migrator;
+use ArchonDigital\ClientPortal\Security\Roles;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -17,12 +20,15 @@ defined( 'ABSPATH' ) || exit;
 final class Activator {
 
 	/**
-	 * Execute on plugin activation.
+	 * Execute on plugin activation: create customer role/caps, install/upgrade DB schema, and refresh rewrites.
 	 */
 	public static function activate(): void {
 		if ( ! current_user_can( 'activate_plugins' ) ) {
 			return;
 		}
+
+		Roles::ensure_roles();
+		Migrator::install();
 
 		update_option( 'archondigital_client_portal_version', ARCHONDIGITAL_PORTAL_VERSION, false );
 		flush_rewrite_rules();
