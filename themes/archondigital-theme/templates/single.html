@@ -1,28 +1,114 @@
 <!-- wp:template-part {"slug":"header","area":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","style":{"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|60"}}},"layout":{"type":"constrained"}} -->
-<main class="wp-block-group" style="padding-top:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--60)">
-	<!-- wp:post-title {"level":1,"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}}} /-->
+<!-- wp:group {"tagName":"main","className":"ad-single-article","layout":{"type":"default"}} -->
+<main class="wp-block-group ad-single-article">
+	<!-- wp:group {"align":"full","className":"ad-section-compact","style":{"border":{"bottom":{"color":"var:preset|color|border","width":"1px"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
+	<div class="wp-block-group alignfull ad-section-compact has-surface-background-color has-background" style="border-bottom-color:var(--wp--preset--color--border);border-bottom-width:1px">
+		<!-- wp:group {"className":"ad-container-content","layout":{"type":"default"}} -->
+		<div class="wp-block-group ad-container-content">
+			<!-- wp:pattern {"slug":"archondigital-theme/single-post-breadcrumb"} /-->
 
-	<!-- wp:group {"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|40"}}},"layout":{"type":"flex","flexWrap":"wrap"}} -->
-	<div class="wp-block-group" style="margin-bottom:var(--wp--preset--spacing--40)">
-		<!-- wp:post-date {"textColor":"slate","fontSize":"small"} /-->
-		<!-- wp:post-author-name {"textColor":"slate","fontSize":"small"} /-->
+			<!-- wp:post-title {"level":1,"style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|30"}}}} /-->
+
+			<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|25"}},"layout":{"type":"flex","flexWrap":"wrap","verticalAlignment":"center"}} -->
+			<div class="wp-block-group">
+				<!-- wp:post-terms {"term":"category","className":"ad-mono-meta","fontSize":"small"} /-->
+				<!-- wp:post-date {"textColor":"slate","fontSize":"small"} /-->
+				<!-- wp:post-author-name {"textColor":"slate","fontSize":"small"} /-->
+			</div>
+			<!-- /wp:group -->
+		</div>
+		<!-- /wp:group -->
 	</div>
 	<!-- /wp:group -->
 
-	<!-- wp:post-featured-image {"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|40"}},"border":{"radius":"8px"}}} /-->
+	<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"white","layout":{"type":"default"}} -->
+	<div class="wp-block-group alignfull ad-section has-white-background-color has-background">
+		<!-- wp:group {"className":"ad-container-content","layout":{"type":"default"}} -->
+		<div class="wp-block-group ad-container-content">
+			<!-- wp:post-featured-image {"aspectRatio":"16/9","sizeSlug":"archondigital-hero","style":{"border":{"radius":"12px"},"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}}} /-->
 
-	<!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+			<!-- wp:html -->
+			<details class="wp-block-details ad-toc-mobile" style="margin-bottom:24px;" data-ad-toc-wrapper hidden>
+				<summary>Daftar Isi Artikel</summary>
+				<ul class="ad-toc-list" data-ad-toc-list></ul>
+			</details>
+			<!-- /wp:html -->
 
-	<!-- wp:separator {"backgroundColor":"border","style":{"spacing":{"margin":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|40"}}}} -->
-	<hr class="wp-block-separator has-text-color has-border-color has-alpha-channel-opacity has-border-background-color has-background" style="margin-top:var(--wp--preset--spacing--60);margin-bottom:var(--wp--preset--spacing--40)"/>
-	<!-- /wp:separator -->
+			<!-- wp:group {"className":"ad-article-layout","layout":{"type":"default"}} -->
+			<div class="wp-block-group ad-article-layout">
+				<!-- wp:group {"className":"ad-entry-content","layout":{"type":"constrained","contentSize":"740px"}} -->
+				<div class="wp-block-group ad-entry-content">
+					<!-- wp:post-content {"layout":{"type":"default"}} /-->
+				</div>
+				<!-- /wp:group -->
 
-	<!-- wp:group {"layout":{"type":"flex","justifyContent":"space-between"}} -->
-	<div class="wp-block-group">
-		<!-- wp:post-navigation-link {"type":"previous"} /-->
-		<!-- wp:post-navigation-link /-->
+				<!-- wp:group {"tagName":"aside","className":"ad-toc-desktop","layout":{"type":"default"}} -->
+				<aside class="wp-block-group ad-toc-desktop">
+					<!-- wp:html -->
+					<div class="ad-toc-card" data-ad-toc-wrapper hidden>
+						<p class="ad-mono-meta" style="margin:0;">DAFTAR ISI</p>
+						<ul class="ad-toc-list" data-ad-toc-list></ul>
+					</div>
+					<!-- /wp:html -->
+
+					<!-- wp:pattern {"slug":"archondigital-theme/single-post-cta-card"} /-->
+				</aside>
+				<!-- /wp:group -->
+			</div>
+			<!-- /wp:group -->
+
+			<!-- wp:separator {"backgroundColor":"border","style":{"spacing":{"margin":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|40"}}}} -->
+			<hr class="wp-block-separator has-text-color has-border-color has-alpha-channel-opacity has-border-background-color has-background" style="margin-top:var(--wp--preset--spacing--60);margin-bottom:var(--wp--preset--spacing--40)"/>
+			<!-- /wp:separator -->
+
+			<!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+			<div class="wp-block-group">
+				<!-- wp:post-navigation-link {"type":"previous","showTitle":true} /-->
+				<!-- wp:post-navigation-link {"showTitle":true} /-->
+			</div>
+			<!-- /wp:group -->
+		</div>
+		<!-- /wp:group -->
+	</div>
+	<!-- /wp:group -->
+
+	<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"surface","layout":{"type":"default"}} -->
+	<div class="wp-block-group alignfull ad-section has-surface-background-color has-background">
+		<!-- wp:group {"className":"ad-container-content","layout":{"type":"default"}} -->
+		<div class="wp-block-group ad-container-content">
+			<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|40"}}}} -->
+			<h2 class="wp-block-heading" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--40)">Artikel Teknis Lainnya</h2>
+			<!-- /wp:heading -->
+
+			<!-- wp:query {"queryId":24,"query":{"perPage":3,"pages":0,"offset":0,"postType":"post","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"exclude","inherit":false},"className":"ad-post-grid"} -->
+			<div class="wp-block-query ad-post-grid">
+				<!-- wp:post-template -->
+					<!-- wp:post-featured-image {"isLink":true,"sizeSlug":"archondigital-card"} /-->
+
+					<!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|30","right":"var:preset|spacing|30","bottom":"var:preset|spacing|40","left":"var:preset|spacing|30"},"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+					<div class="wp-block-group" style="padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--30)">
+						<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"flex","flexWrap":"wrap","verticalAlignment":"center"}} -->
+						<div class="wp-block-group">
+							<!-- wp:post-terms {"term":"category","className":"ad-mono-meta","fontSize":"caption"} /-->
+							<!-- wp:post-date {"textColor":"muted","fontSize":"caption"} /-->
+						</div>
+						<!-- /wp:group -->
+
+						<!-- wp:post-title {"level":3,"isLink":true,"fontSize":"large"} /-->
+					</div>
+					<!-- /wp:group -->
+				<!-- /wp:post-template -->
+
+				<!-- wp:query-no-results -->
+					<!-- wp:paragraph {"textColor":"slate"} -->
+					<p class="has-slate-color has-text-color">Belum ada artikel tambahan.</p>
+					<!-- /wp:paragraph -->
+				<!-- /wp:query-no-results -->
+			</div>
+			<!-- /wp:query -->
+		</div>
+		<!-- /wp:group -->
 	</div>
 	<!-- /wp:group -->
 </main>
