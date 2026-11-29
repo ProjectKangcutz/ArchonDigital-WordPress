@@ -11,16 +11,30 @@
 defined( 'ABSPATH' ) || exit;
 
 $wc_active = class_exists( 'WooCommerce' ) && function_exists( 'wc_get_products' );
-$products  = $wc_active
+$raw_products = $wc_active
 	? wc_get_products(
 		array(
 			'status'  => 'publish',
-			'limit'   => 3,
+			'limit'   => 6,
 			'orderby' => 'date',
 			'order'   => 'DESC',
 		)
 	)
 	: array();
+
+$products = array();
+foreach ( $raw_products as $candidate ) {
+	if ( ! $candidate instanceof \WC_Product ) {
+		continue;
+	}
+	if ( '' === trim( $candidate->get_name() ) || 'no-title' === $candidate->get_slug() ) {
+		continue;
+	}
+	$products[] = $candidate;
+	if ( count( $products ) >= 3 ) {
+		break;
+	}
+}
 
 $shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
 	? \ArchonDigital\Theme\WooCommerce\get_shop_url()
@@ -54,9 +68,6 @@ $shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
 			<div class="ad-grid-3">
 				<?php foreach ( $products as $product ) : ?>
 					<?php
-					if ( ! $product instanceof \WC_Product ) {
-						continue;
-					}
 					$terms      = get_the_terms( $product->get_id(), 'product_cat' );
 					$cat_name   = is_array( $terms ) && ! empty( $terms ) && $terms[0] instanceof \WP_Term ? $terms[0]->name : '';
 					$summary    = wp_trim_words( wp_strip_all_tags( $product->get_short_description() ? $product->get_short_description() : $product->get_description() ), 22 );

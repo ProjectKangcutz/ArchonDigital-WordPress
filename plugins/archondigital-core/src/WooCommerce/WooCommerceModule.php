@@ -50,11 +50,94 @@ final class WooCommerceModule {
 		add_action( 'woocommerce_product_options_general_product_data', array( $this, 'render_admin_digital_fields' ) );
 		add_action( 'woocommerce_admin_process_product_object', array( $this, 'save_admin_digital_fields' ) );
 
+		// Guard against publishing untitled products (/product/no-title/) and exclude them from public storefront listings.
+		add_filter( 'wp_insert_post_data', array( $this, 'prevent_publishing_untitled_product' ), 10, 2 );
+		add_action( 'admin_notices', array( $this, 'render_untitled_product_admin_notice' ) );
+		add_filter( 'posts_where', array( $this, 'exclude_untitled_products_from_frontend' ), 10, 2 );
+
 		// Honest Stage 5 payment boundary notice on Checkout (Midtrans deferred to Stage 6).
 		add_action( 'woocommerce_review_order_before_payment', array( $this, 'render_checkout_stage5_notice' ) );
 
 		// Cross-navigation from WooCommerce My Account to Client Portal.
 		add_action( 'woocommerce_account_dashboard', array( $this, 'render_account_portal_bridge' ) );
+	}
+
+	/**
+	 * Prevent publishing a WooCommerce product without a title (which creates /product/no-title/).
+	 * Never modifies existing database records automatically; only guards publish saves.
+	 *
+	 * @param array<string, mixed> $data    Slashed, sanitized post data.
+	 * @param array<string, mixed> $postarr Raw post data.
+	 * @return array<string, mixed>
+	 */
+	public function prevent_publishing_untitled_product( array $data, array $postarr ): array {
+		if ( ! isset( $data['post_type'], $data['post_status'] ) || 'product' !== $data['post_type'] || 'publish' !== $data['post_status'] ) {
+			return $data;
+		}
+
+		$title = isset( $data['post_title'] ) ? trim( wp_strip_all_tags( (string) $data['post_title'] ) ) : '';
+		if ( '' === $title ) {
+			$data['post_status'] = 'draft';
+			if ( isset( $data['post_name'] ) && 'no-title' === $data['post_name'] ) {
+				$data['post_name'] = '';
+			}
+			$user_id = get_current_user_id();
+			if ( $user_id > 0 ) {
+				set_transient( 'ad_wc_untitled_notice_' . $user_id, '1', 60 );
+			}
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Show an admin notice when an untitled product publish attempt was reverted to draft.
+	 */
+	public function render_untitled_product_admin_notice(): void {
+		$user_id = get_current_user_id();
+		if ( $user_id <= 0 || ! current_user_can( 'edit_products' ) ) {
+			return;
+		}
+
+		$key = 'ad_wc_untitled_notice_' . $user_id;
+		if ( '1' !== get_transient( $key ) ) {
+			return;
+		}
+
+		delete_transient( $key );
+		?>
+		<div class="notice notice-warning is-dismissible">
+			<p><?php echo esc_html__( 'Produk WooCommerce tidak dapat dipublikasikan tanpa judul karena menghasilkan URL /product/no-title/. Status produk disimpan sebagai Draft sampai judul diisi.', 'archondigital-core' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Exclude untitled / no-title products from public storefront catalog, archive, and search listings
+	 * while keeping them visible in WP Admin for manual review.
+	 *
+	 * @param string    $where Current SQL WHERE clause.
+	 * @param \WP_Query $query Current query instance.
+	 */
+	public function exclude_untitled_products_from_frontend( string $where, \WP_Query $query ): string {
+		if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST && current_user_can( 'edit_products' ) ) ) {
+			return $where;
+		}
+
+		$post_type        = $query->get( 'post_type' );
+		$is_product_query = 'product' === $post_type
+			|| ( is_array( $post_type ) && in_array( 'product', $post_type, true ) )
+			|| $query->is_tax( array( 'product_cat', 'product_tag' ) )
+			|| $query->is_post_type_archive( 'product' );
+
+		if ( ! $is_product_query || $query->is_singular( 'product' ) ) {
+			return $where;
+		}
+
+		global $wpdb;
+		$where .= " AND TRIM({$wpdb->posts}.post_title) <> '' AND {$wpdb->posts}.post_name <> 'no-title'";
+
+		return $where;
 	}
 
 	/**

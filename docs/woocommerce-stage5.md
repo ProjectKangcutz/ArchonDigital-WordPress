@@ -24,15 +24,15 @@ WooCommerce berfungsi sebagai **satu-satunya sumber data dan pengelola transaksi
 ## 2. Daftar File yang Diubah & Ditambahkan
 
 ### Plugin `plugins/archondigital-core/`
-- **Baru:** `src/WooCommerce/WooCommerceModule.php` — Deklarasi kompatibilitas HPOS (`custom_order_tables`) dan Cart/Checkout Blocks (`cart_checkout_blocks`), perlindungan role `archondigital_client` saat WooCommerce memperbarui role `customer`, field metadata produk digital administrator (`_ad_product_version`, `_ad_product_compatibility`, `_ad_product_file_format`, `_ad_product_license_note`, `_ad_product_demo_url`), notice status Tahap 5 pada Checkout, dan tautan jembatan Akun Toko ↔ Client Portal pada My Account Dashboard.
+- **Baru:** `src/WooCommerce/WooCommerceModule.php` — Deklarasi kompatibilitas HPOS (`custom_order_tables`) dan Cart/Checkout Blocks (`cart_checkout_blocks`), perlindungan role `archondigital_client` saat WooCommerce memperbarui role `customer`, pencegahan publikasi produk tanpa judul (`/product/no-title/`) melalui filter `wp_insert_post_data` + admin notice serta penyaringan produk `no-title` dari daftar katalog publik tanpa mengubah data DB yang sudah ada, field metadata produk digital administrator (`_ad_product_version`, `_ad_product_compatibility`, `_ad_product_file_format`, `_ad_product_license_note`, `_ad_product_demo_url`), notice status Tahap 5 pada Checkout, dan tautan jembatan Akun Toko ↔ Client Portal pada My Account Dashboard.
 - **Diperbarui:** `src/Plugin.php` — Mendaftarkan `WooCommerceModule`.
 - **Diperbarui:** `src/Admin/AdminMenu.php` — Menampilkan diagnostik status WooCommerce, halaman Shop/Cart/Checkout/My Account, jumlah produk terpublikasi, dan daftar metode pembayaran aktif.
 
 ### Theme `themes/archondigital-theme/`
-- **Baru:** `inc/woocommerce.php` — Integrasi hook WooCommerce Block Theme (menghapus nested `<main>` dan sidebar klasik, menjaga satu `<h1>` per halaman, filter sorting termasuk `relevance`, struktur kartu produk dengan tombol **Lihat Detail** dan **Add to Cart**, empty state informatif, blok **Informasi Produk Digital** pada halaman detail produk, fallback `alt` gambar, serta AJAX header cart fragment).
-- **Baru:** `assets/css/woocommerce.css` — Styling katalog grid responsif (1/2/3 kolom), kartu produk, galeri & variasi lisensi single product, Cart & Checkout (klasik maupun WooCommerce Blocks), serta My Account & Downloads sesuai Design System (`#10243B`, `#29D5E8`, `#F3F6FA`, Manrope, Inter, JetBrains Mono, touch target 44px desktop / 48px mobile).
-- **Baru:** `patterns/wc-shop-header.php`, `patterns/wc-shop-toolbar.php`, `patterns/wc-single-header.php`.
-- **Baru:** `templates/archive-product.html`, `templates/taxonomy-product_cat.html`, `templates/taxonomy-product_tag.html`, `templates/product-search-results.html`, `templates/single-product.html`, `templates/page-cart.html`, `templates/page-checkout.html`, `templates/page-store.html`.
+- **Baru:** `inc/woocommerce.php` — Integrasi hook WooCommerce Block Theme (registrasi metadata `default_template_types` & normalisasi `WP_Block_Template` agar `single-product` dikenali Site Editor untuk post type `product`, menghapus nested `<main>` dan sidebar klasik, menjaga satu `<h1>` per halaman, filter sorting termasuk `relevance`, struktur kartu produk dengan tombol **Lihat Detail** dan **Add to Cart**, empty state informatif, blok **Informasi Produk Digital** pada halaman detail produk dengan guard anti-duplikasi, fallback `alt` gambar, serta AJAX header cart fragment).
+- **Baru:** `assets/css/woocommerce.css` — Styling katalog grid responsif (1/2/3 kolom), kartu produk, blockified Single Product (`woocommerce/breadcrumbs`, `woocommerce/product-image-gallery`, `woocommerce/product-price`, `woocommerce/add-to-cart-form`, `woocommerce/product-meta`, `woocommerce/product-details`, produk terkait), Cart & Checkout (klasik maupun WooCommerce Blocks), serta My Account & Downloads sesuai Design System (`#10243B`, `#29D5E8`, `#F3F6FA`, Manrope, Inter, JetBrains Mono, touch target 44px desktop / 48px mobile).
+- **Baru:** `patterns/wc-shop-header.php`, `patterns/wc-shop-toolbar.php`, `patterns/wc-single-header.php`, `patterns/wc-single-digital-specs.php`, `patterns/wc-related-products.php`.
+- **Baru:** `templates/archive-product.html`, `templates/taxonomy-product_cat.html`, `templates/taxonomy-product_tag.html`, `templates/product-search-results.html`, `templates/single-product.html` (menggunakan WooCommerce Single Product Blocks native, menggantikan `woocommerce/legacy-template`), `templates/page-cart.html`, `templates/page-checkout.html`, `templates/page-store.html`.
 - **Diperbarui:** `functions.php` — Menambahkan `add_theme_support( 'woocommerce' )`, dukungan galeri (`wc-product-gallery-zoom`, `wc-product-gallery-lightbox`, `wc-product-gallery-slider`), dan memuat `inc/woocommerce.php`.
 - **Diperbarui:** `theme.json` — Mendaftarkan custom template `page-store` dan memperbarui label `page-products`.
 - **Diperbarui:** `patterns/products-catalog.php` & `patterns/products-preview.php` — Menghapus seluruh produk contoh dan tombol lisensi visual statis; digantikan query produk nyata WooCommerce atau empty state informatif.
@@ -58,8 +58,10 @@ WooCommerce berfungsi sebagai **satu-satunya sumber data dan pengelola transaksi
 1. **Katalog Produk (`/products/` & arsip WooCommerce):**
    - Menampilkan produk terpublikasi di WooCommerce lengkap dengan gambar, judul, kategori, label `Produk Digital` / `Pilihan Lisensi` / `Sale`, harga & harga diskon, tombol **Lihat Detail**, dan **Add to Cart**.
    - Filter kategori (`product_cat`), pencarian produk (`post_type=product`), pengurutan (`Relevansi` saat pencarian, `Default Katalog`, `Popularitas`, `Terbaru`, `Harga: Rendah ke Tinggi`, `Harga: Tinggi ke Rendah`), pagination, dan empty state.
-2. **Detail Produk:**
-   - Galeri gambar (zoom, lightbox, slider), judul tunggal (`<h1>`), harga & variasi lisensi WooCommerce nyata (`Variable Product`), deskripsi singkat & lengkap, kategori, **Informasi Produk Digital** (versi, kompatibilitas, format paket, catatan lisensi, URL pratinjau opsional yang diisi administrator), Add to Cart, dan Produk Terkait.
+2. **Detail Produk (`templates/single-product.html`):**
+   - Menggunakan WooCommerce Single Product Blocks native (`woocommerce/breadcrumbs`, `woocommerce/store-notices`, `woocommerce/product-image-gallery`, `core/post-title` H1, `woocommerce/product-price`, `core/post-excerpt`, pattern `archondigital-theme/wc-single-digital-specs`, `woocommerce/add-to-cart-form`, `woocommerce/product-meta`, `woocommerce/product-details`, dan pattern `archondigital-theme/wc-related-products`) sehingga kompatibel penuh dengan Site Editor WordPress dan variasi produk (Simple maupun Variable Product).
+   - Pada **Appearance -> Editor -> Templates**, template **Single Product** (`single-product`) diregistrasikan untuk post type `product` dan tampil di bawah template milik theme aktif (**ArchonDigital Theme** / **All templates**) karena file `templates/single-product.html` berasal dari theme (WooCommerce menyembunyikan duplikat bawaan plugin apabila theme menyediakan template sendiri).
+   - Publikasi produk tanpa judul (yang menghasilkan `/product/no-title/`) dicegah saat penyimpanan (`wp_insert_post_data`), dan produk tanpa judul / berslug `no-title` disembunyikan dari daftar katalog publik tanpa mengubah record database yang sudah ada.
    - Tautan unduhan file asli tidak pernah diekspos di halaman publik sebelum pembelian selesai.
 3. **Cart, Checkout, & My Account:**
    - Keranjang, perhitungan subtotal/total, validasi checkout, halaman konfirmasi pesanan, riwayat pesanan, alamat, informasi akun, dan daftar unduhan file berizin WooCommerce.
@@ -101,18 +103,21 @@ Setelah mengaktifkan plugin **WooCommerce**, **ArchonDigital Core**, **ArchonDig
 ## 6. Cara Pengujian Lokal di Laragon
 
 1. Buka `http://archondigital.test/wp-admin/` dan cek **ArchonDigital -> Status Platform** untuk memastikan WooCommerce terbaca aktif dan halaman Shop/Cart/Checkout/My Account berstatus `publish`.
-2. Buat minimal 1 **Simple Downloadable Product** (dengan harga diskon opsional dan metadata kompatibilitas) dan 1 **Variable Downloadable Product** (dengan atribut `Lisensi`: `Single Site` & `Multi Site`, harga dan file berbeda per variasi).
-3. Uji alur publik di `http://archondigital.test/products/`:
+2. Periksa **WP Admin -> Products**: jika masih ada record lama tanpa judul (slug `no-title`), berikan judul & slug yang benar secara manual atau pindahkan ke Draft/Trash. Pastikan produk terpublikasi memiliki judul dan permalink valid.
+3. Buat minimal 1 **Simple Downloadable Product** (dengan harga diskon opsional dan metadata kompatibilitas) dan 1 **Variable Downloadable Product** (dengan atribut `Lisensi`: `Single Site` & `Multi Site`, harga dan file berbeda per variasi).
+4. Periksa **Appearance -> Editor -> Templates** dan pastikan template **Single Product** (`single-product`) tampil untuk post type `product` tanpa error validasi blok.
+5. Uji alur publik di `http://archondigital.test/products/`:
    - Verifikasi pencarian, filter kategori, pengurutan (`Harga`, `Popularitas`, `Terbaru`, `Relevansi`), dan pagination.
+   - Buka detail produk, pastikan breadcrumb, galeri, judul `H1`, harga, deskripsi, spesifikasi digital, Add to Cart, serta produk terkait tampil lengkap.
    - Buka detail produk variable, ubah pilihan lisensi, pastikan harga berubah sesuai variasi WooCommerce lalu klik **Add to Cart**.
-4. Uji **Cart** dan **Checkout**:
+6. Uji **Cart** dan **Checkout**:
    - Ubah kuantitas / hapus item di Cart, lanjutkan ke Checkout, selesaikan order menggunakan metode offline pengujian lokal.
-5. Uji **Unduhan Digital & Proteksi**:
+7. Uji **Unduhan Digital & Proteksi**:
    - Ubah status order menjadi **Completed** di **WP Admin -> WooCommerce -> Orders**.
    - Buka **My Account -> Downloads**, verifikasi file dapat diunduh oleh pembeli pemilik order, dan ditolak ketika diakses sebagai guest atau akun pengguna lain.
-6. Uji **Regresi Client Portal**:
+8. Uji **Regresi Client Portal**:
    - Login sebagai akun `archondigital_client`, lakukan pembelian di WooCommerce, lalu buka `/client-portal/` dan pastikan akses Client Brief, Request, Proyek, Pesan, dan tombol **Keluar** tetap berfungsi normal.
-7. Uji responsivitas pada lebar viewport `1440px`, `768px`, dan `390px` (pastikan tidak ada horizontal overflow dan seluruh tombol tetap >= 44px/48px).
+9. Uji responsivitas pada lebar viewport `1440px`, `768px`, dan `390px` (pastikan tidak ada horizontal overflow dan seluruh tombol tetap >= 44px/48px).
 
 ---
 

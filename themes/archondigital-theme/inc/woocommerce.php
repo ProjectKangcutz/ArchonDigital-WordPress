@@ -75,6 +75,11 @@ function bootstrap(): void {
 	add_action( 'woocommerce_single_product_summary', __NAMESPACE__ . '\\render_single_digital_specs', 25 );
 	add_filter( 'woocommerce_output_related_products_args', __NAMESPACE__ . '\\filter_related_products_args' );
 
+	// Ensure WordPress Site Editor & Template Loader recognize WooCommerce FSE templates for post type `product`.
+	add_filter( 'default_template_types', __NAMESPACE__ . '\\register_woocommerce_template_types' );
+	add_filter( 'get_block_templates', __NAMESPACE__ . '\\normalize_woocommerce_block_templates', 20, 3 );
+	add_filter( 'get_block_template', __NAMESPACE__ . '\\normalize_single_block_template', 20, 3 );
+
 	// Ensure product images always carry descriptive alt text.
 	add_filter( 'wp_get_attachment_image_attributes', __NAMESPACE__ . '\\ensure_product_image_alt', 10, 2 );
 
@@ -325,25 +330,35 @@ function render_single_product_badges(): void {
  * Never exposes private downloadable file URLs before authorized WooCommerce purchase.
  */
 function render_single_digital_specs(): void {
+	static $rendered_for_ids = array();
+
 	global $product;
-	if ( ! $product instanceof \WC_Product ) {
+	$target_product = $product instanceof \WC_Product ? $product : ( function_exists( 'wc_get_product' ) ? wc_get_product( get_the_ID() ) : null );
+	if ( ! $target_product instanceof \WC_Product ) {
+		return;
+	}
+
+	$product_id = $target_product->get_id();
+	if ( isset( $rendered_for_ids[ $product_id ] ) ) {
 		return;
 	}
 
 	$meta = array(
-		'version'       => sanitize_text_field( (string) $product->get_meta( '_ad_product_version', true ) ),
-		'compatibility' => sanitize_text_field( (string) $product->get_meta( '_ad_product_compatibility', true ) ),
-		'file_format'   => sanitize_text_field( (string) $product->get_meta( '_ad_product_file_format', true ) ),
-		'license_note'  => sanitize_textarea_field( (string) $product->get_meta( '_ad_product_license_note', true ) ),
-		'demo_url'      => esc_url_raw( (string) $product->get_meta( '_ad_product_demo_url', true ), array( 'http', 'https' ) ),
+		'version'       => sanitize_text_field( (string) $target_product->get_meta( '_ad_product_version', true ) ),
+		'compatibility' => sanitize_text_field( (string) $target_product->get_meta( '_ad_product_compatibility', true ) ),
+		'file_format'   => sanitize_text_field( (string) $target_product->get_meta( '_ad_product_file_format', true ) ),
+		'license_note'  => sanitize_textarea_field( (string) $target_product->get_meta( '_ad_product_license_note', true ) ),
+		'demo_url'      => esc_url_raw( (string) $target_product->get_meta( '_ad_product_demo_url', true ), array( 'http', 'https' ) ),
 	);
 
-	$is_digital = $product->is_downloadable() || $product->is_virtual();
+	$is_digital = $target_product->is_downloadable() || $target_product->is_virtual();
 	$has_meta   = '' !== implode( '', $meta );
 
 	if ( ! $is_digital && ! $has_meta ) {
 		return;
 	}
+
+	$rendered_for_ids[ $product_id ] = true;
 	?>
 	<div class="ad-wc-digital-specs">
 		<h2 class="ad-wc-digital-specs__title"><?php echo esc_html__( 'Informasi Produk Digital', 'archondigital-theme' ); ?></h2>
@@ -353,7 +368,7 @@ function render_single_digital_specs(): void {
 					<dt><?php echo esc_html__( 'Pengiriman', 'archondigital-theme' ); ?></dt>
 					<dd>
 						<?php
-						echo $product->is_downloadable()
+						echo $target_product->is_downloadable()
 							? esc_html__( 'File digital tersedia di menu Akun -> Downloads setelah pesanan berstatus selesai.', 'archondigital-theme' )
 							: esc_html__( 'Produk digital (tanpa pengiriman fisik).', 'archondigital-theme' );
 						?>
@@ -617,4 +632,94 @@ function refresh_header_cart_fragment( array $fragments ): array {
 	}
 
 	return $fragments;
+}
+
+/**
+ * Register WooCommerce hierarchy template slugs in WordPress default template types
+ * so Site Editor recognizes them with proper labels instead of generic fallback names.
+ *
+ * @param array<string, array<string, string>> $types Default template types.
+ * @return array<string, array<string, string>>
+ */
+function register_woocommerce_template_types( array $types ): array {
+	$types['single-product'] = array(
+		'title'       => _x( 'Single Product', 'Template name', 'archondigital-theme' ),
+		'description' => __( 'Menampilkan halaman detail satu produk digital WooCommerce.', 'archondigital-theme' ),
+	);
+	$types['archive-product'] = array(
+		'title'       => _x( 'Product Catalog', 'Template name', 'archondigital-theme' ),
+		'description' => __( 'Menampilkan halaman arsip katalog produk WooCommerce.', 'archondigital-theme' ),
+	);
+	$types['taxonomy-product_cat'] = array(
+		'title'       => _x( 'Products by Category', 'Template name', 'archondigital-theme' ),
+		'description' => __( 'Menampilkan produk berdasarkan kategori WooCommerce.', 'archondigital-theme' ),
+	);
+	$types['taxonomy-product_tag'] = array(
+		'title'       => _x( 'Products by Tag', 'Template name', 'archondigital-theme' ),
+		'description' => __( 'Menampilkan produk berdasarkan tag WooCommerce.', 'archondigital-theme' ),
+	);
+	$types['product-search-results'] = array(
+		'title'       => _x( 'Product Search Results', 'Template name', 'archondigital-theme' ),
+		'description' => __( 'Menampilkan hasil pencarian produk WooCommerce.', 'archondigital-theme' ),
+	);
+
+	return $types;
+}
+
+/**
+ * Ensure WooCommerce block templates exposed by the theme carry post_types = ['product']
+ * and proper Site Editor metadata so WordPress treats `single-product` as a product template.
+ *
+ * @param \WP_Block_Template[] $query_result Array of block template objects.
+ * @param array<string, mixed> $query        Template query arguments.
+ * @param string               $template_type Template type ('wp_template' or 'wp_template_part').
+ * @return \WP_Block_Template[]
+ */
+function normalize_woocommerce_block_templates( array $query_result, array $query, string $template_type ): array {
+	if ( 'wp_template' !== $template_type ) {
+		return $query_result;
+	}
+
+	foreach ( $query_result as $template ) {
+		if ( $template instanceof \WP_Block_Template ) {
+			apply_woocommerce_template_metadata( $template );
+		}
+	}
+
+	return $query_result;
+}
+
+/**
+ * Normalize a single resolved block template object for WooCommerce templates.
+ *
+ * @param \WP_Block_Template|null $block_template Resolved block template.
+ * @param string                  $id             Template ID.
+ * @param string                  $template_type  Template type.
+ * @return \WP_Block_Template|null
+ */
+function normalize_single_block_template( ?\WP_Block_Template $block_template, string $id, string $template_type ): ?\WP_Block_Template {
+	if ( 'wp_template' !== $template_type || ! $block_template instanceof \WP_Block_Template ) {
+		return $block_template;
+	}
+
+	apply_woocommerce_template_metadata( $block_template );
+
+	return $block_template;
+}
+
+/**
+ * Apply canonical WooCommerce template metadata (title, description, post_types, is_custom).
+ *
+ * @param \WP_Block_Template $template Block template instance.
+ */
+function apply_woocommerce_template_metadata( \WP_Block_Template $template ): void {
+	if ( 'single-product' === $template->slug ) {
+		$template->title       = __( 'Single Product', 'archondigital-theme' );
+		$template->description = __( 'Menampilkan detail produk digital WooCommerce.', 'archondigital-theme' );
+		$template->post_types  = array( 'product' );
+		$template->is_custom   = false;
+	} elseif ( in_array( $template->slug, array( 'archive-product', 'taxonomy-product_cat', 'taxonomy-product_tag', 'product-search-results' ), true ) ) {
+		$template->post_types = array( 'product' );
+		$template->is_custom  = false;
+	}
 }
