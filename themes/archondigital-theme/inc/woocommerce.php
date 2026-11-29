@@ -70,10 +70,13 @@ function bootstrap(): void {
 	remove_action( 'woocommerce_no_products_found', 'wc_no_products_found', 10 );
 	add_action( 'woocommerce_no_products_found', __NAMESPACE__ . '\\render_empty_products_state', 10 );
 
-	// Single product enhancements: factual digital badges & admin digital specs card.
+	// Single product enhancements: factual digital specs, clean tab labels, and valid related products filtering.
 	add_action( 'woocommerce_single_product_summary', __NAMESPACE__ . '\\render_single_product_badges', 4 );
 	add_action( 'woocommerce_single_product_summary', __NAMESPACE__ . '\\render_single_digital_specs', 25 );
+	add_filter( 'woocommerce_product_tabs', __NAMESPACE__ . '\\filter_product_tabs', 20 );
+	add_filter( 'woocommerce_related_products', __NAMESPACE__ . '\\filter_valid_related_products', 20, 3 );
 	add_filter( 'woocommerce_output_related_products_args', __NAMESPACE__ . '\\filter_related_products_args' );
+	add_filter( 'woocommerce_product_related_products_heading', __NAMESPACE__ . '\\filter_related_products_heading' );
 
 	// Ensure WordPress Site Editor & Template Loader recognize WooCommerce FSE templates for post type `product`.
 	add_filter( 'default_template_types', __NAMESPACE__ . '\\register_woocommerce_template_types' );
@@ -326,6 +329,56 @@ function render_single_product_badges(): void {
 }
 
 /**
+ * Render concise factual availability and digital delivery metadata inside the Purchase Card.
+ */
+function render_single_purchase_status(): void {
+	global $product;
+	$target_product = $product instanceof \WC_Product ? $product : ( function_exists( 'wc_get_product' ) ? wc_get_product( get_the_ID() ) : null );
+	if ( ! $target_product instanceof \WC_Product ) {
+		return;
+	}
+
+	$parts = array();
+
+	if ( $target_product->is_on_backorder() ) {
+		$parts[] = __( 'Tersedia (Backorder)', 'archondigital-theme' );
+	} elseif ( $target_product->is_in_stock() ) {
+		$parts[] = __( 'Tersedia', 'archondigital-theme' );
+	} else {
+		$parts[] = __( 'Stok Habis', 'archondigital-theme' );
+	}
+
+	if ( $target_product->is_downloadable() ) {
+		$parts[] = __( 'Unduhan Digital', 'archondigital-theme' );
+	} elseif ( $target_product->is_virtual() ) {
+		$parts[] = __( 'Produk Digital', 'archondigital-theme' );
+	}
+
+	if ( $target_product->is_type( 'variable' ) ) {
+		$parts[] = __( 'Pilihan Variasi / Lisensi', 'archondigital-theme' );
+	}
+
+	$version = sanitize_text_field( (string) $target_product->get_meta( '_ad_product_version', true ) );
+	if ( '' !== $version ) {
+		/* translators: %s: product version string */
+		$parts[] = sprintf( __( 'Versi %s', 'archondigital-theme' ), $version );
+	}
+
+	if ( empty( $parts ) ) {
+		return;
+	}
+
+	echo '<div class="ad-wc-purchase-status">';
+	foreach ( $parts as $index => $label ) {
+		if ( $index > 0 ) {
+			echo '<span class="ad-wc-sep" aria-hidden="true">·</span>';
+		}
+		echo '<span>' . esc_html( $label ) . '</span>';
+	}
+	echo '</div>';
+}
+
+/**
  * Render administrator-entered Digital Product & Compatibility information on Single Product.
  * Never exposes private downloadable file URLs before authorized WooCommerce purchase.
  */
@@ -351,17 +404,48 @@ function render_single_digital_specs(): void {
 		'demo_url'      => esc_url_raw( (string) $target_product->get_meta( '_ad_product_demo_url', true ), array( 'http', 'https' ) ),
 	);
 
+	$variation_summary = '';
+	if ( $target_product->is_type( 'variable' ) ) {
+		$variation_attrs = $target_product->get_variation_attributes();
+		if ( is_array( $variation_attrs ) && ! empty( $variation_attrs ) ) {
+			$attr_parts = array();
+			foreach ( $variation_attrs as $attr_name => $options ) {
+				if ( is_array( $options ) && ! empty( $options ) ) {
+					$label        = wc_attribute_label( (string) $attr_name, $target_product );
+					$attr_parts[] = $label . ': ' . implode( ', ', array_map( 'strval', $options ) );
+				}
+			}
+			$variation_summary = implode( ' · ', $attr_parts );
+		}
+	}
+
 	$is_digital = $target_product->is_downloadable() || $target_product->is_virtual();
-	$has_meta   = '' !== implode( '', $meta );
+	$has_meta   = '' !== implode( '', $meta ) || '' !== $variation_summary;
 
 	if ( ! $is_digital && ! $has_meta ) {
 		return;
 	}
 
+	$download_policy = '';
+	if ( $target_product->is_downloadable() ) {
+		$limit  = (int) $target_product->get_download_limit();
+		$expiry = (int) $target_product->get_download_expiry();
+		$policy = array();
+		if ( $limit > 0 ) {
+			/* translators: %d: maximum download count */
+			$policy[] = sprintf( __( 'Maks. %d unduhan', 'archondigital-theme' ), $limit );
+		}
+		if ( $expiry > 0 ) {
+			/* translators: %d: download expiry in days */
+			$policy[] = sprintf( __( 'Berlaku %d hari', 'archondigital-theme' ), $expiry );
+		}
+		$download_policy = implode( ' · ', $policy );
+	}
+
 	$rendered_for_ids[ $product_id ] = true;
 	?>
-	<div class="ad-wc-digital-specs">
-		<h2 class="ad-wc-digital-specs__title"><?php echo esc_html__( 'Informasi Produk Digital', 'archondigital-theme' ); ?></h2>
+	<aside class="ad-wc-digital-specs" aria-label="<?php echo esc_attr__( 'Spesifikasi & Lisensi Produk', 'archondigital-theme' ); ?>">
+		<h2 class="ad-wc-digital-specs__title"><?php echo esc_html__( 'Spesifikasi & Lisensi', 'archondigital-theme' ); ?></h2>
 		<dl class="ad-wc-digital-specs__list">
 			<?php if ( $is_digital ) : ?>
 				<div class="ad-wc-digital-specs__row">
@@ -369,10 +453,24 @@ function render_single_digital_specs(): void {
 					<dd>
 						<?php
 						echo $target_product->is_downloadable()
-							? esc_html__( 'File digital tersedia di menu Akun -> Downloads setelah pesanan berstatus selesai.', 'archondigital-theme' )
+							? esc_html__( 'File digital tersedia di menu Akun -> Downloads setelah pesanan selesai.', 'archondigital-theme' )
 							: esc_html__( 'Produk digital (tanpa pengiriman fisik).', 'archondigital-theme' );
 						?>
 					</dd>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( '' !== $download_policy ) : ?>
+				<div class="ad-wc-digital-specs__row">
+					<dt><?php echo esc_html__( 'Akses Unduhan', 'archondigital-theme' ); ?></dt>
+					<dd><?php echo esc_html( $download_policy ); ?></dd>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( '' !== $variation_summary ) : ?>
+				<div class="ad-wc-digital-specs__row">
+					<dt><?php echo esc_html__( 'Pilihan Variasi', 'archondigital-theme' ); ?></dt>
+					<dd><?php echo esc_html( $variation_summary ); ?></dd>
 				</div>
 			<?php endif; ?>
 
@@ -399,7 +497,7 @@ function render_single_digital_specs(): void {
 
 			<?php if ( '' !== $meta['license_note'] ) : ?>
 				<div class="ad-wc-digital-specs__row">
-					<dt><?php echo esc_html__( 'Catatan Lisensi', 'archondigital-theme' ); ?></dt>
+					<dt><?php echo esc_html__( 'Ketentuan Lisensi', 'archondigital-theme' ); ?></dt>
 					<dd><?php echo esc_html( $meta['license_note'] ); ?></dd>
 				</div>
 			<?php endif; ?>
@@ -411,8 +509,73 @@ function render_single_digital_specs(): void {
 				</div>
 			<?php endif; ?>
 		</dl>
-	</div>
+	</aside>
 	<?php
+}
+
+/**
+ * Polish Single Product tab titles and conditionally display FAQ tab only when FAQ metadata exists.
+ *
+ * @param array<string, array<string, mixed>> $tabs Product tabs configuration.
+ * @return array<string, array<string, mixed>>
+ */
+function filter_product_tabs( array $tabs ): array {
+	if ( isset( $tabs['description']['title'] ) ) {
+		$tabs['description']['title'] = __( 'Deskripsi', 'archondigital-theme' );
+	}
+
+	if ( isset( $tabs['additional_information']['title'] ) ) {
+		$tabs['additional_information']['title'] = __( 'Spesifikasi', 'archondigital-theme' );
+	}
+
+	global $product;
+	$target_product = $product instanceof \WC_Product ? $product : ( function_exists( 'wc_get_product' ) ? wc_get_product( get_the_ID() ) : null );
+	if ( $target_product instanceof \WC_Product ) {
+		$faq_content = trim( (string) $target_product->get_meta( '_ad_product_faq', true ) );
+		if ( '' !== $faq_content ) {
+			$tabs['ad_faq'] = array(
+				'title'    => __( 'FAQ', 'archondigital-theme' ),
+				'priority' => 25,
+				'callback' => static function () use ( $faq_content ): void {
+					echo '<div class="ad-wc-faq-content">' . wp_kses_post( wpautop( $faq_content ) ) . '</div>';
+				},
+			);
+		}
+	}
+
+	return $tabs;
+}
+
+/**
+ * Exclude unpublished or untitled (/product/no-title/) products from Related Products.
+ *
+ * @param int[]                $related_ids Candidate related product IDs.
+ * @param int                  $product_id  Current product ID.
+ * @param array<string, mixed> $args        Query args.
+ * @return int[]
+ */
+function filter_valid_related_products( array $related_ids, int $product_id, array $args ): array {
+	return array_values(
+		array_filter(
+			$related_ids,
+			static function ( $candidate_id ): bool {
+				$id = absint( $candidate_id );
+				if ( $id <= 0 || 'publish' !== get_post_status( $id ) ) {
+					return false;
+				}
+				$title = trim( (string) get_post_field( 'post_title', $id ) );
+				$slug  = (string) get_post_field( 'post_name', $id );
+				return '' !== $title && 'no-title' !== $slug;
+			}
+		)
+	);
+}
+
+/**
+ * Align related products section heading with ArchonDigital copy.
+ */
+function filter_related_products_heading(): string {
+	return __( 'Produk Digital Terkait', 'archondigital-theme' );
 }
 
 /**
