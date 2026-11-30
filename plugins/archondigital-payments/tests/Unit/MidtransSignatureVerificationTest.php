@@ -117,6 +117,16 @@ namespace {
 		}
 	}
 
+	if ( ! function_exists( 'esc_url' ) ) {
+		function esc_url( string $url, ?array $protocols = null, string $_context = 'display' ): string {
+			$cleaned = trim( $url );
+			if ( '' === $cleaned ) {
+				return '';
+			}
+			return filter_var( $cleaned, FILTER_SANITIZE_URL ) ?: '';
+		}
+	}
+
 	if ( ! function_exists( 'add_action' ) ) {
 		function add_action( string $hook_name, $callback, int $priority = 10, int $accepted_args = 1 ): bool {
 			return true;
