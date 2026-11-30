@@ -121,13 +121,15 @@ final class MidtransWebhookHandler {
 			);
 		}
 
-		$raw_body = (string) $request->get_body();
-		$payload  = $request->get_json_params();
+		$raw_body       = (string) $request->get_body();
+		$payload_source = 'rest_json';
+		$payload        = $request->get_json_params();
 		if ( ! is_array( $payload ) || empty( $payload ) ) {
 			if ( '' !== trim( $raw_body ) ) {
 				$decoded_body = json_decode( $raw_body, true );
 				if ( is_array( $decoded_body ) ) {
-					$payload = $decoded_body;
+					$payload        = $decoded_body;
+					$payload_source = 'raw_decode';
 				}
 			}
 		}
@@ -162,12 +164,25 @@ final class MidtransWebhookHandler {
 			? sanitize_text_field( (string) $payload['settlement_time'] )
 			: ( isset( $payload['transaction_time'] ) ? sanitize_text_field( (string) $payload['transaction_time'] ) : '' );
 
+		$dot_pos                    = strpos( $gross_amount_raw, '.' );
+		$dec_places                 = false !== $dot_pos ? strlen( substr( $gross_amount_raw, $dot_pos + 1 ) ) : 0;
 		$diag['midtrans_order_id']  = self::mask_order_id( $midtrans_order_id );
+		$diag['order_id_len']       = (string) strlen( $sig_order_id );
 		$diag['transaction_status'] = '' !== $transaction_status ? $transaction_status : '-';
 		$diag['status_code']        = '' !== $status_code ? $status_code : '-';
+		$diag['status_code_type']   = isset( $payload['status_code'] ) ? gettype( $payload['status_code'] ) : 'missing';
+		$diag['status_code_len']    = (string) strlen( $sig_status_code );
 		$diag['fraud_status']       = '' !== $fraud_status ? $fraud_status : '-';
 		$diag['gross_amount_fmt']   = ( isset( $payload['gross_amount'] ) ? gettype( $payload['gross_amount'] ) : 'missing' )
-			. ( false !== strpos( $gross_amount_raw, '.' ) ? ':decimal' : ':integer' );
+			. ( false !== $dot_pos ? ':decimal' : ':integer' );
+		$diag['gross_amount_len']   = (string) strlen( $sig_gross_amount );
+		$diag['gross_amount_dec']   = (string) $dec_places;
+		$diag['raw_body_len']       = (string) strlen( $raw_body );
+		$diag['payload_source']     = $payload_source;
+		$diag['server_key_len']     = (string) strlen( trim( $server_key ) );
+		$diag['sig_received_len']   = (string) strlen( $sig_received );
+		$diag['sig_received_hex']   = 1 === preg_match( '/^[0-9a-fA-F]{128}$/', $sig_received ) ? 'yes' : 'no';
+		$diag['sig_received_fp']    = '' !== $sig_received ? 'sha256:' . substr( hash( 'sha256', strtolower( $sig_received ) ), 0, 8 ) : '-';
 
 		$this->write_diagnostic_log( $gateway, 'notice', 'webhook_received', $diag );
 
@@ -194,7 +209,9 @@ final class MidtransWebhookHandler {
 		);
 
 		if ( ! $sig_check['valid'] ) {
+			$expected_sig_for_fp            = hash( 'sha512', trim( $sig_order_id ) . trim( $sig_status_code ) . trim( $sig_gross_amount ) . trim( $server_key ) );
 			$diag['signature_verification'] = 'failed:' . $sig_check['reason'];
+			$diag['sig_expected_fp']        = 'sha256:' . substr( hash( 'sha256', $expected_sig_for_fp ), 0, 8 );
 			return $this->respond_with_log(
 				$gateway,
 				'warning',
