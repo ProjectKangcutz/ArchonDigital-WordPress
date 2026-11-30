@@ -173,7 +173,7 @@ final class PaymentsAdminPage {
 			</form>
 
 			<?php if ( is_array( $diag_results ) ) : ?>
-				<table class="widefat striped" style="max-width: 780px; margin-top: 16px;">
+				<table class="widefat striped" style="max-width: 960px; margin-top: 16px;">
 					<thead>
 						<tr>
 							<th scope="col"><?php echo esc_html__( 'Pemeriksaan', 'archondigital-payments' ); ?></th>
@@ -190,7 +190,7 @@ final class PaymentsAdminPage {
 										<?php echo esc_html( $row['status'] ); ?>
 									</strong>
 								</td>
-								<td><code><?php echo esc_html( $row['detail'] ); ?></code></td>
+								<td><code style="word-break: break-word; white-space: normal;"><?php echo esc_html( $row['detail'] ); ?></code></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>
@@ -228,8 +228,8 @@ final class PaymentsAdminPage {
 					);
 				}
 
-				if ( class_exists( MidtransGateway::class ) ) {
-					$gateway = new MidtransGateway();
+				$gateway = $this->get_gateway_instance();
+				if ( $gateway instanceof MidtransGateway ) {
 					$gateway->log( 'notice', sprintf( '[admin_diag_gateway_log] Gateway::log test at %s', $timestamp ) );
 				}
 
@@ -322,6 +322,134 @@ final class PaymentsAdminPage {
 			),
 		);
 
+		// 4. Server Key source & short SHA-256 fingerprint audit (computed strictly from active resolve_server_key()).
+		try {
+			$const_available = defined( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' )
+				&& is_scalar( constant( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' ) )
+				&& '' !== trim( (string) constant( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' ) );
+
+			$getenv_val       = getenv( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' );
+			$getenv_available = is_string( $getenv_val ) && '' !== trim( $getenv_val );
+
+			$server_available = isset( $_SERVER['ARCHONDIGITAL_MIDTRANS_SERVER_KEY'] )
+				&& is_scalar( $_SERVER['ARCHONDIGITAL_MIDTRANS_SERVER_KEY'] )
+				&& '' !== trim( (string) wp_unslash( (string) $_SERVER['ARCHONDIGITAL_MIDTRANS_SERVER_KEY'] ) );
+
+			$raw_wc_opts         = get_option( 'woocommerce_' . MidtransGateway::GATEWAY_ID . '_settings', array() );
+			$wc_option_available = is_array( $raw_wc_opts )
+				&& isset( $raw_wc_opts['server_key'] )
+				&& is_scalar( $raw_wc_opts['server_key'] )
+				&& '' !== trim( (string) $raw_wc_opts['server_key'] );
+
+			$active_source   = 'none';
+			$active_env      = is_array( $raw_wc_opts ) && isset( $raw_wc_opts['environment'] ) && 'production' === $raw_wc_opts['environment'] ? 'production' : 'sandbox';
+			$active_fp       = 'empty';
+			$env_mismatch    = false;
+			$config_complete = false;
+
+			$gateway = $this->get_gateway_instance();
+			if ( $gateway instanceof MidtransGateway ) {
+				// get_server_key() invokes MidtransGateway::resolve_server_key() directly.
+				$resolved_key  = $gateway->get_server_key();
+				$active_fp     = '' !== $resolved_key ? 'sha256:' . substr( hash( 'sha256', $resolved_key ), 0, 12 ) : 'empty';
+				$active_env    = $gateway->environment;
+				$active_source = method_exists( $gateway, 'get_server_key_source' )
+					? $gateway->get_server_key_source()
+					: ( $const_available ? 'constant' : ( $getenv_available ? 'env' : ( $wc_option_available ? 'wc_option' : 'none' ) ) );
+
+				if ( method_exists( $gateway, 'get_server_key_diagnostics' ) ) {
+					$gw_diag         = $gateway->get_server_key_diagnostics();
+					$active_source   = (string) ( $gw_diag['source'] ?? $active_source );
+					$active_env      = (string) ( $gw_diag['environment'] ?? $active_env );
+					$env_mismatch    = ! empty( $gw_diag['env_mismatch'] );
+					$config_complete = ! empty( $gw_diag['config_complete'] );
+				} else {
+					$prefix_env = '' === $resolved_key
+						? 'empty'
+						: ( 0 === strpos( $resolved_key, 'SB-Mid-server-' ) ? 'sandbox_prefix' : ( 0 === strpos( $resolved_key, 'Mid-server-' ) ? 'production_prefix' : 'other_prefix' ) );
+					$env_mismatch    = ( 'sandbox' === $active_env && 'production_prefix' === $prefix_env )
+						|| ( 'production' === $active_env && 'sandbox_prefix' === $prefix_env );
+					$config_complete = '' !== $resolved_key && '' !== $gateway->get_client_key();
+				}
+			}
+
+			$key_audit_ok = $config_complete && ! $env_mismatch && 'empty' !== $active_fp;
+			$results[]    = array(
+				'label'  => __( 'Audit Sumber Server Key & Fingerprint SHA-256', 'archondigital-payments' ),
+				'ok'     => $key_audit_ok,
+				'status' => $key_audit_ok ? __( 'TERKONFIGURASI', 'archondigital-payments' ) : __( 'PERLU PERHATIAN', 'archondigital-payments' ),
+				'detail' => sprintf(
+					'active_source=%s | active_env=%s | active_fp=%s | env_mismatch=%s | constant_available=%s | getenv_available=%s | server_available=%s | wc_option_available=%s',
+					$active_source,
+					$active_env,
+					$active_fp,
+					$env_mismatch ? 'YES' : 'no',
+					$const_available ? 'yes' : 'no',
+					$getenv_available ? 'yes' : 'no',
+					$server_available ? 'yes' : 'no',
+					$wc_option_available ? 'yes' : 'no'
+				),
+			);
+		} catch ( \Throwable $e ) {
+			$results[] = array(
+				'label'  => __( 'Audit Sumber Server Key & Fingerprint SHA-256', 'archondigital-payments' ),
+				'ok'     => false,
+				'status' => __( 'ERROR DIAGNOSTIK', 'archondigital-payments' ),
+				'detail' => 'Exception: ' . sanitize_text_field( $e->getMessage() ),
+			);
+		}
+
+		// 5. Runtime PHP & active plugin code verification.
+		try {
+			$wh_file       = ARCHONDIGITAL_PAYMENTS_DIR . 'src/Webhooks/MidtransWebhookHandler.php';
+			$has_verify_fn = class_exists( MidtransWebhookHandler::class ) && method_exists( MidtransWebhookHandler::class, 'verify_signature_fields' );
+			$has_extract   = class_exists( MidtransWebhookHandler::class ) && method_exists( MidtransWebhookHandler::class, 'extract_gross_amount_string' );
+			$plugin_real   = realpath( ARCHONDIGITAL_PAYMENTS_DIR );
+			$wh_mtime_raw  = file_exists( $wh_file ) ? filemtime( $wh_file ) : false;
+			$wh_mtime_str  = false !== $wh_mtime_raw ? gmdate( 'c', (int) $wh_mtime_raw ) : 'missing';
+			$code_latest   = $has_verify_fn && $has_extract && false !== $wh_mtime_raw;
+
+			$results[] = array(
+				'label'  => __( 'Runtime PHP & Versi Kode Aktif', 'archondigital-payments' ),
+				'ok'     => $code_latest,
+				'status' => $code_latest ? __( 'VERSI TERBARU', 'archondigital-payments' ) : __( 'KODE LAMA / TIDAK LENGKAP', 'archondigital-payments' ),
+				'detail' => sprintf(
+					'PHP_VERSION=%s | PHP_SAPI=%s | realpath=%s | verify_fn=%s | extract_fn=%s | MidtransWebhookHandler.php_filemtime=%s',
+					PHP_VERSION,
+					PHP_SAPI,
+					false !== $plugin_real ? $plugin_real : ARCHONDIGITAL_PAYMENTS_DIR,
+					$has_verify_fn ? 'yes' : 'no',
+					$has_extract ? 'yes' : 'no',
+					$wh_mtime_str
+				),
+			);
+		} catch ( \Throwable $e ) {
+			$results[] = array(
+				'label'  => __( 'Runtime PHP & Versi Kode Aktif', 'archondigital-payments' ),
+				'ok'     => false,
+				'status' => __( 'ERROR DIAGNOSTIK', 'archondigital-payments' ),
+				'detail' => 'Exception: ' . sanitize_text_field( $e->getMessage() ),
+			);
+		}
+
 		return $results;
+	}
+
+	/**
+	 * Resolve the active WooCommerce MidtransGateway instance, falling back to direct instantiation only if unregistered.
+	 */
+	private function get_gateway_instance(): ?MidtransGateway {
+		if ( ! class_exists( MidtransGateway::class ) ) {
+			return null;
+		}
+
+		if ( function_exists( 'WC' ) && WC()->payment_gateways() ) {
+			$gateways = WC()->payment_gateways()->payment_gateways();
+			if ( isset( $gateways[ MidtransGateway::GATEWAY_ID ] ) && $gateways[ MidtransGateway::GATEWAY_ID ] instanceof MidtransGateway ) {
+				return $gateways[ MidtransGateway::GATEWAY_ID ];
+			}
+		}
+
+		return new MidtransGateway();
 	}
 }
