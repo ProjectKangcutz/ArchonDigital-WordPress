@@ -752,6 +752,7 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			}
 
 			public function test_sandbox_and_production_signature_secret_keys_are_isolated(): void {
+				// 1) Production rejects Sandbox signature -> 401.
 				MidtransWebhookIntegrationHarness::boot_gateway(
 					array(
 						'environment'                     => 'production',
@@ -765,8 +766,9 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				$status_code  = '200';
 				$gross_amount = '150000.00';
 				$sandbox_sig  = hash( 'sha512', $order_id . $status_code . $gross_amount . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
+				$prod_sig     = hash( 'sha512', $order_id . $status_code . $gross_amount . MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET );
 
-				$raw_json = (string) json_encode(
+				$sandbox_payload = (string) json_encode(
 					array(
 						'order_id'           => $order_id,
 						'status_code'        => $status_code,
@@ -776,10 +778,24 @@ namespace ArchonDigital\Payments\Tests\Unit {
 					)
 				);
 
-				$response = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
-				$this->assertSame( 401, $response->get_status() );
+				$prod_payload = (string) json_encode(
+					array(
+						'order_id'           => $order_id,
+						'status_code'        => $status_code,
+						'gross_amount'       => $gross_amount,
+						'transaction_status' => 'settlement',
+						'signature_key'      => $prod_sig,
+					)
+				);
 
-				// When only sandbox signature key exists while production is active, return 503 (never cross-use sandbox key).
+				$response = MidtransWebhookIntegrationHarness::dispatch_raw_json( $sandbox_payload );
+				$this->assertSame( 401, $response->get_status() );
+				$logs_prod_reject = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY, $logs_prod_reject );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET, $logs_prod_reject );
+				$this->assertStringNotContainsString( $sandbox_sig, $logs_prod_reject );
+
+				// 2) Production with only Sandbox Signature Secret Key set -> 503 (never cross-uses Sandbox key).
 				MidtransWebhookIntegrationHarness::boot_gateway(
 					array(
 						'environment'                     => 'production',
@@ -789,8 +805,34 @@ namespace ArchonDigital\Payments\Tests\Unit {
 					)
 				);
 
-				$response_missing_prod = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$response_missing_prod = MidtransWebhookIntegrationHarness::dispatch_raw_json( $sandbox_payload );
 				$this->assertSame( 503, $response_missing_prod->get_status() );
+
+				// 3) Sandbox rejects Production signature -> 401.
+				MidtransWebhookIntegrationHarness::boot_gateway(
+					array(
+						'environment'                     => 'sandbox',
+						'server_key'                      => MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY,
+						'sandbox_signature_secret_key'    => MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET,
+						'production_signature_secret_key' => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET,
+					)
+				);
+
+				$response_sandbox_reject = MidtransWebhookIntegrationHarness::dispatch_raw_json( $prod_payload );
+				$this->assertSame( 401, $response_sandbox_reject->get_status() );
+
+				// 4) Sandbox with only Production Signature Secret Key set -> 503 (never cross-uses Production key).
+				MidtransWebhookIntegrationHarness::boot_gateway(
+					array(
+						'environment'                     => 'sandbox',
+						'server_key'                      => MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY,
+						'sandbox_signature_secret_key'    => '',
+						'production_signature_secret_key' => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET,
+					)
+				);
+
+				$response_missing_sandbox = MidtransWebhookIntegrationHarness::dispatch_raw_json( $prod_payload );
+				$this->assertSame( 503, $response_missing_sandbox->get_status() );
 			}
 
 			public function test_handler_preserves_unquoted_decimal_gross_amount_with_signature_secret_key(): void {
@@ -815,9 +857,8 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			}
 
 			public function test_handler_rejects_payment_when_get_status_api_fails_or_mismatches_and_remains_idempotent(): void {
-				// 1) Get Status API transport/HTTP failure -> 502, order NOT paid.
-				MidtransWebhookIntegrationHarness::boot_gateway();
-				$order = MidtransWebhookIntegrationHarness::seed_order( 50, 'AD-50-abc123', 150000.0, 'IDR' );
+				$gateway = MidtransWebhookIntegrationHarness::boot_gateway();
+				$order   = MidtransWebhookIntegrationHarness::seed_order( 50, 'AD-50-abc123', 150000.0, 'IDR' );
 
 				$sig      = hash( 'sha512', 'AD-50-abc123' . '200' . '150000.00' . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
 				$raw_json = (string) json_encode(
@@ -834,6 +875,7 @@ namespace ArchonDigital\Payments\Tests\Unit {
 					)
 				);
 
+				// 1) Get Status API HTTP 500 -> 502, order NOT paid.
 				MidtransWebhookIntegrationHarness::queue_status_api_json( 500, array( 'status_message' => 'Internal error' ) );
 				$res_api_fail = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
 				$this->assertSame( 502, $res_api_fail->get_status() );
@@ -848,7 +890,28 @@ namespace ArchonDigital\Payments\Tests\Unit {
 					$GLOBALS['ad_test_http_requests'][0]['args']['headers']['Authorization'] ?? ''
 				);
 
-				// 2) Get Status API returns different order_id -> 409, order NOT paid.
+				// 2) Get Status API HTTP 404 -> 404, order NOT paid.
+				MidtransWebhookIntegrationHarness::queue_status_api_json( 404, array( 'status_message' => 'Transaction does not exist.' ) );
+				$res_api_404 = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 404, $res_api_404->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+
+				// 3) Get Status API transport WP_Error -> 502, order NOT paid.
+				$GLOBALS['ad_test_http_queue'][] = new \WP_Error( 'http_request_failed', 'cURL timeout connecting to Midtrans.' );
+				$res_api_transport               = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 502, $res_api_transport->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+
+				// 4) Get Status API invalid non-JSON body -> 502, order NOT paid.
+				$GLOBALS['ad_test_http_queue'][] = array(
+					'response' => array( 'code' => 200 ),
+					'body'     => 'not-json-payload',
+				);
+				$res_api_non_json                = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 502, $res_api_non_json->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+
+				// 5) Get Status API returns different order_id -> 409, order NOT paid.
 				MidtransWebhookIntegrationHarness::queue_status_api_json(
 					200,
 					array(
@@ -863,7 +926,7 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				$this->assertSame( 409, $res_order_mismatch->get_status() );
 				$this->assertSame( 0, $order->payment_complete_calls );
 
-				// 3) Get Status API returns different gross_amount -> 400, order NOT paid.
+				// 6) Get Status API returns different gross_amount -> 400, order NOT paid.
 				MidtransWebhookIntegrationHarness::queue_status_api_json(
 					200,
 					array(
@@ -878,7 +941,82 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				$this->assertSame( 400, $res_amount_mismatch->get_status() );
 				$this->assertSame( 0, $order->payment_complete_calls );
 
-				// 4) Get Status API matches -> 200 webhook_processed, payment_complete runs once.
+				// 7) Get Status API returns different currency -> 400, order NOT paid.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-abc123',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'USD',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+					)
+				);
+				$res_currency_mismatch = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 400, $res_currency_mismatch->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+
+				// 8) Get Status API returns different transaction_status -> 409, order NOT paid.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-abc123',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'pending',
+						'fraud_status'       => 'accept',
+					)
+				);
+				$res_status_mismatch = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 409, $res_status_mismatch->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+
+				// 9) Get Status API returns different fraud_status on capture -> 409, order NOT paid; then matching capture+accept -> 200.
+				$capture_order = MidtransWebhookIntegrationHarness::seed_order( 51, 'AD-51-cap123', 200000.0, 'IDR' );
+				$cap_sig       = hash( 'sha512', 'AD-51-cap123' . '200' . '200000.00' . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
+				$cap_json      = (string) json_encode(
+					array(
+						'order_id'           => 'AD-51-cap123',
+						'status_code'        => '200',
+						'gross_amount'       => '200000.00',
+						'transaction_status' => 'capture',
+						'fraud_status'       => 'accept',
+						'transaction_id'     => 'txn-midtrans-51',
+						'payment_type'       => 'credit_card',
+						'currency'           => 'IDR',
+						'signature_key'      => $cap_sig,
+					)
+				);
+
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-51-cap123',
+						'gross_amount'       => '200000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'capture',
+						'fraud_status'       => 'deny',
+					)
+				);
+				$res_fraud_mismatch = MidtransWebhookIntegrationHarness::dispatch_raw_json( $cap_json );
+				$this->assertSame( 409, $res_fraud_mismatch->get_status() );
+				$this->assertSame( 0, $capture_order->payment_complete_calls );
+
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-51-cap123',
+						'gross_amount'       => '200000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'capture',
+						'fraud_status'       => 'accept',
+					)
+				);
+				$res_capture_ok = MidtransWebhookIntegrationHarness::dispatch_raw_json( $cap_json );
+				$this->assertSame( 200, $res_capture_ok->get_status() );
+				$this->assertSame( 1, $capture_order->payment_complete_calls );
+
+				// 10) Get Status API matches settlement Order #50 -> 200 webhook_processed, payment_complete runs once.
 				MidtransWebhookIntegrationHarness::queue_status_api_json(
 					200,
 					array(
@@ -892,19 +1030,27 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				$res_ok = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
 				$this->assertSame( 200, $res_ok->get_status() );
 				$this->assertSame( 1, $order->payment_complete_calls );
+				$this->assertSame( array( 'txn-midtrans-50' ), $order->payment_complete_txn_ids );
 				$this->assertSame( 'completed', $order->get_status() );
 
-				// 5) Duplicate notification -> 200 already_processed, payment_complete NOT called again.
-				$res_dup = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				// 11) Duplicate retry notification -> 200 already_processed, payment_complete NOT called again, no extra Status API request.
+				$api_calls_before_retry = count( $GLOBALS['ad_test_http_requests'] );
+				$res_dup                = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
 				$this->assertSame( 200, $res_dup->get_status() );
 				$this->assertSame( array( 'status' => 'already_processed' ), $res_dup->get_data() );
 				$this->assertSame( 1, $order->payment_complete_calls );
+				$this->assertCount( $api_calls_before_retry, $GLOBALS['ad_test_http_requests'] );
 
-				// Ensure no secret appeared in any logs across the whole lifecycle.
+				// 12) Gateway::log() and webhook logs never expose Server Key, Signature Secret Key, or full signatures.
+				$gateway->log(
+					'notice',
+					'Audit leak guard server=' . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY . ' sig=' . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET
+				);
 				$logs_joined = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
 				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY, $logs_joined );
 				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET, $logs_joined );
 				$this->assertStringNotContainsString( $sig, $logs_joined );
+				$this->assertStringNotContainsString( $cap_sig, $logs_joined );
 			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
@@ -982,7 +1128,7 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		$res_no_sig_key = MidtransWebhookIntegrationHarness::dispatch_raw_json( $srv_only_json );
 		$assert( 503 === $res_no_sig_key->get_status(), 'integration: missing Signature Secret Key returns HTTP 503 without falling back to Server Key' );
 
-		// 12: Sandbox vs Production isolation.
+		// 12: Sandbox vs Production isolation (bidirectional 401 & 503).
 		MidtransWebhookIntegrationHarness::boot_gateway(
 			array(
 				'environment'                     => 'production',
@@ -991,18 +1137,57 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				'production_signature_secret_key' => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET,
 			)
 		);
-		$res_env_mismatch = MidtransWebhookIntegrationHarness::dispatch_raw_json(
-			(string) json_encode(
-				array(
-					'order_id'           => 'AD-303-envsep',
-					'status_code'        => '200',
-					'gross_amount'       => '150000.00',
-					'transaction_status' => 'settlement',
-					'signature_key'      => hash( 'sha512', 'AD-303-envsep200150000.00' . $sig_secret ),
-				)
+		$sandbox_env_sig  = hash( 'sha512', 'AD-303-envsep200150000.00' . $sig_secret );
+		$prod_env_sig     = hash( 'sha512', 'AD-303-envsep200150000.00' . MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET );
+		$sandbox_env_json = (string) json_encode(
+			array(
+				'order_id'           => 'AD-303-envsep',
+				'status_code'        => '200',
+				'gross_amount'       => '150000.00',
+				'transaction_status' => 'settlement',
+				'signature_key'      => $sandbox_env_sig,
 			)
 		);
-		$assert( 401 === $res_env_mismatch->get_status(), 'integration: sandbox signature rejected when environment is production' );
+		$prod_env_json    = (string) json_encode(
+			array(
+				'order_id'           => 'AD-303-envsep',
+				'status_code'        => '200',
+				'gross_amount'       => '150000.00',
+				'transaction_status' => 'settlement',
+				'signature_key'      => $prod_env_sig,
+			)
+		);
+		$assert( 401 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $sandbox_env_json )->get_status(), 'integration: sandbox signature rejected when environment is production (HTTP 401)' );
+
+		MidtransWebhookIntegrationHarness::boot_gateway(
+			array(
+				'environment'                     => 'production',
+				'server_key'                      => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY,
+				'sandbox_signature_secret_key'    => $sig_secret,
+				'production_signature_secret_key' => '',
+			)
+		);
+		$assert( 503 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $sandbox_env_json )->get_status(), 'integration: production missing own Signature Secret Key returns HTTP 503 despite sandbox key present' );
+
+		MidtransWebhookIntegrationHarness::boot_gateway(
+			array(
+				'environment'                     => 'sandbox',
+				'server_key'                      => $server_key,
+				'sandbox_signature_secret_key'    => $sig_secret,
+				'production_signature_secret_key' => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET,
+			)
+		);
+		$assert( 401 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $prod_env_json )->get_status(), 'integration: production signature rejected when environment is sandbox (HTTP 401)' );
+
+		MidtransWebhookIntegrationHarness::boot_gateway(
+			array(
+				'environment'                     => 'sandbox',
+				'server_key'                      => $server_key,
+				'sandbox_signature_secret_key'    => '',
+				'production_signature_secret_key' => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET,
+			)
+		);
+		$assert( 503 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $prod_env_json )->get_status(), 'integration: sandbox missing own Signature Secret Key returns HTTP 503 despite production key present' );
 
 		// 13: Unquoted decimal gross_amount + uppercase hex + key whitespace trimming.
 		MidtransWebhookIntegrationHarness::boot_gateway(
@@ -1015,8 +1200,8 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		$res_num   = MidtransWebhookIntegrationHarness::dispatch_raw_json( $num_json );
 		$assert( 404 === $res_num->get_status(), 'integration: unquoted numeric gross_amount & uppercase signature pass handler' );
 
-		// 14: Get Status API failure / mismatch rejection + end-to-end payment_complete + idempotency.
-		MidtransWebhookIntegrationHarness::boot_gateway();
+		// 14: Get Status API failures & complete field checks (order_id, gross_amount, currency, transaction_status, fraud_status) + payment_complete + idempotency.
+		$active_gw   = MidtransWebhookIntegrationHarness::boot_gateway();
 		$order       = MidtransWebhookIntegrationHarness::seed_order( 50, 'AD-50-abc123', 150000.0, 'IDR' );
 		$order_sig   = hash( 'sha512', 'AD-50-abc123' . '200' . '150000.00' . $sig_secret );
 		$order_json  = (string) json_encode(
@@ -1035,6 +1220,18 @@ namespace ArchonDigital\Payments\Tests\Unit {
 
 		MidtransWebhookIntegrationHarness::queue_status_api_json( 500, array( 'status_message' => 'API error' ) );
 		$assert( 502 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API HTTP 500 rejects payment (HTTP 502)' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json( 404, array( 'status_message' => 'Not found' ) );
+		$assert( 404 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API HTTP 404 rejects payment (HTTP 404)' );
+
+		$GLOBALS['ad_test_http_queue'][] = new \WP_Error( 'http_request_failed', 'Connection timed out' );
+		$assert( 502 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API transport WP_Error rejects payment (HTTP 502)' );
+
+		$GLOBALS['ad_test_http_queue'][] = array(
+			'response' => array( 'code' => 200 ),
+			'body'     => 'invalid-non-json',
+		);
+		$assert( 502 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API invalid non-JSON rejects payment (HTTP 502)' );
 
 		MidtransWebhookIntegrationHarness::queue_status_api_json(
 			200,
@@ -1065,17 +1262,101 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			array(
 				'order_id'           => 'AD-50-abc123',
 				'gross_amount'       => '150000.00',
+				'currency'           => 'USD',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+			)
+		);
+		$assert( 400 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API currency mismatch rejects payment (HTTP 400)' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-abc123',
+				'gross_amount'       => '150000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'pending',
+				'fraud_status'       => 'accept',
+			)
+		);
+		$assert( 409 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API transaction_status mismatch rejects payment (HTTP 409)' );
+
+		$capture_order = MidtransWebhookIntegrationHarness::seed_order( 51, 'AD-51-cap123', 200000.0, 'IDR' );
+		$capture_sig   = hash( 'sha512', 'AD-51-cap123' . '200' . '200000.00' . $sig_secret );
+		$capture_json  = (string) json_encode(
+			array(
+				'order_id'           => 'AD-51-cap123',
+				'status_code'        => '200',
+				'gross_amount'       => '200000.00',
+				'transaction_status' => 'capture',
+				'fraud_status'       => 'accept',
+				'transaction_id'     => 'txn-midtrans-51',
+				'payment_type'       => 'credit_card',
+				'currency'           => 'IDR',
+				'signature_key'      => $capture_sig,
+			)
+		);
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-51-cap123',
+				'gross_amount'       => '200000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'capture',
+				'fraud_status'       => 'deny',
+			)
+		);
+		$assert( 409 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $capture_json )->get_status() && 0 === $capture_order->payment_complete_calls, 'integration: Get Status API fraud_status mismatch on capture rejects payment (HTTP 409)' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-51-cap123',
+				'gross_amount'       => '200000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'capture',
+				'fraud_status'       => 'accept',
+			)
+		);
+		$assert( 200 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $capture_json )->get_status() && 1 === $capture_order->payment_complete_calls, 'integration: Get Status API verified capture+accept completes order once' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-abc123',
+				'gross_amount'       => '150000.00',
 				'currency'           => 'IDR',
 				'transaction_status' => 'settlement',
 				'fraud_status'       => 'accept',
 			)
 		);
-		$assert( 200 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 1 === $order->payment_complete_calls, 'integration: verified Signature Secret Key + Get Status API completes order once' );
+		$assert(
+			200 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status()
+			&& 1 === $order->payment_complete_calls
+			&& array( 'txn-midtrans-50' ) === $order->payment_complete_txn_ids,
+			'integration: verified Signature Secret Key + Get Status API completes order once'
+		);
 
-		$dup_res = MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json );
-		$assert( 200 === $dup_res->get_status() && 1 === $order->payment_complete_calls, 'integration: duplicate webhook stays idempotent' );
+		$http_count_before_dup = count( $GLOBALS['ad_test_http_requests'] );
+		$dup_res               = MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json );
+		$assert(
+			200 === $dup_res->get_status()
+			&& 1 === $order->payment_complete_calls
+			&& count( $GLOBALS['ad_test_http_requests'] ) === $http_count_before_dup,
+			'integration: duplicate webhook stays idempotent without re-calling payment_complete or Status API'
+		);
 
+		$active_gw->log( 'notice', 'Redaction check server=' . $server_key . ' sig=' . $sig_secret );
 		$all_logs = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
-		$assert( false === strpos( $all_logs, $sig_secret ) && false === strpos( $all_logs, $server_key ) && false === strpos( $all_logs, $order_sig ), 'integration: logs never expose Server Key, Signature Secret Key, or full signature' );
+		$assert(
+			false === strpos( $all_logs, $sig_secret )
+			&& false === strpos( $all_logs, $server_key )
+			&& false === strpos( $all_logs, MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET )
+			&& false === strpos( $all_logs, MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY )
+			&& false === strpos( $all_logs, $order_sig )
+			&& false === strpos( $all_logs, $capture_sig )
+			&& false === strpos( $all_logs, $srv_only_sig ),
+			'integration: logs never expose Server Key, Signature Secret Key, or full signature'
+		);
 	}
 }
