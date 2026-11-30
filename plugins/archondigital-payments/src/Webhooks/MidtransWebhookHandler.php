@@ -13,6 +13,7 @@ declare( strict_types=1 );
 
 namespace ArchonDigital\Payments\Webhooks;
 
+use ArchonDigital\Payments\Gateways\MidtransClient;
 use ArchonDigital\Payments\Gateways\MidtransGateway;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -60,20 +61,25 @@ final class MidtransWebhookHandler {
 	public function handle_notification( WP_REST_Request $request ): WP_REST_Response {
 		$received_at = gmdate( 'c' );
 		$diag        = array(
-			'received_at'            => $received_at,
-			'wc_order_id'            => '-',
-			'midtrans_order_id'      => '-',
-			'transaction_status'     => '-',
-			'environment'            => '-',
-			'server_key_source'      => '-',
-			'server_key_fp'          => '-',
-			'config_complete'        => 'no',
-			'stage_fields'           => 'pending',
-			'signature_verification' => 'pending',
-			'stage_order_match'      => 'pending',
-			'currency_validation'    => 'pending',
-			'amount_validation'      => 'pending',
-			'payment_complete'       => 'not_run',
+			'received_at'               => $received_at,
+			'wc_order_id'               => '-',
+			'midtrans_order_id'         => '-',
+			'transaction_status'        => '-',
+			'environment'               => '-',
+			'server_key_source'         => '-',
+			'server_key_fp'             => '-',
+			'signature_key_source'      => '-',
+			'signature_key_fp'          => '-',
+			'signature_key_configured'  => 'no',
+			'signature_same_as_server'  => 'no',
+			'config_complete'           => 'no',
+			'stage_fields'              => 'pending',
+			'signature_verification'    => 'pending',
+			'stage_order_match'         => 'pending',
+			'currency_validation'       => 'pending',
+			'amount_validation'         => 'pending',
+			'status_api_verification'   => 'pending',
+			'payment_complete'          => 'not_run',
 		);
 
 		$this->write_diagnostic_log( null, 'notice', 'webhook_entry', $diag );
@@ -101,13 +107,21 @@ final class MidtransWebhookHandler {
 			);
 		}
 
-		$key_diag                    = $gateway->get_server_key_diagnostics();
-		$diag['environment']         = $key_diag['environment'];
-		$diag['server_key_source']   = $key_diag['source'];
-		$diag['server_key_prefix']   = $key_diag['key_prefix_env'];
-		$diag['server_key_fp']       = $key_diag['key_fingerprint'];
-		$diag['config_complete']     = $key_diag['config_complete'] ? 'yes' : 'no';
-		$diag['key_env_mismatch']    = $key_diag['env_mismatch'] ? 'yes' : 'no';
+		$key_diag                 = $gateway->get_server_key_diagnostics();
+		$sig_diag                 = $gateway->get_signature_key_diagnostics();
+		$diag['environment']      = $key_diag['environment'];
+		$diag['server_key_source'] = $key_diag['source'];
+		$diag['server_key_prefix'] = $key_diag['key_prefix_env'];
+		$diag['server_key_fp']     = $key_diag['key_fingerprint'];
+		$diag['config_complete']   = $key_diag['config_complete'] ? 'yes' : 'no';
+		$diag['key_env_mismatch']  = $key_diag['env_mismatch'] ? 'yes' : 'no';
+
+		$diag['signature_key_source']     = $sig_diag['source'];
+		$diag['signature_key_fp']         = $sig_diag['key_fingerprint'];
+		$diag['signature_key_len']        = (string) $sig_diag['key_len'];
+		$diag['signature_key_configured'] = $sig_diag['config_complete'] ? 'yes' : 'no';
+		$diag['signature_same_as_server'] = $sig_diag['same_as_server_key'] ? 'yes' : 'no';
+		$diag['signature_other_env_only'] = $sig_diag['other_env_only'] ? 'yes' : 'no';
 
 		$server_key = $gateway->get_server_key();
 		if ( '' === $server_key ) {
@@ -117,6 +131,18 @@ final class MidtransWebhookHandler {
 				'server_key_unconfigured',
 				$diag,
 				array( 'message' => 'Gateway server key unconfigured.' ),
+				503
+			);
+		}
+
+		$signature_secret_key = $gateway->get_signature_secret_key();
+		if ( '' === $signature_secret_key ) {
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'signature_secret_key_unconfigured',
+				$diag,
+				array( 'message' => 'Signature Secret Key unconfigured.' ),
 				503
 			);
 		}
@@ -199,19 +225,21 @@ final class MidtransWebhookHandler {
 		}
 		$diag['stage_fields'] = 'valid';
 
-		// 1. Cryptographic SHA-512 signature verification using Server Key (never logged).
+		// 1. Cryptographic SHA-512 signature verification using dedicated Signature Secret Key (never Server Key fallback, never logged).
 		$sig_check = self::verify_signature_fields(
 			$sig_order_id,
 			$sig_status_code,
 			$sig_gross_amount,
 			$sig_received,
-			$server_key
+			$signature_secret_key
 		);
 
 		if ( ! $sig_check['valid'] ) {
-			$expected_sig_for_fp            = hash( 'sha512', trim( $sig_order_id ) . trim( $sig_status_code ) . trim( $sig_gross_amount ) . trim( $server_key ) );
-			$diag['signature_verification'] = 'failed:' . $sig_check['reason'];
-			$diag['sig_expected_fp']        = 'sha256:' . substr( hash( 'sha256', $expected_sig_for_fp ), 0, 8 );
+			$expected_sig_for_fp              = hash( 'sha512', trim( $sig_order_id ) . trim( $sig_status_code ) . trim( $sig_gross_amount ) . trim( $signature_secret_key ) );
+			$server_key_sig                   = hash( 'sha512', trim( $sig_order_id ) . trim( $sig_status_code ) . trim( $sig_gross_amount ) . trim( $server_key ) );
+			$diag['signature_verification']   = 'failed:' . $sig_check['reason'];
+			$diag['sig_expected_fp']          = 'sha256:' . substr( hash( 'sha256', $expected_sig_for_fp ), 0, 8 );
+			$diag['sig_matched_server_only']  = hash_equals( strtolower( $server_key_sig ), strtolower( trim( $sig_received ) ) ) ? 'yes' : 'no';
 			return $this->respond_with_log(
 				$gateway,
 				'warning',
@@ -344,6 +372,25 @@ final class MidtransWebhookHandler {
 			if ( $fresh_order instanceof \WC_Order ) {
 				$order = $fresh_order;
 			}
+
+			// 5. Server-to-server cross-check against Midtrans Core v2 Get Status API using Server Key.
+			$status_api_error = $this->verify_transaction_via_status_api(
+				$gateway,
+				$server_key,
+				$order,
+				$midtrans_order_id,
+				$expected_amount,
+				$transaction_status,
+				$fraud_status,
+				$diag
+			);
+
+			if ( $status_api_error instanceof WP_REST_Response ) {
+				return $status_api_error;
+			}
+
+			$diag['status_api_verification'] = 'verified';
+			$this->write_diagnostic_log( $gateway, 'notice', 'status_api_verified', $diag );
 
 			$result_status = $this->apply_midtrans_status(
 				$order,
@@ -826,7 +873,7 @@ final class MidtransWebhookHandler {
 		$safe_context = array();
 		foreach ( $context as $key => $value ) {
 			$key_str = sanitize_key( (string) $key );
-			if ( in_array( $key_str, array( 'server_key', 'client_key', 'signature_key', 'expected_signature', 'email', 'phone', 'first_name', 'last_name', 'customer_details' ), true ) ) {
+			if ( in_array( $key_str, array( 'server_key', 'client_key', 'signature_secret_key', 'sandbox_signature_secret_key', 'production_signature_secret_key', 'signature_secret', 'signature_key', 'expected_signature', 'email', 'phone', 'first_name', 'last_name', 'customer_details' ), true ) ) {
 				continue;
 			}
 			$safe_context[ $key_str ] = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '-';
@@ -916,13 +963,200 @@ final class MidtransWebhookHandler {
 	}
 
 	/**
-	 * Verify Midtrans webhook SHA-512 signature: SHA512(order_id + status_code + gross_amount + ServerKey).
+	 * Verify incoming notification against Midtrans Core v2 Get Status API over HTTPS using Server Key.
 	 *
-	 * @param string $order_id     Raw order_id from notification payload.
-	 * @param string $status_code  Raw status_code from notification payload.
-	 * @param string $gross_amount Exact gross_amount string from notification payload.
-	 * @param string $signature_key Signature hex string from notification payload.
-	 * @param string $server_key   Configured Midtrans Server Key.
+	 * Ensures server-to-server confirmation of order_id, gross_amount, currency, transaction_status,
+	 * and fraud_status before any order status transition or payment completion runs.
+	 *
+	 * @param MidtransGateway      $gateway            Gateway instance.
+	 * @param string               $server_key         Active Midtrans Server Key for Basic Auth.
+	 * @param \WC_Order            $order              WooCommerce order.
+	 * @param string               $midtrans_order_id  Midtrans order reference.
+	 * @param int                  $expected_amount    Expected integer IDR order total.
+	 * @param string               $transaction_status Webhook transaction_status.
+	 * @param string               $fraud_status       Webhook fraud_status.
+	 * @param array<string, mixed> $diag               Diagnostic context (passed by reference).
+	 */
+	private function verify_transaction_via_status_api(
+		MidtransGateway $gateway,
+		string $server_key,
+		\WC_Order $order,
+		string $midtrans_order_id,
+		int $expected_amount,
+		string $transaction_status,
+		string $fraud_status,
+		array &$diag
+	): ?WP_REST_Response {
+		if ( ! class_exists( MidtransClient::class ) ) {
+			$diag['status_api_verification'] = 'failed:client_missing';
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'status_api_client_missing',
+				$diag,
+				array( 'message' => 'Midtrans HTTP client unavailable.' ),
+				503
+			);
+		}
+
+		$client = new MidtransClient(
+			$gateway->environment,
+			$server_key,
+			static function ( string $level, string $message ) use ( $gateway ): void {
+				$gateway->log( $level, $message );
+			}
+		);
+
+		$remote = $client->get_transaction_status( $midtrans_order_id );
+		if ( is_wp_error( $remote ) ) {
+			$err_data    = $remote->get_error_data();
+			$remote_http = is_array( $err_data ) && isset( $err_data['status'] ) ? (int) $err_data['status'] : 0;
+			$http_status = 404 === $remote_http ? 404 : 502;
+			$diag['status_api_verification'] = 'failed:' . sanitize_key( $remote->get_error_code() );
+			$diag['status_api_http']         = (string) $remote_http;
+
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: Midtrans order ID, 2: error code */
+					__( 'Verifikasi Get Status API Midtrans gagal untuk %1$s (%2$s). Status order tidak diubah.', 'archondigital-payments' ),
+					$midtrans_order_id,
+					sanitize_text_field( $remote->get_error_code() )
+				)
+			);
+			$order->save();
+
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'status_api_error',
+				$diag,
+				array( 'message' => 'Failed verifying transaction status with Midtrans API.' ),
+				$http_status
+			);
+		}
+
+		if ( ! is_array( $remote ) ) {
+			$diag['status_api_verification'] = 'failed:invalid_response';
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'status_api_invalid_response',
+				$diag,
+				array( 'message' => 'Invalid response from Midtrans Status API.' ),
+				502
+			);
+		}
+
+		$remote_order_id = isset( $remote['order_id'] ) && is_scalar( $remote['order_id'] )
+			? sanitize_text_field( trim( (string) $remote['order_id'] ) )
+			: '';
+		if ( '' === $remote_order_id || $remote_order_id !== $midtrans_order_id ) {
+			$diag['status_api_verification'] = 'failed:order_id_mismatch';
+			$order->add_order_note(
+				__( 'Notifikasi Midtrans ditolak: order_id pada Get Status API tidak cocok dengan pesanan.', 'archondigital-payments' )
+			);
+			$order->save();
+
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'status_api_order_mismatch',
+				$diag,
+				array( 'message' => 'Midtrans Status API order_id mismatch.' ),
+				409
+			);
+		}
+
+		$remote_gross_raw = self::extract_gross_amount_string( $remote );
+		$remote_amount    = '' !== $remote_gross_raw ? (int) round( (float) $remote_gross_raw ) : -1;
+		if ( $remote_amount <= 0 || $remote_amount !== $expected_amount ) {
+			$diag['status_api_verification'] = sprintf( 'failed:amount_mismatch(%d!=%d)', $remote_amount, $expected_amount );
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: remote amount, 2: expected amount */
+					__( 'Notifikasi Midtrans ditolak: nominal Get Status API tidak cocok (API %1$d, order %2$d).', 'archondigital-payments' ),
+					$remote_amount,
+					$expected_amount
+				)
+			);
+			$order->save();
+
+			return $this->respond_with_log(
+				$gateway,
+				'error',
+				'status_api_amount_mismatch',
+				$diag,
+				array( 'message' => 'Midtrans Status API gross_amount mismatch.' ),
+				400
+			);
+		}
+
+		$remote_currency = isset( $remote['currency'] ) && is_scalar( $remote['currency'] )
+			? strtoupper( sanitize_text_field( (string) $remote['currency'] ) )
+			: '';
+		if ( '' !== $remote_currency && strtoupper( $order->get_currency() ) !== $remote_currency ) {
+			$diag['status_api_verification'] = sprintf( 'failed:currency_mismatch(%s!=%s)', $remote_currency, strtoupper( $order->get_currency() ) );
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: remote currency, 2: order currency */
+					__( 'Notifikasi Midtrans ditolak: mata uang Get Status API tidak cocok (%1$s vs %2$s).', 'archondigital-payments' ),
+					$remote_currency,
+					$order->get_currency()
+				)
+			);
+			$order->save();
+
+			return $this->respond_with_log(
+				$gateway,
+				'warning',
+				'status_api_currency_mismatch',
+				$diag,
+				array( 'message' => 'Midtrans Status API currency mismatch.' ),
+				400
+			);
+		}
+
+		$remote_txn_status = isset( $remote['transaction_status'] ) && is_scalar( $remote['transaction_status'] )
+			? sanitize_key( (string) $remote['transaction_status'] )
+			: '';
+		if ( '' === $remote_txn_status || $remote_txn_status !== $transaction_status ) {
+			$diag['status_api_verification'] = sprintf( 'failed:status_mismatch(%s!=%s)', $remote_txn_status, $transaction_status );
+			return $this->respond_with_log(
+				$gateway,
+				'warning',
+				'status_api_status_mismatch',
+				$diag,
+				array( 'message' => 'Midtrans Status API transaction_status mismatch.' ),
+				409
+			);
+		}
+
+		$remote_fraud = isset( $remote['fraud_status'] ) && is_scalar( $remote['fraud_status'] )
+			? sanitize_key( (string) $remote['fraud_status'] )
+			: '';
+		if ( 'capture' === $transaction_status && '' !== $remote_fraud && $remote_fraud !== $fraud_status ) {
+			$diag['status_api_verification'] = sprintf( 'failed:fraud_mismatch(%s!=%s)', $remote_fraud, $fraud_status );
+			return $this->respond_with_log(
+				$gateway,
+				'warning',
+				'status_api_fraud_mismatch',
+				$diag,
+				array( 'message' => 'Midtrans Status API fraud_status mismatch.' ),
+				409
+			);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Verify Midtrans webhook SHA-512 signature: SHA512(order_id + status_code + gross_amount + SignatureSecretKey).
+	 *
+	 * @param string $order_id             Raw order_id from notification payload.
+	 * @param string $status_code          Raw status_code from notification payload.
+	 * @param string $gross_amount         Exact gross_amount string from notification payload.
+	 * @param string $signature_key        Signature hex string from notification payload.
+	 * @param string $signature_secret_key Configured Midtrans Signature Secret Key.
 	 * @return array{valid: bool, reason: string}
 	 */
 	public static function verify_signature_fields(
@@ -930,15 +1164,15 @@ final class MidtransWebhookHandler {
 		string $status_code,
 		string $gross_amount,
 		string $signature_key,
-		string $server_key
+		string $signature_secret_key
 	): array {
-		$order_id      = trim( $order_id );
-		$status_code   = trim( $status_code );
-		$gross_amount  = trim( $gross_amount );
-		$signature_key = trim( $signature_key );
-		$server_key    = trim( $server_key );
+		$order_id             = trim( $order_id );
+		$status_code          = trim( $status_code );
+		$gross_amount         = trim( $gross_amount );
+		$signature_key        = trim( $signature_key );
+		$signature_secret_key = trim( $signature_secret_key );
 
-		if ( '' === $server_key ) {
+		if ( '' === $signature_secret_key ) {
 			return array( 'valid' => false, 'reason' => 'missing_server_key' );
 		}
 		if ( '' === $order_id ) {
@@ -954,7 +1188,7 @@ final class MidtransWebhookHandler {
 			return array( 'valid' => false, 'reason' => 'missing_signature_key' );
 		}
 
-		$expected_signature = hash( 'sha512', $order_id . $status_code . $gross_amount . $server_key );
+		$expected_signature = hash( 'sha512', $order_id . $status_code . $gross_amount . $signature_secret_key );
 		if ( ! hash_equals( strtolower( $expected_signature ), strtolower( $signature_key ) ) ) {
 			return array( 'valid' => false, 'reason' => 'mismatch' );
 		}

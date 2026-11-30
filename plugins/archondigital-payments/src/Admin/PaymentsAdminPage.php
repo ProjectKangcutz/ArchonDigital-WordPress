@@ -74,6 +74,7 @@ final class PaymentsAdminPage {
 		$environment      = 'sandbox';
 		$has_client_key   = MidtransGateway::has_runtime_client_key();
 		$has_server_key   = MidtransGateway::has_runtime_server_key();
+		$has_sig_key      = false;
 		$currency_is_idr  = true;
 		$blocks_ready     = class_exists( '\Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType' );
 
@@ -83,6 +84,14 @@ final class PaymentsAdminPage {
 			$environment     = is_array( $raw_settings ) && isset( $raw_settings['environment'] ) && 'production' === $raw_settings['environment'] ? 'production' : 'sandbox';
 			$has_client_key  = $has_client_key || ( is_array( $raw_settings ) && ! empty( $raw_settings['client_key'] ) );
 			$has_server_key  = $has_server_key || ( is_array( $raw_settings ) && ! empty( $raw_settings['server_key'] ) );
+			$gateway         = $this->get_gateway_instance();
+			if ( $gateway instanceof MidtransGateway && method_exists( $gateway, 'get_signature_secret_key' ) ) {
+				$has_sig_key = '' !== $gateway->get_signature_secret_key( $environment );
+			} else {
+				$sig_opt_key = 'production' === $environment ? 'production_signature_secret_key' : 'sandbox_signature_secret_key';
+				$has_sig_key = MidtransGateway::has_runtime_signature_secret_key( $environment )
+					|| ( is_array( $raw_settings ) && ! empty( $raw_settings[ $sig_opt_key ] ) );
+			}
 			$currency_is_idr = 'IDR' === get_woocommerce_currency();
 		}
 		?>
@@ -111,14 +120,16 @@ final class PaymentsAdminPage {
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><?php echo esc_html__( 'Kredensial Client Key / Server Key', 'archondigital-payments' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'Kredensial Client / Server / Signature Key', 'archondigital-payments' ); ?></th>
 						<td>
 							<?php
 							echo esc_html(
 								sprintf(
-									'Client Key: %s · Server Key: %s',
+									'Client Key: %s · Server Key (API): %s · Signature Secret Key (%s): %s',
 									$has_client_key ? __( 'Terisi', 'archondigital-payments' ) : __( 'Kosong', 'archondigital-payments' ),
-									$has_server_key ? __( 'Terisi', 'archondigital-payments' ) : __( 'Kosong', 'archondigital-payments' )
+									$has_server_key ? __( 'Terisi (disamarkan)', 'archondigital-payments' ) : __( 'Kosong', 'archondigital-payments' ),
+									strtoupper( $environment ),
+									$has_sig_key ? __( 'Terisi (disamarkan)', 'archondigital-payments' ) : __( 'Kosong — Wajib diisi untuk webhook', 'archondigital-payments' )
 								)
 							);
 							?>
@@ -393,6 +404,50 @@ final class PaymentsAdminPage {
 		} catch ( \Throwable $e ) {
 			$results[] = array(
 				'label'  => __( 'Audit Sumber Server Key & Fingerprint SHA-256', 'archondigital-payments' ),
+				'ok'     => false,
+				'status' => __( 'ERROR DIAGNOSTIK', 'archondigital-payments' ),
+				'detail' => 'Exception: ' . sanitize_text_field( $e->getMessage() ),
+			);
+		}
+
+		// 4b. Signature Secret Key audit (separate from Server Key, computed strictly from resolve_signature_secret_key()).
+		try {
+			$gateway  = $this->get_gateway_instance();
+			$sig_diag = ( $gateway instanceof MidtransGateway && method_exists( $gateway, 'get_signature_key_diagnostics' ) )
+				? $gateway->get_signature_key_diagnostics()
+				: array(
+					'source'                => 'none',
+					'environment'           => 'sandbox',
+					'config_complete'       => false,
+					'key_fingerprint'       => '-',
+					'key_len'               => 0,
+					'same_as_server_key'    => false,
+					'sandbox_configured'    => false,
+					'production_configured' => false,
+					'other_env_only'        => false,
+				);
+
+			$sig_ok     = ! empty( $sig_diag['config_complete'] ) && empty( $sig_diag['other_env_only'] );
+			$results[]  = array(
+				'label'  => __( 'Audit Signature Secret Key (Webhook SHA-512)', 'archondigital-payments' ),
+				'ok'     => $sig_ok,
+				'status' => $sig_ok ? __( 'TERKONFIGURASI', 'archondigital-payments' ) : __( 'BELUM DIKONFIGURASI', 'archondigital-payments' ),
+				'detail' => sprintf(
+					'sig_source=%s | active_env=%s | sig_fp=%s | sig_len=%d | sig_configured=%s | same_as_server_key=%s | sandbox_sig_configured=%s | production_sig_configured=%s | other_env_only=%s',
+					(string) $sig_diag['source'],
+					(string) $sig_diag['environment'],
+					(string) $sig_diag['key_fingerprint'],
+					(int) $sig_diag['key_len'],
+					! empty( $sig_diag['config_complete'] ) ? 'yes' : 'no',
+					! empty( $sig_diag['same_as_server_key'] ) ? 'yes' : 'no',
+					! empty( $sig_diag['sandbox_configured'] ) ? 'yes' : 'no',
+					! empty( $sig_diag['production_configured'] ) ? 'yes' : 'no',
+					! empty( $sig_diag['other_env_only'] ) ? 'YES' : 'no'
+				),
+			);
+		} catch ( \Throwable $e ) {
+			$results[] = array(
+				'label'  => __( 'Audit Signature Secret Key (Webhook SHA-512)', 'archondigital-payments' ),
 				'ok'     => false,
 				'status' => __( 'ERROR DIAGNOSTIK', 'archondigital-payments' ),
 				'detail' => 'Exception: ' . sanitize_text_field( $e->getMessage() ),

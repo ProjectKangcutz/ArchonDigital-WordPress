@@ -60,9 +60,14 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	public string $client_key = '';
 
 	/**
-	 * Midtrans Server Key (strictly server-side).
+	 * Midtrans Server Key (strictly server-side, used for Snap & Get Status API Basic Auth).
 	 */
 	protected string $server_key = '';
+
+	/**
+	 * Midtrans Signature Secret Key for active environment (strictly server-side, used for SHA-512 webhook verification).
+	 */
+	protected string $signature_secret_key = '';
 
 	/**
 	 * Snap presentation flow (`snap_redirect` or `snap_popup`).
@@ -91,15 +96,16 @@ class MidtransGateway extends \WC_Payment_Gateway {
 		$this->init_form_fields();
 		$this->init_settings();
 
-		$this->enabled      = (string) $this->get_option( 'enabled', 'no' );
-		$this->environment  = 'production' === $this->get_option( 'environment', 'sandbox' ) ? 'production' : 'sandbox';
-		$this->title        = (string) $this->get_option( 'title', __( 'Pembayaran Online (Midtrans Snap)', 'archondigital-payments' ) );
-		$this->description  = (string) $this->get_option( 'description', __( 'Bayar menggunakan QRIS, Virtual Account, e-Wallet, atau Kartu Kredit/Debit melalui halaman aman Midtrans.', 'archondigital-payments' ) );
-		$this->merchant_id  = (string) $this->get_option( 'merchant_id', '' );
-		$this->client_key   = $this->resolve_client_key();
-		$this->server_key   = $this->resolve_server_key();
-		$this->payment_flow = 'snap_popup' === $this->get_option( 'payment_flow', 'snap_redirect' ) ? 'snap_popup' : 'snap_redirect';
-		$this->debug_log    = 'yes' === $this->get_option( 'debug_log', 'no' ) ? 'yes' : 'no';
+		$this->enabled              = (string) $this->get_option( 'enabled', 'no' );
+		$this->environment          = 'production' === $this->get_option( 'environment', 'sandbox' ) ? 'production' : 'sandbox';
+		$this->title                = (string) $this->get_option( 'title', __( 'Pembayaran Online (Midtrans Snap)', 'archondigital-payments' ) );
+		$this->description          = (string) $this->get_option( 'description', __( 'Bayar menggunakan QRIS, Virtual Account, e-Wallet, atau Kartu Kredit/Debit melalui halaman aman Midtrans.', 'archondigital-payments' ) );
+		$this->merchant_id          = (string) $this->get_option( 'merchant_id', '' );
+		$this->client_key           = $this->resolve_client_key();
+		$this->server_key           = $this->resolve_server_key();
+		$this->signature_secret_key = $this->resolve_signature_secret_key();
+		$this->payment_flow         = 'snap_popup' === $this->get_option( 'payment_flow', 'snap_redirect' ) ? 'snap_popup' : 'snap_redirect';
+		$this->debug_log            = 'yes' === $this->get_option( 'debug_log', 'no' ) ? 'yes' : 'no';
 
 		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
 		add_action( 'woocommerce_receipt_' . $this->id, array( $this, 'render_snap_receipt_page' ) );
@@ -111,18 +117,20 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	 * Define WooCommerce Settings -> Payments fields.
 	 */
 	public function init_form_fields(): void {
-		$webhook_url = rest_url( 'archondigital-payments/v1/midtrans/notification' );
-		$env_server  = self::has_runtime_server_key();
-		$env_client  = self::has_runtime_client_key();
+		$webhook_url      = rest_url( 'archondigital-payments/v1/midtrans/notification' );
+		$env_server       = self::has_runtime_server_key();
+		$env_client       = self::has_runtime_client_key();
+		$env_sig_sandbox  = self::has_runtime_signature_secret_key( 'sandbox' );
+		$env_sig_prod     = self::has_runtime_signature_secret_key( 'production' );
 
 		$this->form_fields = array(
-			'enabled'      => array(
+			'enabled'                          => array(
 				'title'   => __( 'Aktifkan / Nonaktifkan', 'archondigital-payments' ),
 				'type'    => 'checkbox',
 				'label'   => __( 'Aktifkan Midtrans Snap pada WooCommerce Checkout', 'archondigital-payments' ),
 				'default' => 'no',
 			),
-			'environment'  => array(
+			'environment'                      => array(
 				'title'       => __( 'Environment Midtrans', 'archondigital-payments' ),
 				'type'        => 'select',
 				'description' => __( 'Gunakan Sandbox untuk seluruh pengujian transaksi. Jangan mengaktifkan Production sebelum kredensial live dan HTTPS webhook siap.', 'archondigital-payments' ),
@@ -133,21 +141,21 @@ class MidtransGateway extends \WC_Payment_Gateway {
 					'production' => __( 'Production (Live)', 'archondigital-payments' ),
 				),
 			),
-			'title'        => array(
+			'title'                            => array(
 				'title'       => __( 'Judul Metode Pembayaran', 'archondigital-payments' ),
 				'type'        => 'text',
 				'description' => __( 'Ditampilkan kepada pelanggan saat memilih metode pembayaran di Checkout.', 'archondigital-payments' ),
 				'default'     => __( 'Pembayaran Online (Midtrans Snap)', 'archondigital-payments' ),
 				'desc_tip'    => true,
 			),
-			'description'  => array(
+			'description'                      => array(
 				'title'       => __( 'Deskripsi Checkout', 'archondigital-payments' ),
 				'type'        => 'textarea',
 				'description' => __( 'Penjelasan singkat metode pembayaran yang tampil pada Checkout.', 'archondigital-payments' ),
 				'default'     => __( 'Bayar menggunakan QRIS, Virtual Account, e-Wallet, atau Kartu Kredit/Debit melalui halaman aman Midtrans.', 'archondigital-payments' ),
 				'desc_tip'    => true,
 			),
-			'payment_flow' => array(
+			'payment_flow'                     => array(
 				'title'       => __( 'Mode Tampilan Snap', 'archondigital-payments' ),
 				'type'        => 'select',
 				'description' => __( 'Snap Redirect mengarahkan pelanggan ke halaman aman Midtrans tanpa risiko popup blocker. Snap Popup membuka modal Snap di halaman pembayaran order.', 'archondigital-payments' ),
@@ -158,14 +166,14 @@ class MidtransGateway extends \WC_Payment_Gateway {
 					'snap_popup'    => __( 'Snap Popup Modal (Halaman Pembayaran Order)', 'archondigital-payments' ),
 				),
 			),
-			'merchant_id'  => array(
+			'merchant_id'                      => array(
 				'title'       => __( 'Merchant ID', 'archondigital-payments' ),
 				'type'        => 'text',
 				'description' => __( 'Opsional. Referensi Merchant ID dari Midtrans Dashboard.', 'archondigital-payments' ),
 				'default'     => '',
 				'desc_tip'    => true,
 			),
-			'client_key'   => array(
+			'client_key'                       => array(
 				'title'       => __( 'Client Key', 'archondigital-payments' ),
 				'type'        => 'text',
 				'description' => $env_client
@@ -173,21 +181,37 @@ class MidtransGateway extends \WC_Payment_Gateway {
 					: __( 'Masukkan Client Key sesuai environment Sandbox atau Production dari Midtrans Dashboard (atau definisikan ARCHONDIGITAL_MIDTRANS_CLIENT_KEY di wp-config.php).', 'archondigital-payments' ),
 				'default'     => '',
 			),
-			'server_key'   => array(
-				'title'       => __( 'Server Key', 'archondigital-payments' ),
+			'server_key'                       => array(
+				'title'       => __( 'Server Key (API)', 'archondigital-payments' ),
 				'type'        => 'password',
 				'description' => $env_server
-					? __( 'Konstanta runtime ARCHONDIGITAL_MIDTRANS_SERVER_KEY terdeteksi dan diprioritaskan. Server Key tidak pernah dikirim ke browser.', 'archondigital-payments' )
-					: __( 'Rahasia server-side untuk otentikasi Snap API dan verifikasi signature webhook SHA-512 (atau definisikan ARCHONDIGITAL_MIDTRANS_SERVER_KEY di wp-config.php).', 'archondigital-payments' ),
+					? __( 'Konstanta runtime ARCHONDIGITAL_MIDTRANS_SERVER_KEY terdeteksi dan diprioritaskan. Digunakan hanya untuk autentikasi Snap API & Get Status API (tidak pernah dikirim ke browser).', 'archondigital-payments' )
+					: __( 'Rahasia server-side untuk autentikasi Snap API & Get Status API (atau definisikan ARCHONDIGITAL_MIDTRANS_SERVER_KEY di wp-config.php). Sejak 28 Okt 2026, verifikasi webhook menggunakan Signature Secret Key terpisah di bawah.', 'archondigital-payments' ),
 				'default'     => '',
 			),
-			'debug_log'    => array(
+			'sandbox_signature_secret_key'     => array(
+				'title'       => __( 'Signature Secret Key (Sandbox)', 'archondigital-payments' ),
+				'type'        => 'password',
+				'description' => $env_sig_sandbox
+					? __( 'Konstanta/env runtime Signature Secret Key Sandbox terdeteksi dan diprioritaskan. Digunakan untuk verifikasi SHA-512 webhook Sandbox.', 'archondigital-payments' )
+					: __( 'Ambil dari Midtrans Sandbox Dashboard → Settings → Access Keys → Signature Secret Key (atau definisikan ARCHONDIGITAL_MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY di wp-config.php). Disimpan terpisah dari Server Key.', 'archondigital-payments' ),
+				'default'     => '',
+			),
+			'production_signature_secret_key'  => array(
+				'title'       => __( 'Signature Secret Key (Production)', 'archondigital-payments' ),
+				'type'        => 'password',
+				'description' => $env_sig_prod
+					? __( 'Konstanta/env runtime Signature Secret Key Production terdeteksi dan diprioritaskan. Digunakan untuk verifikasi SHA-512 webhook Production.', 'archondigital-payments' )
+					: __( 'Ambil dari Midtrans Production Dashboard → Settings → Access Keys → Signature Secret Key (atau definisikan ARCHONDIGITAL_MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY di wp-config.php). Disimpan terpisah dari Server Key.', 'archondigital-payments' ),
+				'default'     => '',
+			),
+			'debug_log'                        => array(
 				'title'   => __( 'Debug Logging', 'archondigital-payments' ),
 				'type'    => 'checkbox',
-				'label'   => __( 'Catat log diagnostik ke WooCommerce -> Status -> Logs (Server Key otomatis disensor)', 'archondigital-payments' ),
+				'label'   => __( 'Catat log diagnostik ke WooCommerce -> Status -> Logs (Server Key & Signature Secret Key otomatis disensor)', 'archondigital-payments' ),
 				'default' => 'no',
 			),
-			'webhook_info' => array(
+			'webhook_info'                     => array(
 				'title'       => __( 'Endpoint Webhook Midtrans', 'archondigital-payments' ),
 				'type'        => 'title',
 				'description' => sprintf(
@@ -200,7 +224,73 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
-	 * Display admin notices inside Gateway Settings when currency or HTTPS needs attention.
+	 * Render password fields with strict masking: never emit stored secret values into HTML `value` attributes.
+	 *
+	 * @param string               $key  Field key.
+	 * @param array<string, mixed> $data Field definition.
+	 */
+	public function generate_password_html( $key, $data ): string {
+		$field_key = $this->get_field_key( $key );
+		$defaults  = array(
+			'title'             => '',
+			'disabled'          => false,
+			'class'             => '',
+			'css'               => '',
+			'placeholder'       => '',
+			'type'              => 'password',
+			'desc_tip'          => false,
+			'description'       => '',
+			'custom_attributes' => array(),
+		);
+		$data      = wp_parse_args( $data, $defaults );
+		$stored    = trim( (string) $this->get_option( $key, '' ) );
+		$is_stored = '' !== $stored;
+
+		$placeholder = $is_stored
+			? __( 'Tersimpan & disamarkan — kosongkan untuk mempertahankan, atau tempel kunci baru', 'archondigital-payments' )
+			: (string) $data['placeholder'];
+
+		$masked_status = $is_stored
+			? sprintf(
+				/* translators: 1: short SHA-256 fingerprint, 2: character length */
+				__( 'Status tersimpan di DB: Terisi & disamarkan (fp=sha256:%1$s, len=%2$d).', 'archondigital-payments' ),
+				substr( hash( 'sha256', $stored ), 0, 12 ),
+				strlen( $stored )
+			)
+			: __( 'Status tersimpan di DB: Kosong.', 'archondigital-payments' );
+
+		ob_start();
+		?>
+		<tr valign="top">
+			<th scope="row" class="titledesc">
+				<label for="<?php echo esc_attr( $field_key ); ?>"><?php echo wp_kses_post( (string) $data['title'] ); ?> <?php echo $this->get_tooltip_html( $data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></label>
+			</th>
+			<td class="forminp">
+				<fieldset>
+					<legend class="screen-reader-text"><span><?php echo wp_kses_post( (string) $data['title'] ); ?></span></legend>
+					<input
+						class="input-text regular-input <?php echo esc_attr( (string) $data['class'] ); ?>"
+						type="password"
+						name="<?php echo esc_attr( $field_key ); ?>"
+						id="<?php echo esc_attr( $field_key ); ?>"
+						style="<?php echo esc_attr( (string) $data['css'] ); ?>"
+						value=""
+						autocomplete="new-password"
+						placeholder="<?php echo esc_attr( $placeholder ); ?>"
+						<?php disabled( (bool) $data['disabled'], true ); ?>
+						<?php echo $this->get_custom_attribute_html( $data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+					/>
+					<p class="description"><strong><?php echo esc_html( $masked_status ); ?></strong></p>
+					<?php echo $this->get_description_html( $data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				</fieldset>
+			</td>
+		</tr>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Display admin notices inside Gateway Settings when currency, Server Key, or Signature Secret Key needs attention.
 	 */
 	public function admin_options(): void {
 		if ( 'IDR' !== get_woocommerce_currency() ) {
@@ -218,7 +308,28 @@ class MidtransGateway extends \WC_Payment_Gateway {
 		$key_diag = $this->get_server_key_diagnostics();
 		if ( ! empty( $key_diag['env_mismatch'] ) ) {
 			echo '<div class="notice notice-error inline"><p>';
-			echo esc_html__( 'Peringatan Konfigurasi Kunci: Prefix Server Key tidak sesuai dengan Environment Midtrans yang dipilih (Sandbox harus menggunakan kunci berawalan SB-Mid-server-, sedangkan Production menggunakan Mid-server-). Ketidaksesuaian ini menyebabkan verifikasi signature webhook gagal (HTTP 401).', 'archondigital-payments' );
+			echo esc_html__( 'Peringatan Konfigurasi Kunci: Prefix Server Key tidak sesuai dengan Environment Midtrans yang dipilih (Sandbox harus menggunakan kunci berawalan SB-Mid-server-, sedangkan Production menggunakan Mid-server-). Ketidaksesuaian ini menyebabkan API Snap dan Get Status API gagal.', 'archondigital-payments' );
+			echo '</p></div>';
+		}
+
+		$sig_diag = $this->get_signature_key_diagnostics();
+		if ( 'yes' === $this->enabled && empty( $sig_diag['config_complete'] ) ) {
+			echo '<div class="notice notice-error inline"><p>';
+			echo esc_html(
+				sprintf(
+					/* translators: %s: active environment name */
+					__( 'Peringatan Webhook: Signature Secret Key untuk environment %s belum diisi. Sejak pembaruan Access Keys Midtrans (28 Okt 2026), webhook tidak menganggap Server Key sama dengan Signature Secret Key. Notifikasi webhook akan mengembalikan HTTP 503 sampai Signature Secret Key dari Midtrans Dashboard → Settings → Access Keys diisi.', 'archondigital-payments' ),
+					strtoupper( $this->environment )
+				)
+			);
+			echo '</p></div>';
+		} elseif ( ! empty( $sig_diag['other_env_only'] ) ) {
+			echo '<div class="notice notice-warning inline"><p>';
+			echo esc_html__( 'Peringatan: Signature Secret Key hanya terisi pada environment yang tidak sedang aktif. Pastikan Signature Secret Key Sandbox dan Production tidak tertukar.', 'archondigital-payments' );
+			echo '</p></div>';
+		} elseif ( ! empty( $sig_diag['same_as_server_key'] ) ) {
+			echo '<div class="notice notice-warning inline"><p>';
+			echo esc_html__( 'Catatan Audit Kunci: Nilai Signature Secret Key saat ini identik dengan Server Key. Jika akun/kunci Anda dibuat atau dirotasi sejak 28 Okt 2026, pastikan Anda menyalin Signature Secret Key terpisah dari Midtrans Dashboard → Settings → Access Keys.', 'archondigital-payments' );
 			echo '</p></div>';
 		}
 
@@ -238,12 +349,13 @@ class MidtransGateway extends \WC_Payment_Gateway {
 		$saved = parent::process_admin_options();
 
 		// Re-sync properties after save.
-		$this->enabled      = (string) $this->get_option( 'enabled', 'no' );
-		$this->environment  = 'production' === $this->get_option( 'environment', 'sandbox' ) ? 'production' : 'sandbox';
-		$this->payment_flow = 'snap_popup' === $this->get_option( 'payment_flow', 'snap_redirect' ) ? 'snap_popup' : 'snap_redirect';
-		$this->debug_log    = 'yes' === $this->get_option( 'debug_log', 'no' ) ? 'yes' : 'no';
-		$this->client_key   = $this->resolve_client_key();
-		$this->server_key   = $this->resolve_server_key();
+		$this->enabled              = (string) $this->get_option( 'enabled', 'no' );
+		$this->environment          = 'production' === $this->get_option( 'environment', 'sandbox' ) ? 'production' : 'sandbox';
+		$this->payment_flow         = 'snap_popup' === $this->get_option( 'payment_flow', 'snap_redirect' ) ? 'snap_popup' : 'snap_redirect';
+		$this->debug_log            = 'yes' === $this->get_option( 'debug_log', 'no' ) ? 'yes' : 'no';
+		$this->client_key           = $this->resolve_client_key();
+		$this->server_key           = $this->resolve_server_key();
+		$this->signature_secret_key = $this->resolve_signature_secret_key();
 
 		return $saved;
 	}
@@ -259,17 +371,24 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
-	 * Validate Server Key password input without stripping valid key characters.
+	 * Validate secret password input without stripping valid key characters.
+	 * Preserves the previously saved secret when the masked admin input is left blank.
 	 *
 	 * @param string $key   Field key.
 	 * @param string $value Submitted value.
 	 */
 	public function validate_password_field( $key, $value ): string {
 		$cleaned = trim( wp_strip_all_tags( (string) $value ) );
+		$cleaned = preg_replace( '/\s+/', '', $cleaned ) ?? '';
 
-		// Preserve existing stored key if password box was left blank intentionally while already configured?
-		// Wait: allow clearing if explicitly empty only when user submits empty, matching WooCommerce standard password field.
-		return preg_replace( '/\s+/', '', $cleaned ) ?? '';
+		if ( '' === $cleaned ) {
+			$existing = trim( (string) $this->get_option( $key, '' ) );
+			if ( '' !== $existing ) {
+				return $existing;
+			}
+		}
+
+		return $cleaned;
 	}
 
 	/**
@@ -678,9 +797,20 @@ class MidtransGateway extends \WC_Payment_Gateway {
 
 	/**
 	 * Resolve Server Key (prefers runtime constant or env var, then WooCommerce settings).
+	 * Used exclusively for Midtrans Snap API & Get Status API Basic Auth.
 	 */
 	public function get_server_key(): string {
 		return $this->resolve_server_key();
+	}
+
+	/**
+	 * Resolve Signature Secret Key for the active (or specified) environment.
+	 * Never falls back silently to Server Key.
+	 *
+	 * @param string|null $environment Optional `sandbox` or `production` override.
+	 */
+	public function get_signature_secret_key( ?string $environment = null ): string {
+		return $this->resolve_signature_secret_key( $environment );
 	}
 
 	/**
@@ -699,6 +829,27 @@ class MidtransGateway extends \WC_Payment_Gateway {
 		}
 		$env = getenv( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' );
 		return is_string( $env ) && '' !== trim( $env );
+	}
+
+	/**
+	 * Check whether runtime constant / env defines Signature Secret Key for the given environment.
+	 */
+	public static function has_runtime_signature_secret_key( string $environment = 'sandbox' ): bool {
+		$env_const = 'production' === $environment
+			? 'ARCHONDIGITAL_MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY'
+			: 'ARCHONDIGITAL_MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY';
+
+		foreach ( array( $env_const, 'ARCHONDIGITAL_MIDTRANS_SIGNATURE_SECRET_KEY' ) as $name ) {
+			if ( defined( $name ) && '' !== trim( (string) constant( $name ) ) ) {
+				return true;
+			}
+			$env = getenv( $name );
+			if ( is_string( $env ) && '' !== trim( $env ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -729,6 +880,61 @@ class MidtransGateway extends \WC_Payment_Gateway {
 		}
 
 		return trim( (string) $this->get_option( 'server_key', '' ) );
+	}
+
+	/**
+	 * Resolve Signature Secret Key for the active (or specified) environment.
+	 * Never falls back silently to Server Key.
+	 *
+	 * @param string|null $environment Optional `sandbox` or `production` override.
+	 */
+	private function resolve_signature_secret_key( ?string $environment = null ): string {
+		$target_env = null !== $environment
+			? ( 'production' === $environment ? 'production' : 'sandbox' )
+			: $this->environment;
+
+		$env_const  = 'production' === $target_env
+			? 'ARCHONDIGITAL_MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY'
+			: 'ARCHONDIGITAL_MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY';
+		$option_key = 'production' === $target_env
+			? 'production_signature_secret_key'
+			: 'sandbox_signature_secret_key';
+
+		if ( defined( $env_const ) ) {
+			$const_val = trim( (string) constant( $env_const ) );
+			if ( '' !== $const_val ) {
+				return $const_val;
+			}
+		}
+
+		$env_val = getenv( $env_const );
+		if ( is_string( $env_val ) && '' !== trim( $env_val ) ) {
+			return trim( $env_val );
+		}
+
+		$option_val = trim( (string) $this->get_option( $option_key, '' ) );
+		if ( '' !== $option_val ) {
+			return $option_val;
+		}
+
+		if ( defined( 'ARCHONDIGITAL_MIDTRANS_SIGNATURE_SECRET_KEY' ) ) {
+			$shared_const = trim( (string) constant( 'ARCHONDIGITAL_MIDTRANS_SIGNATURE_SECRET_KEY' ) );
+			if ( '' !== $shared_const ) {
+				return $shared_const;
+			}
+		}
+
+		$shared_env = getenv( 'ARCHONDIGITAL_MIDTRANS_SIGNATURE_SECRET_KEY' );
+		if ( is_string( $shared_env ) && '' !== trim( $shared_env ) ) {
+			return trim( $shared_env );
+		}
+
+		$legacy_option = trim( (string) $this->get_option( 'signature_secret_key', '' ) );
+		if ( '' !== $legacy_option ) {
+			return $legacy_option;
+		}
+
+		return '';
 	}
 
 	/**
@@ -771,6 +977,52 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
+	 * Determine active Signature Secret Key source for the active (or specified) environment without exposing secrets.
+	 *
+	 * @param string|null $environment Optional `sandbox` or `production` override.
+	 */
+	public function get_signature_key_source( ?string $environment = null ): string {
+		$target_env = null !== $environment
+			? ( 'production' === $environment ? 'production' : 'sandbox' )
+			: $this->environment;
+
+		$env_const  = 'production' === $target_env
+			? 'ARCHONDIGITAL_MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY'
+			: 'ARCHONDIGITAL_MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY';
+		$option_key = 'production' === $target_env
+			? 'production_signature_secret_key'
+			: 'sandbox_signature_secret_key';
+
+		if ( defined( $env_const ) && '' !== trim( (string) constant( $env_const ) ) ) {
+			return 'constant';
+		}
+
+		$env_val = getenv( $env_const );
+		if ( is_string( $env_val ) && '' !== trim( $env_val ) ) {
+			return 'env';
+		}
+
+		if ( '' !== trim( (string) $this->get_option( $option_key, '' ) ) ) {
+			return 'wc_option';
+		}
+
+		if ( defined( 'ARCHONDIGITAL_MIDTRANS_SIGNATURE_SECRET_KEY' ) && '' !== trim( (string) constant( 'ARCHONDIGITAL_MIDTRANS_SIGNATURE_SECRET_KEY' ) ) ) {
+			return 'constant';
+		}
+
+		$shared_env = getenv( 'ARCHONDIGITAL_MIDTRANS_SIGNATURE_SECRET_KEY' );
+		if ( is_string( $shared_env ) && '' !== trim( $shared_env ) ) {
+			return 'env';
+		}
+
+		if ( '' !== trim( (string) $this->get_option( 'signature_secret_key', '' ) ) ) {
+			return 'wc_option';
+		}
+
+		return 'none';
+	}
+
+	/**
 	 * Return safe, non-secret Server Key configuration diagnostics (short SHA-256 fingerprint only).
 	 *
 	 * @return array{source: string, environment: string, config_complete: bool, key_prefix_env: string, key_fingerprint: string, env_mismatch: bool}
@@ -805,6 +1057,32 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
+	 * Return safe, non-secret Signature Secret Key configuration diagnostics (short SHA-256 fingerprint only).
+	 *
+	 * @return array{source: string, environment: string, config_complete: bool, key_fingerprint: string, key_len: int, same_as_server_key: bool, sandbox_configured: bool, production_configured: bool, other_env_only: bool}
+	 */
+	public function get_signature_key_diagnostics(): array {
+		$sig_key     = $this->get_signature_secret_key();
+		$server_key  = $this->get_server_key();
+		$source      = $this->get_signature_key_source();
+		$sandbox_set = '' !== $this->resolve_signature_secret_key( 'sandbox' );
+		$prod_set    = '' !== $this->resolve_signature_secret_key( 'production' );
+		$other_only  = '' === $sig_key && ( 'sandbox' === $this->environment ? $prod_set : $sandbox_set );
+
+		return array(
+			'source'                => $source,
+			'environment'           => $this->environment,
+			'config_complete'       => '' !== $sig_key,
+			'key_fingerprint'       => '' !== $sig_key ? 'sha256:' . substr( hash( 'sha256', $sig_key ), 0, 12 ) : '-',
+			'key_len'               => strlen( $sig_key ),
+			'same_as_server_key'    => '' !== $sig_key && '' !== $server_key && hash_equals( $server_key, $sig_key ),
+			'sandbox_configured'    => $sandbox_set,
+			'production_configured' => $prod_set,
+			'other_env_only'        => $other_only,
+		);
+	}
+
+	/**
 	 * Write diagnostic log to WooCommerce logger (`source => archondigital-midtrans`).
 	 * Critical/error/warning/notice entries are always logged safely; info/debug require debug_log=yes.
 	 */
@@ -814,14 +1092,18 @@ class MidtransGateway extends \WC_Payment_Gateway {
 			return;
 		}
 
-		$server_key = $this->get_server_key();
-		if ( '' !== $server_key ) {
-			$message = str_replace( $server_key, '[REDACTED_SERVER_KEY]', $message );
-		}
+		$secrets_to_redact = array(
+			'[REDACTED_SERVER_KEY]'           => $this->get_server_key(),
+			'[REDACTED_CLIENT_KEY]'           => $this->get_client_key(),
+			'[REDACTED_SIGNATURE_SECRET_KEY]' => $this->get_signature_secret_key(),
+			'[REDACTED_SANDBOX_SIG_KEY]'      => $this->resolve_signature_secret_key( 'sandbox' ),
+			'[REDACTED_PROD_SIG_KEY]'         => $this->resolve_signature_secret_key( 'production' ),
+		);
 
-		$client_key = $this->get_client_key();
-		if ( '' !== $client_key ) {
-			$message = str_replace( $client_key, '[REDACTED_CLIENT_KEY]', $message );
+		foreach ( $secrets_to_redact as $placeholder => $secret ) {
+			if ( '' !== $secret ) {
+				$message = str_replace( $secret, $placeholder, $message );
+			}
 		}
 
 		if ( function_exists( 'wc_get_logger' ) ) {

@@ -1,8 +1,8 @@
 <?php
 /**
- * Unit & local integration tests for Midtrans webhook SHA-512 signature verification,
- * gross_amount preservation, and the full MidtransWebhookHandler::handle_notification()
- * + MidtransGateway (wc_option) execution path.
+ * Unit & local integration tests for Midtrans webhook SHA-512 verification with
+ * separated Signature Secret Key, environment isolation, Get Status API cross-checks,
+ * idempotency, and log secret redaction.
  *
  * Compatible with PHPUnit when available and executable standalone via PHP CLI:
  *   php plugins/archondigital-payments/tests/Unit/MidtransSignatureVerificationTest.php
@@ -17,12 +17,42 @@ namespace {
 		define( 'ABSPATH', dirname( __DIR__, 2 ) . '/' );
 	}
 
-	$GLOBALS['ad_test_options']  = $GLOBALS['ad_test_options'] ?? array();
-	$GLOBALS['ad_test_gateways'] = $GLOBALS['ad_test_gateways'] ?? array();
-	$GLOBALS['ad_test_logs']     = $GLOBALS['ad_test_logs'] ?? array();
+	$GLOBALS['ad_test_options']       = $GLOBALS['ad_test_options'] ?? array();
+	$GLOBALS['ad_test_gateways']      = $GLOBALS['ad_test_gateways'] ?? array();
+	$GLOBALS['ad_test_logs']          = $GLOBALS['ad_test_logs'] ?? array();
+	$GLOBALS['ad_test_orders']        = $GLOBALS['ad_test_orders'] ?? array();
+	$GLOBALS['ad_test_transients']    = $GLOBALS['ad_test_transients'] ?? array();
+	$GLOBALS['ad_test_http_queue']    = $GLOBALS['ad_test_http_queue'] ?? array();
+	$GLOBALS['ad_test_http_requests'] = $GLOBALS['ad_test_http_requests'] ?? array();
 
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		class WooCommerce {}
+	}
+
+	if ( ! class_exists( 'WP_Error' ) ) {
+		class WP_Error {
+			private string $code;
+			private string $message;
+			private $data;
+
+			public function __construct( string $code = '', string $message = '', $data = '' ) {
+				$this->code    = $code;
+				$this->message = $message;
+				$this->data    = $data;
+			}
+
+			public function get_error_code(): string {
+				return $this->code;
+			}
+
+			public function get_error_message(): string {
+				return $this->message;
+			}
+
+			public function get_error_data() {
+				return $this->data;
+			}
+		}
 	}
 
 	if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
@@ -55,6 +85,101 @@ namespace {
 			}
 
 			public function is_available() {
+				return true;
+			}
+		}
+	}
+
+	if ( ! class_exists( 'WC_Order' ) ) {
+		class WC_Order {
+			private int $id;
+			private string $payment_method;
+			private string $currency;
+			private float $total;
+			private string $status                 = 'pending';
+			private array $meta                    = array();
+			private array $notes                   = array();
+			public int $payment_complete_calls     = 0;
+			public array $payment_complete_txn_ids = array();
+
+			public function __construct(
+				int $id,
+				string $payment_method = 'archondigital_midtrans',
+				string $currency = 'IDR',
+				float $total = 150000.0,
+				array $meta = array()
+			) {
+				$this->id             = $id;
+				$this->payment_method = $payment_method;
+				$this->currency       = $currency;
+				$this->total          = $total;
+				$this->meta           = $meta;
+			}
+
+			public function get_id(): int {
+				return $this->id;
+			}
+
+			public function get_payment_method(): string {
+				return $this->payment_method;
+			}
+
+			public function get_currency(): string {
+				return $this->currency;
+			}
+
+			public function get_total(): float {
+				return $this->total;
+			}
+
+			public function get_status(): string {
+				return $this->status;
+			}
+
+			public function is_paid(): bool {
+				return in_array( $this->status, array( 'processing', 'completed' ), true );
+			}
+
+			public function has_status( $status ): bool {
+				if ( is_array( $status ) ) {
+					return in_array( $this->status, $status, true );
+				}
+				return $this->status === $status;
+			}
+
+			public function set_status( string $new_status ): void {
+				$this->status = $new_status;
+			}
+
+			public function update_status( string $new_status, string $note = '' ): void {
+				$this->status = $new_status;
+				if ( '' !== $note ) {
+					$this->notes[] = $note;
+				}
+			}
+
+			public function get_meta( string $key, bool $single = true ) {
+				return $this->meta[ $key ] ?? '';
+			}
+
+			public function update_meta_data( string $key, $value ): void {
+				$this->meta[ $key ] = $value;
+			}
+
+			public function add_order_note( string $note ): void {
+				$this->notes[] = $note;
+			}
+
+			public function get_notes(): array {
+				return $this->notes;
+			}
+
+			public function save(): void {}
+
+			public function payment_complete( string $transaction_id = '' ): bool {
+				++$this->payment_complete_calls;
+				$this->payment_complete_txn_ids[] = $transaction_id;
+				$this->status                     = 'completed';
 				return true;
 			}
 		}
@@ -185,9 +310,67 @@ namespace {
 		}
 	}
 
+	if ( ! function_exists( 'is_wp_error' ) ) {
+		function is_wp_error( $thing ): bool {
+			return $thing instanceof WP_Error;
+		}
+	}
+
+	if ( ! function_exists( 'wp_remote_request' ) ) {
+		function wp_remote_request( string $url, array $args = array() ) {
+			$GLOBALS['ad_test_http_requests'][] = array(
+				'url'  => $url,
+				'args' => $args,
+			);
+			if ( ! empty( $GLOBALS['ad_test_http_queue'] ) ) {
+				return array_shift( $GLOBALS['ad_test_http_queue'] );
+			}
+			return new WP_Error( 'http_request_failed', 'No queued mock HTTP response.' );
+		}
+	}
+
+	if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) {
+		function wp_remote_retrieve_response_code( $response ): int {
+			return is_array( $response ) && isset( $response['response']['code'] )
+				? (int) $response['response']['code']
+				: 0;
+		}
+	}
+
+	if ( ! function_exists( 'wp_remote_retrieve_body' ) ) {
+		function wp_remote_retrieve_body( $response ): string {
+			return is_array( $response ) && isset( $response['body'] )
+				? (string) $response['body']
+				: '';
+		}
+	}
+
+	if ( ! function_exists( 'get_transient' ) ) {
+		function get_transient( string $transient ) {
+			return array_key_exists( $transient, $GLOBALS['ad_test_transients'] )
+				? $GLOBALS['ad_test_transients'][ $transient ]
+				: false;
+		}
+	}
+
+	if ( ! function_exists( 'set_transient' ) ) {
+		function set_transient( string $transient, $value, int $expiration = 0 ): bool {
+			$GLOBALS['ad_test_transients'][ $transient ] = $value;
+			return true;
+		}
+	}
+
+	if ( ! function_exists( 'delete_transient' ) ) {
+		function delete_transient( string $transient ): bool {
+			unset( $GLOBALS['ad_test_transients'][ $transient ] );
+			return true;
+		}
+	}
+
 	if ( ! function_exists( 'wc_get_order' ) ) {
 		function wc_get_order( $the_order = false ) {
-			return false;
+			$id = (int) $the_order;
+			return $GLOBALS['ad_test_orders'][ $id ] ?? false;
 		}
 	}
 
@@ -223,6 +406,10 @@ namespace {
 				public function info( string $message, array $context = array() ): void {
 					$this->log( 'info', $message, $context );
 				}
+
+				public function debug( string $message, array $context = array() ): void {
+					$this->log( 'debug', $message, $context );
+				}
 			};
 		}
 	}
@@ -244,8 +431,13 @@ namespace {
 
 namespace ArchonDigital\Payments\Tests\Unit {
 
+	use ArchonDigital\Payments\Gateways\MidtransClient;
 	use ArchonDigital\Payments\Gateways\MidtransGateway;
 	use ArchonDigital\Payments\Webhooks\MidtransWebhookHandler;
+
+	if ( ! class_exists( MidtransClient::class ) ) {
+		require_once dirname( __DIR__, 2 ) . '/src/Gateways/MidtransClient.php';
+	}
 
 	if ( ! class_exists( MidtransGateway::class ) ) {
 		require_once dirname( __DIR__, 2 ) . '/src/Gateways/MidtransGateway.php';
@@ -256,30 +448,54 @@ namespace ArchonDigital\Payments\Tests\Unit {
 	}
 
 	/**
-	 * Shared integration test harness for exercising the full MidtransWebhookHandler::handle_notification() path.
+	 * Shared integration test harness exercising MidtransWebhookHandler::handle_notification(),
+	 * MidtransGateway separated Server/Signature Secret Keys, and MidtransClient Get Status API.
 	 */
 	final class MidtransWebhookIntegrationHarness {
 
-		public const DUMMY_SERVER_KEY = 'SB-Mid-server-DUMMY-UNIT-TEST-KEY-99';
+		public const DUMMY_SANDBOX_SERVER_KEY     = 'SB-Mid-server-DUMMY-API-KEY-ONLY-01';
+		public const DUMMY_SANDBOX_SIG_SECRET     = 'SB-Mid-sigsecret-DUMMY-WEBHOOK-KEY-02';
+		public const DUMMY_PRODUCTION_SERVER_KEY  = 'Mid-server-DUMMY-PROD-API-KEY-03';
+		public const DUMMY_PRODUCTION_SIG_SECRET  = 'Mid-sigsecret-DUMMY-PROD-WEBHOOK-04';
 
 		/**
-		 * Configure active WooCommerce wc_option & gateway registry using a dummy Sandbox key.
+		 * Boot gateway with separated Server Key and environment-scoped Signature Secret Key(s).
+		 *
+		 * @param array<string, mixed> $overrides Optional gateway settings overrides.
 		 */
-		public static function boot_gateway( string $raw_server_key_input = self::DUMMY_SERVER_KEY ): MidtransGateway {
-			$GLOBALS['ad_test_logs'] = array();
+		public static function boot_gateway( array $overrides = array() ): MidtransGateway {
+			$GLOBALS['ad_test_options']       = array();
+			$GLOBALS['ad_test_logs']          = array();
+			$GLOBALS['ad_test_orders']        = array();
+			$GLOBALS['ad_test_transients']    = array();
+			$GLOBALS['ad_test_http_queue']    = array();
+			$GLOBALS['ad_test_http_requests'] = array();
 
-			$temp_gateway  = new MidtransGateway();
-			$validated_key = $temp_gateway->validate_password_field( 'server_key', $raw_server_key_input );
+			$temp_gateway = new MidtransGateway();
 
-			$GLOBALS['ad_test_options'][ 'woocommerce_' . MidtransGateway::GATEWAY_ID . '_settings' ] = array(
-				'enabled'     => 'yes',
-				'environment' => 'sandbox',
-				'client_key'  => 'SB-Mid-client-DUMMY-UNIT-TEST-KEY-99',
-				'server_key'  => $validated_key,
-				'debug_log'   => 'yes',
+			$defaults = array(
+				'enabled'                         => 'yes',
+				'environment'                     => 'sandbox',
+				'client_key'                      => 'SB-Mid-client-DUMMY-UNIT-TEST-KEY-99',
+				'server_key'                      => self::DUMMY_SANDBOX_SERVER_KEY,
+				'sandbox_signature_secret_key'    => self::DUMMY_SANDBOX_SIG_SECRET,
+				'production_signature_secret_key' => '',
+				'debug_log'                       => 'yes',
 			);
 
-			$active_gateway = new MidtransGateway();
+			$merged = array_merge( $defaults, $overrides );
+			foreach ( array( 'server_key', 'sandbox_signature_secret_key', 'production_signature_secret_key' ) as $secret_field ) {
+				if ( isset( $merged[ $secret_field ] ) ) {
+					$merged[ $secret_field ] = $temp_gateway->validate_password_field(
+						$secret_field,
+						(string) $merged[ $secret_field ]
+					);
+				}
+			}
+
+			$GLOBALS['ad_test_options'][ 'woocommerce_' . MidtransGateway::GATEWAY_ID . '_settings' ] = $merged;
+
+			$active_gateway              = new MidtransGateway();
 			$GLOBALS['ad_test_gateways'] = array(
 				MidtransGateway::GATEWAY_ID => $active_gateway,
 			);
@@ -288,7 +504,38 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		}
 
 		/**
-		 * Dispatch a raw JSON webhook payload through the real MidtransWebhookHandler::handle_notification() entrypoint.
+		 * Register an in-memory pending WC_Order for webhook tests.
+		 */
+		public static function seed_order( int $order_id, string $midtrans_order_id, float $total = 150000.0, string $currency = 'IDR' ): \WC_Order {
+			$order = new \WC_Order(
+				$order_id,
+				MidtransGateway::GATEWAY_ID,
+				$currency,
+				$total,
+				array(
+					MidtransGateway::META_ORDER_ID         => $midtrans_order_id,
+					MidtransGateway::META_ORDER_ID_HISTORY => array( $midtrans_order_id ),
+				)
+			);
+			$GLOBALS['ad_test_orders'][ $order_id ] = $order;
+			return $order;
+		}
+
+		/**
+		 * Queue a mock Midtrans Core v2 Get Status API HTTP response.
+		 *
+		 * @param int                  $http_code HTTP response code.
+		 * @param array<string, mixed> $body      JSON response payload.
+		 */
+		public static function queue_status_api_json( int $http_code, array $body ): void {
+			$GLOBALS['ad_test_http_queue'][] = array(
+				'response' => array( 'code' => $http_code ),
+				'body'     => (string) json_encode( $body ),
+			);
+		}
+
+		/**
+		 * Dispatch a raw JSON webhook payload through MidtransWebhookHandler::handle_notification().
 		 */
 		public static function dispatch_raw_json( string $raw_json ): \WP_REST_Response {
 			$request = new \WP_REST_Request();
@@ -301,24 +548,25 @@ namespace ArchonDigital\Payments\Tests\Unit {
 
 	if ( class_exists( '\PHPUnit\Framework\TestCase' ) ) {
 		/**
-		 * PHPUnit test suite for Midtrans webhook signature verification & handler integration.
+		 * PHPUnit test suite for Midtrans webhook signature verification & full handler integration.
 		 */
 		final class MidtransSignatureVerificationTest extends \PHPUnit\Framework\TestCase {
 
-			private const SAMPLE_SERVER_KEY = MidtransWebhookIntegrationHarness::DUMMY_SERVER_KEY;
+			private const SAMPLE_SIG_SECRET = MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET;
 
+			// 1–8: Existing unit tests (preserved).
 			public function test_valid_signature_passes(): void {
 				$order_id     = 'AD-105-x8k2pm';
 				$status_code  = '200';
 				$gross_amount = '150000.00';
-				$signature    = hash( 'sha512', $order_id . $status_code . $gross_amount . self::SAMPLE_SERVER_KEY );
+				$signature    = hash( 'sha512', $order_id . $status_code . $gross_amount . self::SAMPLE_SIG_SECRET );
 
 				$result = MidtransWebhookHandler::verify_signature_fields(
 					$order_id,
 					$status_code,
 					$gross_amount,
 					$signature,
-					self::SAMPLE_SERVER_KEY
+					self::SAMPLE_SIG_SECRET
 				);
 
 				$this->assertTrue( $result['valid'] );
@@ -331,7 +579,7 @@ namespace ArchonDigital\Payments\Tests\Unit {
 					'200',
 					'150000.00',
 					str_repeat( 'a', 128 ),
-					self::SAMPLE_SERVER_KEY
+					self::SAMPLE_SIG_SECRET
 				);
 
 				$this->assertFalse( $result['valid'] );
@@ -339,13 +587,13 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			}
 
 			public function test_empty_order_id_fails(): void {
-				$signature = hash( 'sha512', '200150000.00' . self::SAMPLE_SERVER_KEY );
+				$signature = hash( 'sha512', '200150000.00' . self::SAMPLE_SIG_SECRET );
 				$result    = MidtransWebhookHandler::verify_signature_fields(
 					'',
 					'200',
 					'150000.00',
 					$signature,
-					self::SAMPLE_SERVER_KEY
+					self::SAMPLE_SIG_SECRET
 				);
 
 				$this->assertFalse( $result['valid'] );
@@ -353,13 +601,13 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			}
 
 			public function test_empty_status_code_fails(): void {
-				$signature = hash( 'sha512', 'AD-105-x8k2pm150000.00' . self::SAMPLE_SERVER_KEY );
+				$signature = hash( 'sha512', 'AD-105-x8k2pm150000.00' . self::SAMPLE_SIG_SECRET );
 				$result    = MidtransWebhookHandler::verify_signature_fields(
 					'AD-105-x8k2pm',
 					'',
 					'150000.00',
 					$signature,
-					self::SAMPLE_SERVER_KEY
+					self::SAMPLE_SIG_SECRET
 				);
 
 				$this->assertFalse( $result['valid'] );
@@ -367,13 +615,13 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			}
 
 			public function test_mismatched_gross_amount_fails(): void {
-				$signed_sig = hash( 'sha512', 'AD-105-x8k2pm200150000.00' . self::SAMPLE_SERVER_KEY );
+				$signed_sig = hash( 'sha512', 'AD-105-x8k2pm200150000.00' . self::SAMPLE_SIG_SECRET );
 				$result     = MidtransWebhookHandler::verify_signature_fields(
 					'AD-105-x8k2pm',
 					'200',
 					'149000.00',
 					$signed_sig,
-					self::SAMPLE_SERVER_KEY
+					self::SAMPLE_SIG_SECRET
 				);
 
 				$this->assertFalse( $result['valid'] );
@@ -406,19 +654,21 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				);
 				$this->assertSame( '249500.50', $extracted_string );
 
-				$sig = hash( 'sha512', 'AD-105-x8k2pm200' . $extracted_numeric . self::SAMPLE_SERVER_KEY );
-				$res = MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', $extracted_numeric, $sig, self::SAMPLE_SERVER_KEY );
+				$sig = hash( 'sha512', 'AD-105-x8k2pm200' . $extracted_numeric . self::SAMPLE_SIG_SECRET );
+				$res = MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', $extracted_numeric, $sig, self::SAMPLE_SIG_SECRET );
 				$this->assertTrue( $res['valid'] );
 			}
 
-			public function test_handler_integration_accepts_valid_sandbox_test_notification_via_wc_option(): void {
+			// 9+: Integration & regression tests covering separated keys, Get Status API, environment isolation, and idempotency.
+			public function test_handler_accepts_valid_signature_using_separated_signature_secret_key(): void {
 				$gateway = MidtransWebhookIntegrationHarness::boot_gateway();
-				$this->assertSame( 'wc_option', $gateway->get_server_key_source() );
+				$this->assertNotSame( $gateway->get_server_key(), $gateway->get_signature_secret_key() );
+				$this->assertSame( 'wc_option', $gateway->get_signature_key_source() );
 
 				$order_id     = 'payment_notif_test_G999999_unit';
 				$status_code  = '200';
 				$gross_amount = '10000.00';
-				$signature    = hash( 'sha512', $order_id . $status_code . $gross_amount . self::SAMPLE_SERVER_KEY );
+				$signature    = hash( 'sha512', $order_id . $status_code . $gross_amount . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
 
 				$raw_json = (string) json_encode(
 					array(
@@ -432,23 +682,127 @@ namespace ArchonDigital\Payments\Tests\Unit {
 					)
 				);
 
-				$response = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
-
-				// Signature verification succeeds and reaches order lookup (404 order_not_found, not 401 invalid_signature).
-				$this->assertSame( 404, $response->get_status() );
+				$response    = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
 				$logs_joined = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+
+				$this->assertSame( 404, $response->get_status() );
 				$this->assertStringContainsString( '[signature_verified]', $logs_joined );
-				$this->assertStringNotContainsString( self::SAMPLE_SERVER_KEY, $logs_joined );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY, $logs_joined );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET, $logs_joined );
 				$this->assertStringNotContainsString( $signature, $logs_joined );
 			}
 
-			public function test_handler_integration_preserves_unquoted_numeric_gross_amount_and_uppercase_sig(): void {
-				MidtransWebhookIntegrationHarness::boot_gateway( "  " . self::SAMPLE_SERVER_KEY . " \n" );
+			public function test_handler_rejects_signature_signed_with_server_key_only_when_keys_are_separated(): void {
+				MidtransWebhookIntegrationHarness::boot_gateway();
+
+				$order_id       = 'AD-301-sepkey';
+				$status_code    = '200';
+				$gross_amount   = '150000.00';
+				$server_only_sig = hash( 'sha512', $order_id . $status_code . $gross_amount . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY );
+
+				$raw_json = (string) json_encode(
+					array(
+						'order_id'           => $order_id,
+						'status_code'        => $status_code,
+						'gross_amount'       => $gross_amount,
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+						'signature_key'      => $server_only_sig,
+					)
+				);
+
+				$response    = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$logs_joined = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+
+				$this->assertSame( 401, $response->get_status() );
+				$this->assertStringContainsString( '[invalid_signature]', $logs_joined );
+				$this->assertStringContainsString( '"sig_matched_server_only":"yes"', $logs_joined );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET, $logs_joined );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY, $logs_joined );
+			}
+
+			public function test_handler_does_not_silently_fallback_to_server_key_when_signature_secret_key_missing(): void {
+				MidtransWebhookIntegrationHarness::boot_gateway(
+					array(
+						'sandbox_signature_secret_key'    => '',
+						'production_signature_secret_key' => '',
+					)
+				);
+
+				$order_id     = 'AD-302-nosigkey';
+				$status_code  = '200';
+				$gross_amount = '150000.00';
+				$server_sig   = hash( 'sha512', $order_id . $status_code . $gross_amount . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY );
+
+				$raw_json = (string) json_encode(
+					array(
+						'order_id'           => $order_id,
+						'status_code'        => $status_code,
+						'gross_amount'       => $gross_amount,
+						'transaction_status' => 'settlement',
+						'signature_key'      => $server_sig,
+					)
+				);
+
+				$response    = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$logs_joined = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+
+				$this->assertSame( 503, $response->get_status() );
+				$this->assertStringContainsString( '[signature_secret_key_unconfigured]', $logs_joined );
+			}
+
+			public function test_sandbox_and_production_signature_secret_keys_are_isolated(): void {
+				MidtransWebhookIntegrationHarness::boot_gateway(
+					array(
+						'environment'                     => 'production',
+						'server_key'                      => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY,
+						'sandbox_signature_secret_key'    => MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET,
+						'production_signature_secret_key' => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET,
+					)
+				);
+
+				$order_id     = 'AD-303-envsep';
+				$status_code  = '200';
+				$gross_amount = '150000.00';
+				$sandbox_sig  = hash( 'sha512', $order_id . $status_code . $gross_amount . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
+
+				$raw_json = (string) json_encode(
+					array(
+						'order_id'           => $order_id,
+						'status_code'        => $status_code,
+						'gross_amount'       => $gross_amount,
+						'transaction_status' => 'settlement',
+						'signature_key'      => $sandbox_sig,
+					)
+				);
+
+				$response = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 401, $response->get_status() );
+
+				// When only sandbox signature key exists while production is active, return 503 (never cross-use sandbox key).
+				MidtransWebhookIntegrationHarness::boot_gateway(
+					array(
+						'environment'                     => 'production',
+						'server_key'                      => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY,
+						'sandbox_signature_secret_key'    => MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET,
+						'production_signature_secret_key' => '',
+					)
+				);
+
+				$response_missing_prod = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 503, $response_missing_prod->get_status() );
+			}
+
+			public function test_handler_preserves_unquoted_decimal_gross_amount_with_signature_secret_key(): void {
+				MidtransWebhookIntegrationHarness::boot_gateway(
+					array(
+						'sandbox_signature_secret_key' => "  " . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET . " \n",
+					)
+				);
 
 				$order_id     = 'AD-202-abcd12';
-				$status_code  = 200;
 				$gross_amount = '150000.00';
-				$signature    = strtoupper( hash( 'sha512', $order_id . (string) $status_code . $gross_amount . self::SAMPLE_SERVER_KEY ) );
+				$signature    = strtoupper( hash( 'sha512', $order_id . '200' . $gross_amount . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET ) );
 
 				$raw_json = sprintf(
 					'{"order_id":"%s","status_code":200,"gross_amount":150000.00,"transaction_status":"settlement","fraud_status":"accept","signature_key":"%s"}',
@@ -460,35 +814,102 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				$this->assertSame( 404, $response->get_status() );
 			}
 
-			public function test_handler_integration_rejects_mismatched_signature_with_401_and_safe_logs(): void {
+			public function test_handler_rejects_payment_when_get_status_api_fails_or_mismatches_and_remains_idempotent(): void {
+				// 1) Get Status API transport/HTTP failure -> 502, order NOT paid.
 				MidtransWebhookIntegrationHarness::boot_gateway();
+				$order = MidtransWebhookIntegrationHarness::seed_order( 50, 'AD-50-abc123', 150000.0, 'IDR' );
 
-				$bad_sig  = hash( 'sha512', 'wrong-input' );
+				$sig      = hash( 'sha512', 'AD-50-abc123' . '200' . '150000.00' . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
 				$raw_json = (string) json_encode(
 					array(
-						'order_id'           => 'AD-202-abcd12',
+						'order_id'           => 'AD-50-abc123',
 						'status_code'        => '200',
 						'gross_amount'       => '150000.00',
 						'transaction_status' => 'settlement',
 						'fraud_status'       => 'accept',
-						'signature_key'      => $bad_sig,
+						'transaction_id'     => 'txn-midtrans-50',
+						'payment_type'       => 'qris',
+						'currency'           => 'IDR',
+						'signature_key'      => $sig,
 					)
 				);
 
-				$response = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
-				$this->assertSame( 401, $response->get_status() );
+				MidtransWebhookIntegrationHarness::queue_status_api_json( 500, array( 'status_message' => 'Internal error' ) );
+				$res_api_fail = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 502, $res_api_fail->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+				$this->assertSame( 'pending', $order->get_status() );
 
+				// Confirm Get Status API used Server Key (Basic Auth) and Sandbox URL.
+				$this->assertCount( 1, $GLOBALS['ad_test_http_requests'] );
+				$this->assertStringStartsWith( 'https://api.sandbox.midtrans.com/v2/AD-50-abc123/status', $GLOBALS['ad_test_http_requests'][0]['url'] );
+				$this->assertSame(
+					'Basic ' . base64_encode( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY . ':' ),
+					$GLOBALS['ad_test_http_requests'][0]['args']['headers']['Authorization'] ?? ''
+				);
+
+				// 2) Get Status API returns different order_id -> 409, order NOT paid.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-999-other',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+					)
+				);
+				$res_order_mismatch = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 409, $res_order_mismatch->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+
+				// 3) Get Status API returns different gross_amount -> 400, order NOT paid.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-abc123',
+						'gross_amount'       => '99000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+					)
+				);
+				$res_amount_mismatch = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 400, $res_amount_mismatch->get_status() );
+				$this->assertSame( 0, $order->payment_complete_calls );
+
+				// 4) Get Status API matches -> 200 webhook_processed, payment_complete runs once.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-abc123',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+					)
+				);
+				$res_ok = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 200, $res_ok->get_status() );
+				$this->assertSame( 1, $order->payment_complete_calls );
+				$this->assertSame( 'completed', $order->get_status() );
+
+				// 5) Duplicate notification -> 200 already_processed, payment_complete NOT called again.
+				$res_dup = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 200, $res_dup->get_status() );
+				$this->assertSame( array( 'status' => 'already_processed' ), $res_dup->get_data() );
+				$this->assertSame( 1, $order->payment_complete_calls );
+
+				// Ensure no secret appeared in any logs across the whole lifecycle.
 				$logs_joined = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
-				$this->assertStringContainsString( '[invalid_signature]', $logs_joined );
-				$this->assertStringContainsString( '"signature_verification":"failed:mismatch"', $logs_joined );
-				$this->assertStringContainsString( '"sig_expected_fp":"sha256:', $logs_joined );
-				$this->assertStringContainsString( '"sig_received_fp":"sha256:', $logs_joined );
-				$this->assertStringNotContainsString( self::SAMPLE_SERVER_KEY, $logs_joined );
-				$this->assertStringNotContainsString( $bad_sig, $logs_joined );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY, $logs_joined );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET, $logs_joined );
+				$this->assertStringNotContainsString( $sig, $logs_joined );
 			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
-		$server_key = MidtransWebhookIntegrationHarness::DUMMY_SERVER_KEY;
+		$sig_secret = MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET;
+		$server_key = MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY;
 		$assert     = static function ( bool $cond, string $label ): void {
 			if ( ! $cond ) {
 				fwrite( STDERR, "FAIL: {$label}\n" );
@@ -498,24 +919,25 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		};
 
 		// 1-8: Existing isolated unit tests.
-		$valid_sig = hash( 'sha512', 'AD-105-x8k2pm200150000.00' . $server_key );
-		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '150000.00', $valid_sig, $server_key )['valid'] === true, 'unit: valid signature' );
-		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '150000.00', str_repeat( 'a', 128 ), $server_key )['valid'] === false, 'unit: invalid signature' );
-		$assert( MidtransWebhookHandler::verify_signature_fields( '', '200', '150000.00', $valid_sig, $server_key )['reason'] === 'missing_order_id', 'unit: empty order_id' );
-		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '', '150000.00', $valid_sig, $server_key )['reason'] === 'missing_status_code', 'unit: empty status_code' );
-		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '149000.00', $valid_sig, $server_key )['reason'] === 'mismatch', 'unit: mismatched gross_amount' );
-		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '150000.00', $valid_sig, '' )['reason'] === 'missing_server_key', 'unit: missing server_key' );
+		$valid_sig = hash( 'sha512', 'AD-105-x8k2pm200150000.00' . $sig_secret );
+		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '150000.00', $valid_sig, $sig_secret )['valid'] === true, 'unit: valid signature' );
+		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '150000.00', str_repeat( 'a', 128 ), $sig_secret )['valid'] === false, 'unit: invalid signature' );
+		$assert( MidtransWebhookHandler::verify_signature_fields( '', '200', '150000.00', $valid_sig, $sig_secret )['reason'] === 'missing_order_id', 'unit: empty order_id' );
+		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '', '150000.00', $valid_sig, $sig_secret )['reason'] === 'missing_status_code', 'unit: empty status_code' );
+		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '149000.00', $valid_sig, $sig_secret )['reason'] === 'mismatch', 'unit: mismatched gross_amount' );
+		$assert( MidtransWebhookHandler::verify_signature_fields( 'AD-105-x8k2pm', '200', '150000.00', $valid_sig, '' )['reason'] === 'missing_server_key', 'unit: missing key' );
 
 		$raw_body  = '{"order_id":"AD-105-x8k2pm","status_code":"200","gross_amount":150000.00}';
 		$extracted = MidtransWebhookHandler::extract_gross_amount_string( json_decode( $raw_body, true ), $raw_body );
 		$assert( '150000.00' === $extracted, 'unit: decimal gross_amount preserved from unquoted JSON token' );
 		$assert( '249500.50' === MidtransWebhookHandler::extract_gross_amount_string( array( 'gross_amount' => '249500.50' ), '' ), 'unit: decimal gross_amount preserved from string' );
 
-		// 9: Full handler integration — valid Sandbox Test Notification via wc_option.
+		// 9: Separated Server Key vs Signature Secret Key — valid signature using Signature Secret Key passes.
 		$gateway = MidtransWebhookIntegrationHarness::boot_gateway();
-		$assert( 'wc_option' === $gateway->get_server_key_source(), 'integration: active server_key source is wc_option' );
+		$assert( $gateway->get_server_key() !== $gateway->get_signature_secret_key(), 'integration: server_key and signature_secret_key are distinct' );
+		$assert( 'wc_option' === $gateway->get_signature_key_source(), 'integration: active signature_secret_key source is wc_option' );
 
-		$test_sig  = hash( 'sha512', 'payment_notif_test_G999999_unit' . '200' . '10000.00' . $server_key );
+		$test_sig  = hash( 'sha512', 'payment_notif_test_G999999_unit' . '200' . '10000.00' . $sig_secret );
 		$test_json = (string) json_encode(
 			array(
 				'order_id'           => 'payment_notif_test_G999999_unit',
@@ -529,34 +951,131 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		);
 		$res_valid = MidtransWebhookIntegrationHarness::dispatch_raw_json( $test_json );
 		$logs_ok   = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
-		$assert( 404 === $res_valid->get_status(), 'integration: valid Test Notification passes signature check (HTTP 404 order_not_found, not 401)' );
+		$assert( 404 === $res_valid->get_status(), 'integration: valid signature with Signature Secret Key passes check (HTTP 404 order_not_found)' );
 		$assert( false !== strpos( $logs_ok, '[signature_verified]' ), 'integration: signature_verified logged' );
-		$assert( false === strpos( $logs_ok, $server_key ) && false === strpos( $logs_ok, $test_sig ), 'integration: no raw server_key or full signature in logs' );
+		$assert( false === strpos( $logs_ok, $sig_secret ) && false === strpos( $logs_ok, $server_key ) && false === strpos( $logs_ok, $test_sig ), 'integration: no raw keys or full signature in logs' );
 
-		// 10: Full handler integration — unquoted JSON gross_amount + numeric status_code + uppercase hex + key whitespace trimming.
-		MidtransWebhookIntegrationHarness::boot_gateway( "  " . $server_key . " \n" );
-		$upper_sig = strtoupper( hash( 'sha512', 'AD-202-abcd12' . '200' . '150000.00' . $server_key ) );
+		// 10: Signature valid only with Server Key is rejected (HTTP 401) when keys are separated.
+		MidtransWebhookIntegrationHarness::boot_gateway();
+		$srv_only_sig  = hash( 'sha512', 'AD-301-sepkey' . '200' . '150000.00' . $server_key );
+		$srv_only_json = (string) json_encode(
+			array(
+				'order_id'           => 'AD-301-sepkey',
+				'status_code'        => '200',
+				'gross_amount'       => '150000.00',
+				'transaction_status' => 'settlement',
+				'signature_key'      => $srv_only_sig,
+			)
+		);
+		$res_srv_only  = MidtransWebhookIntegrationHarness::dispatch_raw_json( $srv_only_json );
+		$logs_srv_only = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+		$assert( 401 === $res_srv_only->get_status(), 'integration: signature signed with Server Key only is rejected (HTTP 401)' );
+		$assert( false !== strpos( $logs_srv_only, '"sig_matched_server_only":"yes"' ), 'integration: diagnostic flags signature matched Server Key instead of Signature Secret Key' );
+
+		// 11: Missing Signature Secret Key does NOT silently fall back to Server Key (HTTP 503).
+		MidtransWebhookIntegrationHarness::boot_gateway(
+			array(
+				'sandbox_signature_secret_key'    => '',
+				'production_signature_secret_key' => '',
+			)
+		);
+		$res_no_sig_key = MidtransWebhookIntegrationHarness::dispatch_raw_json( $srv_only_json );
+		$assert( 503 === $res_no_sig_key->get_status(), 'integration: missing Signature Secret Key returns HTTP 503 without falling back to Server Key' );
+
+		// 12: Sandbox vs Production isolation.
+		MidtransWebhookIntegrationHarness::boot_gateway(
+			array(
+				'environment'                     => 'production',
+				'server_key'                      => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY,
+				'sandbox_signature_secret_key'    => $sig_secret,
+				'production_signature_secret_key' => MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SIG_SECRET,
+			)
+		);
+		$res_env_mismatch = MidtransWebhookIntegrationHarness::dispatch_raw_json(
+			(string) json_encode(
+				array(
+					'order_id'           => 'AD-303-envsep',
+					'status_code'        => '200',
+					'gross_amount'       => '150000.00',
+					'transaction_status' => 'settlement',
+					'signature_key'      => hash( 'sha512', 'AD-303-envsep200150000.00' . $sig_secret ),
+				)
+			)
+		);
+		$assert( 401 === $res_env_mismatch->get_status(), 'integration: sandbox signature rejected when environment is production' );
+
+		// 13: Unquoted decimal gross_amount + uppercase hex + key whitespace trimming.
+		MidtransWebhookIntegrationHarness::boot_gateway(
+			array(
+				'sandbox_signature_secret_key' => "  " . $sig_secret . " \n",
+			)
+		);
+		$upper_sig = strtoupper( hash( 'sha512', 'AD-202-abcd12' . '200' . '150000.00' . $sig_secret ) );
 		$num_json  = '{"order_id":"AD-202-abcd12","status_code":200,"gross_amount":150000.00,"transaction_status":"settlement","fraud_status":"accept","signature_key":"' . $upper_sig . '"}';
 		$res_num   = MidtransWebhookIntegrationHarness::dispatch_raw_json( $num_json );
 		$assert( 404 === $res_num->get_status(), 'integration: unquoted numeric gross_amount & uppercase signature pass handler' );
 
-		// 11: Full handler integration — invalid signature returns HTTP 401 with safe diagnostics.
+		// 14: Get Status API failure / mismatch rejection + end-to-end payment_complete + idempotency.
 		MidtransWebhookIntegrationHarness::boot_gateway();
-		$bad_sig  = hash( 'sha512', 'wrong-input' );
-		$bad_json = (string) json_encode(
+		$order       = MidtransWebhookIntegrationHarness::seed_order( 50, 'AD-50-abc123', 150000.0, 'IDR' );
+		$order_sig   = hash( 'sha512', 'AD-50-abc123' . '200' . '150000.00' . $sig_secret );
+		$order_json  = (string) json_encode(
 			array(
-				'order_id'           => 'AD-202-abcd12',
+				'order_id'           => 'AD-50-abc123',
 				'status_code'        => '200',
 				'gross_amount'       => '150000.00',
 				'transaction_status' => 'settlement',
 				'fraud_status'       => 'accept',
-				'signature_key'      => $bad_sig,
+				'transaction_id'     => 'txn-midtrans-50',
+				'payment_type'       => 'qris',
+				'currency'           => 'IDR',
+				'signature_key'      => $order_sig,
 			)
 		);
-		$res_bad  = MidtransWebhookIntegrationHarness::dispatch_raw_json( $bad_json );
-		$logs_bad = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
-		$assert( 401 === $res_bad->get_status(), 'integration: invalid signature returns HTTP 401' );
-		$assert( false !== strpos( $logs_bad, '"signature_verification":"failed:mismatch"' ) && false !== strpos( $logs_bad, '"sig_expected_fp":"sha256:' ), 'integration: safe mismatch diagnostics logged' );
-		$assert( false === strpos( $logs_bad, $server_key ) && false === strpos( $logs_bad, $bad_sig ), 'integration: invalid path logs redact secrets' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json( 500, array( 'status_message' => 'API error' ) );
+		$assert( 502 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API HTTP 500 rejects payment (HTTP 502)' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-999-other',
+				'gross_amount'       => '150000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+			)
+		);
+		$assert( 409 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API order_id mismatch rejects payment (HTTP 409)' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-abc123',
+				'gross_amount'       => '99000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+			)
+		);
+		$assert( 400 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 0 === $order->payment_complete_calls, 'integration: Get Status API gross_amount mismatch rejects payment (HTTP 400)' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-abc123',
+				'gross_amount'       => '150000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+			)
+		);
+		$assert( 200 === MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json )->get_status() && 1 === $order->payment_complete_calls, 'integration: verified Signature Secret Key + Get Status API completes order once' );
+
+		$dup_res = MidtransWebhookIntegrationHarness::dispatch_raw_json( $order_json );
+		$assert( 200 === $dup_res->get_status() && 1 === $order->payment_complete_calls, 'integration: duplicate webhook stays idempotent' );
+
+		$all_logs = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+		$assert( false === strpos( $all_logs, $sig_secret ) && false === strpos( $all_logs, $server_key ) && false === strpos( $all_logs, $order_sig ), 'integration: logs never expose Server Key, Signature Secret Key, or full signature' );
 	}
 }
