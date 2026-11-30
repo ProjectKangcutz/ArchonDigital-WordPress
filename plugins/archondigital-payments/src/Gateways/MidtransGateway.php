@@ -215,6 +215,13 @@ class MidtransGateway extends \WC_Payment_Gateway {
 			echo '</p></div>';
 		}
 
+		$key_diag = $this->get_server_key_diagnostics();
+		if ( ! empty( $key_diag['env_mismatch'] ) ) {
+			echo '<div class="notice notice-error inline"><p>';
+			echo esc_html__( 'Peringatan Konfigurasi Kunci: Prefix Server Key tidak sesuai dengan Environment Midtrans yang dipilih (Sandbox harus menggunakan kunci berawalan SB-Mid-server-, sedangkan Production menggunakan Mid-server-). Ketidaksesuaian ini menyebabkan verifikasi signature webhook gagal (HTTP 401).', 'archondigital-payments' );
+			echo '</p></div>';
+		}
+
 		parent::admin_options();
 	}
 
@@ -741,6 +748,60 @@ class MidtransGateway extends \WC_Payment_Gateway {
 		}
 
 		return trim( (string) $this->get_option( 'client_key', '' ) );
+	}
+
+	/**
+	 * Determine active Server Key configuration source without exposing the secret value.
+	 */
+	public function get_server_key_source(): string {
+		if ( defined( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' ) && '' !== trim( (string) constant( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' ) ) ) {
+			return 'constant';
+		}
+
+		$env_val = getenv( 'ARCHONDIGITAL_MIDTRANS_SERVER_KEY' );
+		if ( is_string( $env_val ) && '' !== trim( $env_val ) ) {
+			return 'env';
+		}
+
+		if ( '' !== trim( (string) $this->get_option( 'server_key', '' ) ) ) {
+			return 'wc_option';
+		}
+
+		return 'none';
+	}
+
+	/**
+	 * Return safe, non-secret Server Key configuration diagnostics (short SHA-256 fingerprint only).
+	 *
+	 * @return array{source: string, environment: string, config_complete: bool, key_prefix_env: string, key_fingerprint: string, env_mismatch: bool}
+	 */
+	public function get_server_key_diagnostics(): array {
+		$server_key = $this->get_server_key();
+		$client_key = $this->get_client_key();
+		$source     = $this->get_server_key_source();
+
+		$prefix_env = 'empty';
+		if ( '' !== $server_key ) {
+			if ( 0 === strpos( $server_key, 'SB-Mid-server-' ) ) {
+				$prefix_env = 'sandbox_prefix';
+			} elseif ( 0 === strpos( $server_key, 'Mid-server-' ) ) {
+				$prefix_env = 'production_prefix';
+			} else {
+				$prefix_env = 'other_prefix';
+			}
+		}
+
+		$env_mismatch = ( 'sandbox' === $this->environment && 'production_prefix' === $prefix_env )
+			|| ( 'production' === $this->environment && 'sandbox_prefix' === $prefix_env );
+
+		return array(
+			'source'          => $source,
+			'environment'     => $this->environment,
+			'config_complete' => '' !== $server_key && '' !== $client_key,
+			'key_prefix_env'  => $prefix_env,
+			'key_fingerprint' => '' !== $server_key ? 'sha256:' . substr( hash( 'sha256', $server_key ), 0, 12 ) : '-',
+			'env_mismatch'    => $env_mismatch,
+		);
 	}
 
 	/**

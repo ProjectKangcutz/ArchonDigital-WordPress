@@ -64,7 +64,13 @@ final class MidtransWebhookHandler {
 			'wc_order_id'            => '-',
 			'midtrans_order_id'      => '-',
 			'transaction_status'     => '-',
+			'environment'            => '-',
+			'server_key_source'      => '-',
+			'server_key_fp'          => '-',
+			'config_complete'        => 'no',
+			'stage_fields'           => 'pending',
 			'signature_verification' => 'pending',
+			'stage_order_match'      => 'pending',
 			'currency_validation'    => 'pending',
 			'amount_validation'      => 'pending',
 			'payment_complete'       => 'not_run',
@@ -95,6 +101,14 @@ final class MidtransWebhookHandler {
 			);
 		}
 
+		$key_diag                    = $gateway->get_server_key_diagnostics();
+		$diag['environment']         = $key_diag['environment'];
+		$diag['server_key_source']   = $key_diag['source'];
+		$diag['server_key_prefix']   = $key_diag['key_prefix_env'];
+		$diag['server_key_fp']       = $key_diag['key_fingerprint'];
+		$diag['config_complete']     = $key_diag['config_complete'] ? 'yes' : 'no';
+		$diag['key_env_mismatch']    = $key_diag['env_mismatch'] ? 'yes' : 'no';
+
 		$server_key = $gateway->get_server_key();
 		if ( '' === $server_key ) {
 			return $this->respond_with_log(
@@ -107,9 +121,9 @@ final class MidtransWebhookHandler {
 			);
 		}
 
-		$payload = $request->get_json_params();
+		$raw_body = (string) $request->get_body();
+		$payload  = $request->get_json_params();
 		if ( ! is_array( $payload ) || empty( $payload ) ) {
-			$raw_body = (string) $request->get_body();
 			if ( '' !== trim( $raw_body ) ) {
 				$decoded_body = json_decode( $raw_body, true );
 				if ( is_array( $decoded_body ) ) {
@@ -129,10 +143,16 @@ final class MidtransWebhookHandler {
 			);
 		}
 
-		$midtrans_order_id  = isset( $payload['order_id'] ) ? sanitize_text_field( (string) $payload['order_id'] ) : '';
-		$status_code        = isset( $payload['status_code'] ) ? sanitize_text_field( (string) $payload['status_code'] ) : '';
-		$gross_amount_raw   = isset( $payload['gross_amount'] ) ? trim( (string) $payload['gross_amount'] ) : '';
-		$signature_key      = isset( $payload['signature_key'] ) ? sanitize_text_field( (string) $payload['signature_key'] ) : '';
+		// Preserve raw string representations from JSON payload for cryptographic SHA-512 verification
+		// so sanitize_text_field() or numeric casting never alters octets or decimal formatting.
+		$sig_order_id     = isset( $payload['order_id'] ) && is_scalar( $payload['order_id'] ) ? trim( (string) $payload['order_id'] ) : '';
+		$sig_status_code  = isset( $payload['status_code'] ) && is_scalar( $payload['status_code'] ) ? trim( (string) $payload['status_code'] ) : '';
+		$sig_gross_amount = self::extract_gross_amount_string( $payload, $raw_body );
+		$sig_received     = isset( $payload['signature_key'] ) && is_scalar( $payload['signature_key'] ) ? trim( (string) $payload['signature_key'] ) : '';
+
+		$midtrans_order_id  = sanitize_text_field( $sig_order_id );
+		$status_code        = sanitize_text_field( $sig_status_code );
+		$gross_amount_raw   = $sig_gross_amount;
 		$transaction_status = isset( $payload['transaction_status'] ) ? sanitize_key( (string) $payload['transaction_status'] ) : '';
 		$fraud_status       = isset( $payload['fraud_status'] ) ? sanitize_key( (string) $payload['fraud_status'] ) : '';
 		$transaction_id     = isset( $payload['transaction_id'] ) ? sanitize_text_field( (string) $payload['transaction_id'] ) : '';
@@ -146,10 +166,13 @@ final class MidtransWebhookHandler {
 		$diag['transaction_status'] = '' !== $transaction_status ? $transaction_status : '-';
 		$diag['status_code']        = '' !== $status_code ? $status_code : '-';
 		$diag['fraud_status']       = '' !== $fraud_status ? $fraud_status : '-';
+		$diag['gross_amount_fmt']   = ( isset( $payload['gross_amount'] ) ? gettype( $payload['gross_amount'] ) : 'missing' )
+			. ( false !== strpos( $gross_amount_raw, '.' ) ? ':decimal' : ':integer' );
 
 		$this->write_diagnostic_log( $gateway, 'notice', 'webhook_received', $diag );
 
-		if ( '' === $midtrans_order_id || '' === $status_code || '' === $gross_amount_raw || '' === $signature_key || '' === $transaction_status ) {
+		if ( '' === $sig_order_id || '' === $sig_status_code || '' === $sig_gross_amount || '' === $sig_received || '' === $transaction_status ) {
+			$diag['stage_fields'] = 'failed';
 			return $this->respond_with_log(
 				$gateway,
 				'warning',
@@ -159,11 +182,19 @@ final class MidtransWebhookHandler {
 				400
 			);
 		}
+		$diag['stage_fields'] = 'valid';
 
 		// 1. Cryptographic SHA-512 signature verification using Server Key (never logged).
-		$expected_signature = hash( 'sha512', $midtrans_order_id . $status_code . $gross_amount_raw . $server_key );
-		if ( ! hash_equals( strtolower( $expected_signature ), strtolower( $signature_key ) ) ) {
-			$diag['signature_verification'] = 'failed';
+		$sig_check = self::verify_signature_fields(
+			$sig_order_id,
+			$sig_status_code,
+			$sig_gross_amount,
+			$sig_received,
+			$server_key
+		);
+
+		if ( ! $sig_check['valid'] ) {
+			$diag['signature_verification'] = 'failed:' . $sig_check['reason'];
 			return $this->respond_with_log(
 				$gateway,
 				'warning',
@@ -180,6 +211,7 @@ final class MidtransWebhookHandler {
 		// 2. Match exact WooCommerce order via HPOS-compatible API.
 		$order = $this->find_order_by_midtrans_id( $midtrans_order_id );
 		if ( ! $order instanceof \WC_Order ) {
+			$diag['stage_order_match'] = 'not_found';
 			return $this->respond_with_log(
 				$gateway,
 				'warning',
@@ -190,7 +222,8 @@ final class MidtransWebhookHandler {
 			);
 		}
 
-		$diag['wc_order_id'] = '#' . (string) $order->get_id();
+		$diag['stage_order_match'] = 'matched';
+		$diag['wc_order_id']       = '#' . (string) $order->get_id();
 
 		if ( MidtransGateway::GATEWAY_ID !== $order->get_payment_method() ) {
 			$diag['payment_method'] = $order->get_payment_method();
@@ -815,12 +848,12 @@ final class MidtransWebhookHandler {
 	/**
 	 * Log final HTTP response status and return WP_REST_Response consistently.
 	 *
-	 * @param MidtransGateway|null $gateway Gateway instance if available.
-	 * @param string               $level   Log level.
-	 * @param string               $event   Event slug.
-	 * @param array<string, mixed> $diag    Diagnostic context.
-	 * @param array<string, mixed> $body    JSON response body.
-	 * @param int                  $status  HTTP response status code.
+	 * @param MidtransGateway|null  $gateway Gateway instance if available.
+	 * @param string                $level   Log level.
+	 * @param string                $event   Event slug.
+	 * @param array<string, mixed>  $diag    Diagnostic context.
+	 * @param array<string, mixed>  $body    JSON response body.
+	 * @param int                   $status  HTTP response status code.
 	 * @param array<string, string> $headers Optional response headers.
 	 */
 	private function respond_with_log(
@@ -836,5 +869,79 @@ final class MidtransWebhookHandler {
 		$this->write_diagnostic_log( $gateway, $level, $event, $diag );
 
 		return new WP_REST_Response( $body, $status, $headers );
+	}
+
+	/**
+	 * Extract `gross_amount` string verbatim from JSON payload (or raw JSON token if unquoted number),
+	 * never reformatting decimals so SHA-512 verification matches Midtrans's exact input.
+	 *
+	 * @param array<string, mixed> $payload  Decoded JSON payload.
+	 * @param string               $raw_body Raw HTTP request body.
+	 */
+	public static function extract_gross_amount_string( array $payload, string $raw_body = '' ): string {
+		if ( ! isset( $payload['gross_amount'] ) ) {
+			return '';
+		}
+
+		if ( is_string( $payload['gross_amount'] ) ) {
+			return trim( $payload['gross_amount'] );
+		}
+
+		if ( '' !== $raw_body && preg_match( '/"gross_amount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/', $raw_body, $matches ) ) {
+			return $matches[1];
+		}
+
+		if ( is_int( $payload['gross_amount'] ) || is_float( $payload['gross_amount'] ) ) {
+			return trim( (string) $payload['gross_amount'] );
+		}
+
+		return '';
+	}
+
+	/**
+	 * Verify Midtrans webhook SHA-512 signature: SHA512(order_id + status_code + gross_amount + ServerKey).
+	 *
+	 * @param string $order_id     Raw order_id from notification payload.
+	 * @param string $status_code  Raw status_code from notification payload.
+	 * @param string $gross_amount Exact gross_amount string from notification payload.
+	 * @param string $signature_key Signature hex string from notification payload.
+	 * @param string $server_key   Configured Midtrans Server Key.
+	 * @return array{valid: bool, reason: string}
+	 */
+	public static function verify_signature_fields(
+		string $order_id,
+		string $status_code,
+		string $gross_amount,
+		string $signature_key,
+		string $server_key
+	): array {
+		$order_id      = trim( $order_id );
+		$status_code   = trim( $status_code );
+		$gross_amount  = trim( $gross_amount );
+		$signature_key = trim( $signature_key );
+		$server_key    = trim( $server_key );
+
+		if ( '' === $server_key ) {
+			return array( 'valid' => false, 'reason' => 'missing_server_key' );
+		}
+		if ( '' === $order_id ) {
+			return array( 'valid' => false, 'reason' => 'missing_order_id' );
+		}
+		if ( '' === $status_code ) {
+			return array( 'valid' => false, 'reason' => 'missing_status_code' );
+		}
+		if ( '' === $gross_amount ) {
+			return array( 'valid' => false, 'reason' => 'missing_gross_amount' );
+		}
+		if ( '' === $signature_key ) {
+			return array( 'valid' => false, 'reason' => 'missing_signature_key' );
+		}
+
+		$expected_signature = hash( 'sha512', $order_id . $status_code . $gross_amount . $server_key );
+		if ( ! hash_equals( strtolower( $expected_signature ), strtolower( $signature_key ) ) ) {
+			return array( 'valid' => false, 'reason' => 'mismatch' );
+		}
+
+		return array( 'valid' => true, 'reason' => 'valid' );
 	}
 }
