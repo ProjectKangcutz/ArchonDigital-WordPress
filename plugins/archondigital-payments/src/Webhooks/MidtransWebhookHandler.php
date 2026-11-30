@@ -465,6 +465,465 @@ final class MidtransWebhookHandler {
 	}
 
 	/**
+	 * Reconcile a single WooCommerce order against Midtrans Core v2 Get Status API using active Server Key.
+	 *
+	 * Reads Midtrans Order ID, expected amount, and currency strictly from the WooCommerce Order object,
+	 * enforces locking and idempotency, never assumes settlement, never modifies order data on unverified/non-paid
+	 * statuses, and completes payment exclusively via `$order->payment_complete()`.
+	 *
+	 * @param int $wc_order_id WooCommerce Order ID.
+	 * @return array<string, mixed> Non-secret reconciliation result summary.
+	 */
+	public function reconcile_order( int $wc_order_id ): array {
+		$order_id = absint( $wc_order_id );
+		$diag     = array(
+			'reconciled_at'           => gmdate( 'c' ),
+			'wc_order_id'             => $order_id > 0 ? '#' . (string) $order_id : '-',
+			'midtrans_order_id'       => '-',
+			'environment'             => '-',
+			'server_key_source'       => '-',
+			'server_key_fp'           => '-',
+			'status_api_verification' => 'pending',
+			'payment_complete'        => 'not_run',
+		);
+
+		if ( $order_id <= 0 ) {
+			return array(
+				'ok'                   => false,
+				'status'               => 'invalid_order_id',
+				'wc_order_id'          => 0,
+				'midtrans_order_id'    => '-',
+				'environment'          => '-',
+				'server_key_source'    => '-',
+				'server_key_fp'        => '-',
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => '-',
+				'payment_complete_ran' => false,
+				'message'              => __( 'ID Order WooCommerce tidak valid.', 'archondigital-payments' ),
+			);
+		}
+
+		if ( ! class_exists( 'WooCommerce' ) || ! class_exists( MidtransGateway::class ) ) {
+			return array(
+				'ok'                   => false,
+				'status'               => 'woocommerce_unavailable',
+				'wc_order_id'          => $order_id,
+				'midtrans_order_id'    => '-',
+				'environment'          => '-',
+				'server_key_source'    => '-',
+				'server_key_fp'        => '-',
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => '-',
+				'payment_complete_ran' => false,
+				'message'              => __( 'WooCommerce atau gateway Midtrans belum aktif.', 'archondigital-payments' ),
+			);
+		}
+
+		$gateway = $this->get_gateway_instance();
+		if ( ! $gateway instanceof MidtransGateway ) {
+			return array(
+				'ok'                   => false,
+				'status'               => 'gateway_unavailable',
+				'wc_order_id'          => $order_id,
+				'midtrans_order_id'    => '-',
+				'environment'          => '-',
+				'server_key_source'    => '-',
+				'server_key_fp'        => '-',
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => '-',
+				'payment_complete_ran' => false,
+				'message'              => __( 'Instance MidtransGateway tidak tersedia.', 'archondigital-payments' ),
+			);
+		}
+
+		$key_diag                  = $gateway->get_server_key_diagnostics();
+		$diag['environment']       = $key_diag['environment'];
+		$diag['server_key_source'] = $key_diag['source'];
+		$diag['server_key_fp']     = $key_diag['key_fingerprint'];
+
+		$server_key = $gateway->get_server_key();
+		if ( '' === $server_key ) {
+			$this->write_diagnostic_log( $gateway, 'error', 'reconcile_server_key_unconfigured', $diag );
+			return array(
+				'ok'                   => false,
+				'status'               => 'server_key_unconfigured',
+				'wc_order_id'          => $order_id,
+				'midtrans_order_id'    => '-',
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => '-',
+				'payment_complete_ran' => false,
+				'message'              => __( 'Server Key Midtrans aktif belum dikonfigurasi.', 'archondigital-payments' ),
+			);
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof \WC_Order ) {
+			$this->write_diagnostic_log( $gateway, 'warning', 'reconcile_order_not_found', $diag );
+			return array(
+				'ok'                   => false,
+				'status'               => 'order_not_found',
+				'wc_order_id'          => $order_id,
+				'midtrans_order_id'    => '-',
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => '-',
+				'payment_complete_ran' => false,
+				'message'              => __( 'Order WooCommerce tidak ditemukan.', 'archondigital-payments' ),
+			);
+		}
+
+		if ( MidtransGateway::GATEWAY_ID !== $order->get_payment_method() ) {
+			$this->write_diagnostic_log( $gateway, 'warning', 'reconcile_payment_method_mismatch', $diag );
+			return array(
+				'ok'                   => false,
+				'status'               => 'payment_method_mismatch',
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => '-',
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => false,
+				'message'              => __( 'Metode pembayaran order bukan Midtrans Snap (ArchonDigital).', 'archondigital-payments' ),
+			);
+		}
+
+		$midtrans_order_id         = trim( (string) $order->get_meta( MidtransGateway::META_ORDER_ID, true ) );
+		$diag['midtrans_order_id'] = self::mask_order_id( $midtrans_order_id );
+
+		if ( $order->is_paid() ) {
+			$diag['payment_complete'] = 'skipped_already_paid';
+			$this->write_diagnostic_log( $gateway, 'notice', 'reconcile_already_paid', $diag );
+			return array(
+				'ok'                   => true,
+				'status'               => 'already_paid',
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => $midtrans_order_id,
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => (string) $order->get_meta( MidtransGateway::META_TRANSACTION_STATUS, true ),
+				'fraud_status'         => (string) $order->get_meta( MidtransGateway::META_FRAUD_STATUS, true ),
+				'transaction_id'       => (string) $order->get_meta( MidtransGateway::META_TRANSACTION_ID, true ),
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => false,
+				'message'              => __( 'Order WooCommerce sudah berstatus dibayar; tidak ada perubahan.', 'archondigital-payments' ),
+			);
+		}
+
+		$order_env = trim( (string) $order->get_meta( MidtransGateway::META_ENV, true ) );
+		if ( '' !== $order_env && $order_env !== $gateway->environment ) {
+			$this->write_diagnostic_log( $gateway, 'warning', 'reconcile_environment_mismatch', $diag );
+			return array(
+				'ok'                   => false,
+				'status'               => 'environment_mismatch',
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => $midtrans_order_id,
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => false,
+				'message'              => sprintf(
+					/* translators: 1: order environment, 2: active gateway environment */
+					__( 'Environment order (%1$s) tidak cocok dengan environment gateway aktif (%2$s).', 'archondigital-payments' ),
+					strtoupper( $order_env ),
+					strtoupper( $gateway->environment )
+				),
+			);
+		}
+
+		if ( '' === $midtrans_order_id ) {
+			$this->write_diagnostic_log( $gateway, 'warning', 'reconcile_missing_midtrans_order_id', $diag );
+			return array(
+				'ok'                   => false,
+				'status'               => 'missing_midtrans_order_id',
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => '-',
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => false,
+				'message'              => __( 'Metadata _archondigital_midtrans_order_id tidak tersedia pada order ini.', 'archondigital-payments' ),
+			);
+		}
+
+		$expected_amount = (int) round( (float) $order->get_total() );
+		if ( $expected_amount <= 0 ) {
+			return array(
+				'ok'                   => false,
+				'status'               => 'invalid_order_amount',
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => $midtrans_order_id,
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => false,
+				'message'              => __( 'Nominal order WooCommerce tidak valid untuk rekonsiliasi.', 'archondigital-payments' ),
+			);
+		}
+
+		$lock_key = 'ad_midtrans_lock_' . $order->get_id();
+		if ( false !== get_transient( $lock_key ) ) {
+			return array(
+				'ok'                   => false,
+				'status'               => 'concurrent_lock_active',
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => $midtrans_order_id,
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => false,
+				'message'              => __( 'Proses sinkronisasi lain sedang berjalan untuk order ini. Coba beberapa detik lagi.', 'archondigital-payments' ),
+			);
+		}
+		set_transient( $lock_key, '1', 15 );
+
+		try {
+			$fresh_order = wc_get_order( $order->get_id() );
+			if ( $fresh_order instanceof \WC_Order ) {
+				$order = $fresh_order;
+			}
+
+			if ( $order->is_paid() ) {
+				$diag['payment_complete'] = 'skipped_already_paid';
+				$this->write_diagnostic_log( $gateway, 'notice', 'reconcile_already_paid', $diag );
+				return array(
+					'ok'                   => true,
+					'status'               => 'already_paid',
+					'wc_order_id'          => $order->get_id(),
+					'midtrans_order_id'    => $midtrans_order_id,
+					'environment'          => $key_diag['environment'],
+					'server_key_source'    => $key_diag['source'],
+					'server_key_fp'        => $key_diag['key_fingerprint'],
+					'midtrans_status'      => (string) $order->get_meta( MidtransGateway::META_TRANSACTION_STATUS, true ),
+					'fraud_status'         => (string) $order->get_meta( MidtransGateway::META_FRAUD_STATUS, true ),
+					'transaction_id'       => (string) $order->get_meta( MidtransGateway::META_TRANSACTION_ID, true ),
+					'wc_status'            => $order->get_status(),
+					'payment_complete_ran' => false,
+					'message'              => __( 'Order WooCommerce sudah berstatus dibayar; tidak ada perubahan.', 'archondigital-payments' ),
+				);
+			}
+
+			$validation = $this->fetch_and_validate_status_api(
+				$gateway,
+				$server_key,
+				$order,
+				$midtrans_order_id,
+				$expected_amount,
+				null,
+				null,
+				$diag,
+				false
+			);
+
+			if ( empty( $validation['valid'] ) ) {
+				$this->write_diagnostic_log( $gateway, 'warning', 'reconcile_' . (string) $validation['event'], $diag );
+				return array(
+					'ok'                   => false,
+					'status'               => (string) $validation['reason'],
+					'http_status'          => (int) $validation['http_status'],
+					'wc_order_id'          => $order->get_id(),
+					'midtrans_order_id'    => $midtrans_order_id,
+					'environment'          => $key_diag['environment'],
+					'server_key_source'    => $key_diag['source'],
+					'server_key_fp'        => $key_diag['key_fingerprint'],
+					'midtrans_status'      => '-',
+					'fraud_status'         => '-',
+					'transaction_id'       => '',
+					'wc_status'            => $order->get_status(),
+					'payment_complete_ran' => false,
+					'message'              => (string) $validation['message'],
+				);
+			}
+
+			$remote             = is_array( $validation['payload'] ) ? $validation['payload'] : array();
+			$remote_txn_status  = (string) ( $validation['transaction_status'] ?? '' );
+			$remote_fraud       = (string) ( $validation['fraud_status'] ?? '' );
+			$remote_txn_id      = isset( $remote['transaction_id'] ) ? sanitize_text_field( (string) $remote['transaction_id'] ) : '';
+			$remote_pay_type    = isset( $remote['payment_type'] ) ? sanitize_key( (string) $remote['payment_type'] ) : '';
+			$remote_settled_at  = isset( $remote['settlement_time'] )
+				? sanitize_text_field( (string) $remote['settlement_time'] )
+				: ( isset( $remote['transaction_time'] ) ? sanitize_text_field( (string) $remote['transaction_time'] ) : '' );
+
+			$diag['status_api_verification'] = 'verified';
+			$diag['transaction_status']      = '' !== $remote_txn_status ? $remote_txn_status : '-';
+			$diag['fraud_status']            = '' !== $remote_fraud ? $remote_fraud : '-';
+
+			$is_settled_paid = 'settlement' === $remote_txn_status
+				|| ( 'capture' === $remote_txn_status && 'accept' === $remote_fraud );
+
+			if ( ! $is_settled_paid ) {
+				$this->write_diagnostic_log( $gateway, 'notice', 'reconcile_not_settled', $diag );
+				return array(
+					'ok'                   => false,
+					'status'               => 'not_settled',
+					'wc_order_id'          => $order->get_id(),
+					'midtrans_order_id'    => $midtrans_order_id,
+					'environment'          => $key_diag['environment'],
+					'server_key_source'    => $key_diag['source'],
+					'server_key_fp'        => $key_diag['key_fingerprint'],
+					'midtrans_status'      => '' !== $remote_txn_status ? $remote_txn_status : '-',
+					'fraud_status'         => '' !== $remote_fraud ? $remote_fraud : '-',
+					'transaction_id'       => $remote_txn_id,
+					'wc_status'            => $order->get_status(),
+					'payment_complete_ran' => false,
+					'message'              => sprintf(
+						/* translators: %s: Midtrans transaction_status */
+						__( 'Transaksi Midtrans belum berstatus dibayar yang sah (status API: %s). Order tidak diubah.', 'archondigital-payments' ),
+						'' !== $remote_txn_status ? $remote_txn_status : '-'
+					),
+				);
+			}
+
+			$event_key        = $this->build_event_key( $remote_txn_id, $remote_txn_status, $remote_fraud, $midtrans_order_id, $remote );
+			$processed_events = $order->get_meta( MidtransGateway::META_PROCESSED_EVENTS, true );
+			if ( ! is_array( $processed_events ) ) {
+				$processed_events = array();
+			}
+
+			if ( in_array( $event_key, $processed_events, true ) ) {
+				$diag['payment_complete'] = 'skipped_idempotent';
+				$this->write_diagnostic_log( $gateway, 'notice', 'reconcile_idempotent_skip', $diag );
+				return array(
+					'ok'                   => true,
+					'status'               => 'already_processed',
+					'wc_order_id'          => $order->get_id(),
+					'midtrans_order_id'    => $midtrans_order_id,
+					'environment'          => $key_diag['environment'],
+					'server_key_source'    => $key_diag['source'],
+					'server_key_fp'        => $key_diag['key_fingerprint'],
+					'midtrans_status'      => $remote_txn_status,
+					'fraud_status'         => $remote_fraud,
+					'transaction_id'       => $remote_txn_id,
+					'wc_status'            => $order->get_status(),
+					'payment_complete_ran' => false,
+					'message'              => __( 'Event pembayaran ini sudah pernah diproses sebelumnya (idempoten).', 'archondigital-payments' ),
+				);
+			}
+
+			$result_status = $this->apply_midtrans_status(
+				$order,
+				$gateway,
+				$midtrans_order_id,
+				$remote_txn_id,
+				$remote_txn_status,
+				$remote_fraud,
+				$remote_pay_type,
+				$remote_settled_at,
+				$remote
+			);
+
+			if ( 'payment_failed' === $result_status ) {
+				$diag['payment_complete'] = 'returned_false';
+				$diag['wc_status']        = $order->get_status();
+				$this->write_diagnostic_log( $gateway, 'error', 'reconcile_payment_completion_failed', $diag );
+				return array(
+					'ok'                   => false,
+					'status'               => 'payment_completion_failed',
+					'wc_order_id'          => $order->get_id(),
+					'midtrans_order_id'    => $midtrans_order_id,
+					'environment'          => $key_diag['environment'],
+					'server_key_source'    => $key_diag['source'],
+					'server_key_fp'        => $key_diag['key_fingerprint'],
+					'midtrans_status'      => $remote_txn_status,
+					'fraud_status'         => $remote_fraud,
+					'transaction_id'       => $remote_txn_id,
+					'wc_status'            => $order->get_status(),
+					'payment_complete_ran' => false,
+					'message'              => __( 'WooCommerce payment_complete() gagal menyelesaikan order.', 'archondigital-payments' ),
+				);
+			}
+
+			$processed_events[] = $event_key;
+			$order->update_meta_data( MidtransGateway::META_PROCESSED_EVENTS, array_values( array_unique( $processed_events ) ) );
+			$order->add_order_note(
+				sprintf(
+					/* translators: 1: Midtrans order ID, 2: Midtrans status */
+					__( 'Rekonsiliasi administrator via Midtrans Get Status API berhasil untuk %1$s (status: %2$s).', 'archondigital-payments' ),
+					$midtrans_order_id,
+					$remote_txn_status
+				)
+			);
+			$order->save();
+
+			$diag['payment_complete'] = 'paid' === $result_status ? 'success' : 'not_applicable_' . $result_status;
+			$diag['wc_status']        = $order->get_status();
+			$this->write_diagnostic_log( $gateway, 'notice', 'reconcile_completed', $diag );
+
+			return array(
+				'ok'                   => true,
+				'status'               => $result_status,
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => $midtrans_order_id,
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => $remote_txn_status,
+				'fraud_status'         => $remote_fraud,
+				'transaction_id'       => $remote_txn_id,
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => 'paid' === $result_status,
+				'message'              => __( 'Pembayaran terverifikasi via Get Status API dan order diselesaikan melalui payment_complete().', 'archondigital-payments' ),
+			);
+		} catch ( \Throwable $exception ) {
+			$diag['payment_complete'] = 'exception';
+			$diag['error']            = sanitize_text_field( $exception->getMessage() );
+			$this->write_diagnostic_log( $gateway, 'error', 'reconcile_exception', $diag );
+			return array(
+				'ok'                   => false,
+				'status'               => 'reconcile_exception',
+				'wc_order_id'          => $order->get_id(),
+				'midtrans_order_id'    => $midtrans_order_id,
+				'environment'          => $key_diag['environment'],
+				'server_key_source'    => $key_diag['source'],
+				'server_key_fp'        => $key_diag['key_fingerprint'],
+				'midtrans_status'      => '-',
+				'fraud_status'         => '-',
+				'transaction_id'       => '',
+				'wc_status'            => $order->get_status(),
+				'payment_complete_ran' => false,
+				'message'              => __( 'Terjadi kesalahan internal saat melakukan rekonsiliasi.', 'archondigital-payments' ),
+			);
+		} finally {
+			delete_transient( $lock_key );
+		}
+	}
+
+	/**
 	 * Apply verified Midtrans status onto the WooCommerce Order lifecycle.
 	 *
 	 * @param \WC_Order            $order              WooCommerce order.
@@ -987,15 +1446,69 @@ final class MidtransWebhookHandler {
 		string $fraud_status,
 		array &$diag
 	): ?WP_REST_Response {
+		$validation = $this->fetch_and_validate_status_api(
+			$gateway,
+			$server_key,
+			$order,
+			$midtrans_order_id,
+			$expected_amount,
+			$transaction_status,
+			$fraud_status,
+			$diag,
+			true
+		);
+
+		if ( ! empty( $validation['valid'] ) ) {
+			return null;
+		}
+
+		return $this->respond_with_log(
+			$gateway,
+			(string) $validation['log_level'],
+			(string) $validation['event'],
+			$diag,
+			array( 'message' => (string) $validation['message'] ),
+			(int) $validation['http_status']
+		);
+	}
+
+	/**
+	 * Reusable server-to-server Midtrans Core v2 Get Status API query and payload validation.
+	 *
+	 * Validates order_id, gross_amount, and currency unconditionally; when `$expected_txn_status`
+	 * is provided (webhook cross-check), also verifies transaction_status and capture fraud_status match.
+	 *
+	 * @param MidtransGateway      $gateway             Gateway instance.
+	 * @param string               $server_key          Active Midtrans Server Key for Basic Auth.
+	 * @param \WC_Order            $order               WooCommerce order.
+	 * @param string               $midtrans_order_id   Midtrans order reference.
+	 * @param int                  $expected_amount     Expected integer IDR order total.
+	 * @param string|null          $expected_txn_status Optional webhook transaction_status to match.
+	 * @param string|null          $expected_fraud      Optional webhook fraud_status to match on capture.
+	 * @param array<string, mixed> $diag                Diagnostic context (passed by reference).
+	 * @param bool                 $add_failure_notes   Whether to append failure order notes (webhook mode).
+	 * @return array<string, mixed>
+	 */
+	private function fetch_and_validate_status_api(
+		MidtransGateway $gateway,
+		string $server_key,
+		\WC_Order $order,
+		string $midtrans_order_id,
+		int $expected_amount,
+		?string $expected_txn_status,
+		?string $expected_fraud,
+		array &$diag,
+		bool $add_failure_notes
+	): array {
 		if ( ! class_exists( MidtransClient::class ) ) {
 			$diag['status_api_verification'] = 'failed:client_missing';
-			return $this->respond_with_log(
-				$gateway,
-				'error',
-				'status_api_client_missing',
-				$diag,
-				array( 'message' => 'Midtrans HTTP client unavailable.' ),
-				503
+			return array(
+				'valid'       => false,
+				'reason'      => 'status_api_client_missing',
+				'event'       => 'status_api_client_missing',
+				'log_level'   => 'error',
+				'http_status' => 503,
+				'message'     => 'Midtrans HTTP client unavailable.',
 			);
 		}
 
@@ -1015,35 +1528,37 @@ final class MidtransWebhookHandler {
 			$diag['status_api_verification'] = 'failed:' . sanitize_key( $remote->get_error_code() );
 			$diag['status_api_http']         = (string) $remote_http;
 
-			$order->add_order_note(
-				sprintf(
-					/* translators: 1: Midtrans order ID, 2: error code */
-					__( 'Verifikasi Get Status API Midtrans gagal untuk %1$s (%2$s). Status order tidak diubah.', 'archondigital-payments' ),
-					$midtrans_order_id,
-					sanitize_text_field( $remote->get_error_code() )
-				)
-			);
-			$order->save();
+			if ( $add_failure_notes ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: 1: Midtrans order ID, 2: error code */
+						__( 'Verifikasi Get Status API Midtrans gagal untuk %1$s (%2$s). Status order tidak diubah.', 'archondigital-payments' ),
+						$midtrans_order_id,
+						sanitize_text_field( $remote->get_error_code() )
+					)
+				);
+				$order->save();
+			}
 
-			return $this->respond_with_log(
-				$gateway,
-				'error',
-				'status_api_error',
-				$diag,
-				array( 'message' => 'Failed verifying transaction status with Midtrans API.' ),
-				$http_status
+			return array(
+				'valid'       => false,
+				'reason'      => 'status_api_error',
+				'event'       => 'status_api_error',
+				'log_level'   => 'error',
+				'http_status' => $http_status,
+				'message'     => 'Failed verifying transaction status with Midtrans API.',
 			);
 		}
 
 		if ( ! is_array( $remote ) ) {
 			$diag['status_api_verification'] = 'failed:invalid_response';
-			return $this->respond_with_log(
-				$gateway,
-				'error',
-				'status_api_invalid_response',
-				$diag,
-				array( 'message' => 'Invalid response from Midtrans Status API.' ),
-				502
+			return array(
+				'valid'       => false,
+				'reason'      => 'status_api_invalid_response',
+				'event'       => 'status_api_invalid_response',
+				'log_level'   => 'error',
+				'http_status' => 502,
+				'message'     => 'Invalid response from Midtrans Status API.',
 			);
 		}
 
@@ -1052,18 +1567,20 @@ final class MidtransWebhookHandler {
 			: '';
 		if ( '' === $remote_order_id || $remote_order_id !== $midtrans_order_id ) {
 			$diag['status_api_verification'] = 'failed:order_id_mismatch';
-			$order->add_order_note(
-				__( 'Notifikasi Midtrans ditolak: order_id pada Get Status API tidak cocok dengan pesanan.', 'archondigital-payments' )
-			);
-			$order->save();
+			if ( $add_failure_notes ) {
+				$order->add_order_note(
+					__( 'Notifikasi Midtrans ditolak: order_id pada Get Status API tidak cocok dengan pesanan.', 'archondigital-payments' )
+				);
+				$order->save();
+			}
 
-			return $this->respond_with_log(
-				$gateway,
-				'error',
-				'status_api_order_mismatch',
-				$diag,
-				array( 'message' => 'Midtrans Status API order_id mismatch.' ),
-				409
+			return array(
+				'valid'       => false,
+				'reason'      => 'order_id_mismatch',
+				'event'       => 'status_api_order_mismatch',
+				'log_level'   => 'error',
+				'http_status' => 409,
+				'message'     => 'Midtrans Status API order_id mismatch.',
 			);
 		}
 
@@ -1071,23 +1588,25 @@ final class MidtransWebhookHandler {
 		$remote_amount    = '' !== $remote_gross_raw ? (int) round( (float) $remote_gross_raw ) : -1;
 		if ( $remote_amount <= 0 || $remote_amount !== $expected_amount ) {
 			$diag['status_api_verification'] = sprintf( 'failed:amount_mismatch(%d!=%d)', $remote_amount, $expected_amount );
-			$order->add_order_note(
-				sprintf(
-					/* translators: 1: remote amount, 2: expected amount */
-					__( 'Notifikasi Midtrans ditolak: nominal Get Status API tidak cocok (API %1$d, order %2$d).', 'archondigital-payments' ),
-					$remote_amount,
-					$expected_amount
-				)
-			);
-			$order->save();
+			if ( $add_failure_notes ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: 1: remote amount, 2: expected amount */
+						__( 'Notifikasi Midtrans ditolak: nominal Get Status API tidak cocok (API %1$d, order %2$d).', 'archondigital-payments' ),
+						$remote_amount,
+						$expected_amount
+					)
+				);
+				$order->save();
+			}
 
-			return $this->respond_with_log(
-				$gateway,
-				'error',
-				'status_api_amount_mismatch',
-				$diag,
-				array( 'message' => 'Midtrans Status API gross_amount mismatch.' ),
-				400
+			return array(
+				'valid'       => false,
+				'reason'      => 'amount_mismatch',
+				'event'       => 'status_api_amount_mismatch',
+				'log_level'   => 'error',
+				'http_status' => 400,
+				'message'     => 'Midtrans Status API gross_amount mismatch.',
 			);
 		}
 
@@ -1096,57 +1615,64 @@ final class MidtransWebhookHandler {
 			: '';
 		if ( '' !== $remote_currency && strtoupper( $order->get_currency() ) !== $remote_currency ) {
 			$diag['status_api_verification'] = sprintf( 'failed:currency_mismatch(%s!=%s)', $remote_currency, strtoupper( $order->get_currency() ) );
-			$order->add_order_note(
-				sprintf(
-					/* translators: 1: remote currency, 2: order currency */
-					__( 'Notifikasi Midtrans ditolak: mata uang Get Status API tidak cocok (%1$s vs %2$s).', 'archondigital-payments' ),
-					$remote_currency,
-					$order->get_currency()
-				)
-			);
-			$order->save();
+			if ( $add_failure_notes ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: 1: remote currency, 2: order currency */
+						__( 'Notifikasi Midtrans ditolak: mata uang Get Status API tidak cocok (%1$s vs %2$s).', 'archondigital-payments' ),
+						$remote_currency,
+						$order->get_currency()
+					)
+				);
+				$order->save();
+			}
 
-			return $this->respond_with_log(
-				$gateway,
-				'warning',
-				'status_api_currency_mismatch',
-				$diag,
-				array( 'message' => 'Midtrans Status API currency mismatch.' ),
-				400
+			return array(
+				'valid'       => false,
+				'reason'      => 'currency_mismatch',
+				'event'       => 'status_api_currency_mismatch',
+				'log_level'   => 'warning',
+				'http_status' => 400,
+				'message'     => 'Midtrans Status API currency mismatch.',
 			);
 		}
 
 		$remote_txn_status = isset( $remote['transaction_status'] ) && is_scalar( $remote['transaction_status'] )
 			? sanitize_key( (string) $remote['transaction_status'] )
 			: '';
-		if ( '' === $remote_txn_status || $remote_txn_status !== $transaction_status ) {
-			$diag['status_api_verification'] = sprintf( 'failed:status_mismatch(%s!=%s)', $remote_txn_status, $transaction_status );
-			return $this->respond_with_log(
-				$gateway,
-				'warning',
-				'status_api_status_mismatch',
-				$diag,
-				array( 'message' => 'Midtrans Status API transaction_status mismatch.' ),
-				409
+		if ( null !== $expected_txn_status && ( '' === $remote_txn_status || $remote_txn_status !== $expected_txn_status ) ) {
+			$diag['status_api_verification'] = sprintf( 'failed:status_mismatch(%s!=%s)', $remote_txn_status, $expected_txn_status );
+			return array(
+				'valid'       => false,
+				'reason'      => 'status_mismatch',
+				'event'       => 'status_api_status_mismatch',
+				'log_level'   => 'warning',
+				'http_status' => 409,
+				'message'     => 'Midtrans Status API transaction_status mismatch.',
 			);
 		}
 
 		$remote_fraud = isset( $remote['fraud_status'] ) && is_scalar( $remote['fraud_status'] )
 			? sanitize_key( (string) $remote['fraud_status'] )
 			: '';
-		if ( 'capture' === $transaction_status && '' !== $remote_fraud && $remote_fraud !== $fraud_status ) {
-			$diag['status_api_verification'] = sprintf( 'failed:fraud_mismatch(%s!=%s)', $remote_fraud, $fraud_status );
-			return $this->respond_with_log(
-				$gateway,
-				'warning',
-				'status_api_fraud_mismatch',
-				$diag,
-				array( 'message' => 'Midtrans Status API fraud_status mismatch.' ),
-				409
+		if ( null !== $expected_txn_status && 'capture' === $expected_txn_status && '' !== $remote_fraud && $remote_fraud !== (string) $expected_fraud ) {
+			$diag['status_api_verification'] = sprintf( 'failed:fraud_mismatch(%s!=%s)', $remote_fraud, (string) $expected_fraud );
+			return array(
+				'valid'       => false,
+				'reason'      => 'fraud_mismatch',
+				'event'       => 'status_api_fraud_mismatch',
+				'log_level'   => 'warning',
+				'http_status' => 409,
+				'message'     => 'Midtrans Status API fraud_status mismatch.',
 			);
 		}
 
-		return null;
+		return array(
+			'valid'              => true,
+			'payload'            => $remote,
+			'transaction_status' => $remote_txn_status,
+			'fraud_status'       => $remote_fraud,
+		);
 	}
 
 	/**

@@ -53,6 +53,11 @@ final class PaymentsAdminPage {
 	private const DIAG_NONCE_ACTION = 'archondigital_payments_run_diag';
 
 	/**
+	 * Nonce action for protected administrator-only Get Status API order reconciliation.
+	 */
+	private const RECONCILE_NONCE_ACTION = 'archondigital_payments_reconcile_order';
+
+	/**
 	 * Render Stage 6 Midtrans integration status overview and protected admin diagnostics.
 	 */
 	public function render_page(): void {
@@ -60,10 +65,18 @@ final class PaymentsAdminPage {
 			wp_die( esc_html__( 'Anda tidak memiliki izin untuk mengakses halaman ini.', 'archondigital-payments' ) );
 		}
 
-		$diag_results = null;
+		$diag_results     = null;
+		$reconcile_result = null;
+		$reconcile_input  = '';
+
 		if ( isset( $_POST['archondigital_run_diag'] ) ) {
 			check_admin_referer( self::DIAG_NONCE_ACTION, '_ad_diag_nonce' );
 			$diag_results = $this->run_admin_diagnostics();
+		} elseif ( isset( $_POST['archondigital_run_reconcile'] ) ) {
+			check_admin_referer( self::RECONCILE_NONCE_ACTION, '_ad_reconcile_nonce' );
+			$reconcile_order_id = isset( $_POST['ad_reconcile_order_id'] ) ? absint( wp_unslash( $_POST['ad_reconcile_order_id'] ) ) : 0;
+			$reconcile_input    = $reconcile_order_id > 0 ? (string) $reconcile_order_id : '';
+			$reconcile_result   = ( new MidtransWebhookHandler() )->reconcile_order( $reconcile_order_id );
 		}
 
 		$wc_active    = class_exists( 'WooCommerce' );
@@ -204,6 +217,76 @@ final class PaymentsAdminPage {
 								<td><code style="word-break: break-word; white-space: normal;"><?php echo esc_html( $row['detail'] ); ?></code></td>
 							</tr>
 						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+
+			<hr style="margin: 28px 0 20px; max-width: 780px;" />
+			<h2><?php echo esc_html__( 'Rekonsiliasi Pembayaran Order via Get Status API (Khusus Administrator)', 'archondigital-payments' ); ?></h2>
+			<p style="max-width: 780px;">
+				<?php echo esc_html__( 'Memeriksa status transaksi aktual langsung ke Midtrans Core v2 Get Status API menggunakan Server Key aktif. Midtrans Order ID, nominal, dan mata uang diambil otomatis dari objek WooCommerce Order (bukan input bebas) dan pembayaran hanya diselesaikan melalui payment_complete() apabila valid serta order belum dibayar.', 'archondigital-payments' ); ?>
+			</p>
+
+			<form method="post" action="" style="margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+				<?php wp_nonce_field( self::RECONCILE_NONCE_ACTION, '_ad_reconcile_nonce' ); ?>
+				<input type="hidden" name="archondigital_run_reconcile" value="1" />
+				<label for="ad_reconcile_order_id"><strong><?php echo esc_html__( 'WooCommerce Order ID:', 'archondigital-payments' ); ?></strong></label>
+				<input
+					type="number"
+					id="ad_reconcile_order_id"
+					name="ad_reconcile_order_id"
+					min="1"
+					step="1"
+					required
+					placeholder="50"
+					value="<?php echo esc_attr( $reconcile_input ); ?>"
+					style="width: 140px;"
+				/>
+				<button type="submit" class="button button-primary">
+					<?php echo esc_html__( 'Periksa & Rekonsiliasi via Get Status API', 'archondigital-payments' ); ?>
+				</button>
+			</form>
+
+			<?php if ( is_array( $reconcile_result ) ) : ?>
+				<table class="widefat striped" style="max-width: 960px; margin-top: 16px;">
+					<tbody>
+						<tr>
+							<th scope="row" style="width: 260px;"><?php echo esc_html__( 'Hasil Rekonsiliasi', 'archondigital-payments' ); ?></th>
+							<td>
+								<strong style="color: <?php echo ! empty( $reconcile_result['ok'] ) ? '#0a7f38' : '#b32d2e'; ?>;">
+									<?php echo esc_html( strtoupper( (string) ( $reconcile_result['status'] ?? '-' ) ) ); ?>
+								</strong>
+								— <?php echo esc_html( (string) ( $reconcile_result['message'] ?? '' ) ); ?>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'WC Order / Status Order', 'archondigital-payments' ); ?></th>
+							<td><code>#<?php echo esc_html( (string) ( $reconcile_result['wc_order_id'] ?? 0 ) ); ?></code> · <?php echo esc_html( (string) ( $reconcile_result['wc_status'] ?? '-' ) ); ?></td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Midtrans Order ID (dari WC Order)', 'archondigital-payments' ); ?></th>
+							<td><code><?php echo esc_html( (string) ( $reconcile_result['midtrans_order_id'] ?? '-' ) ); ?></code></td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Environment & Server Key', 'archondigital-payments' ); ?></th>
+							<td>
+								<code><?php echo esc_html( (string) ( $reconcile_result['environment'] ?? '-' ) ); ?></code>
+								· source=<code><?php echo esc_html( (string) ( $reconcile_result['server_key_source'] ?? '-' ) ); ?></code>
+								· fp=<code><?php echo esc_html( (string) ( $reconcile_result['server_key_fp'] ?? '-' ) ); ?></code>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Status Midtrans API / Transaction ID', 'archondigital-payments' ); ?></th>
+							<td>
+								<code><?php echo esc_html( (string) ( $reconcile_result['midtrans_status'] ?? '-' ) ); ?></code>
+								(fraud: <code><?php echo esc_html( (string) ( $reconcile_result['fraud_status'] ?? '-' ) ); ?></code>)
+								· txn=<code><?php echo esc_html( '' !== (string) ( $reconcile_result['transaction_id'] ?? '' ) ? (string) $reconcile_result['transaction_id'] : '-' ); ?></code>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'payment_complete() Dijalankan', 'archondigital-payments' ); ?></th>
+							<td><code><?php echo ! empty( $reconcile_result['payment_complete_ran'] ) ? 'yes' : 'no'; ?></code></td>
+						</tr>
 					</tbody>
 				</table>
 			<?php endif; ?>

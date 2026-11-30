@@ -1052,6 +1052,105 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				$this->assertStringNotContainsString( $sig, $logs_joined );
 				$this->assertStringNotContainsString( $cap_sig, $logs_joined );
 			}
+
+			public function test_reconcile_order_covers_settlement_pending_amount_currency_api_failure_and_already_paid(): void {
+				MidtransWebhookIntegrationHarness::boot_gateway();
+				$handler = new MidtransWebhookHandler();
+
+				// 1) Status pending -> must NOT mark paid or mutate order.
+				$order_pending = MidtransWebhookIntegrationHarness::seed_order( 50, 'AD-50-whi11q', 150000.0, 'IDR' );
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-whi11q',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'pending',
+					)
+				);
+				$res_pending = $handler->reconcile_order( 50 );
+				$this->assertFalse( $res_pending['ok'] );
+				$this->assertSame( 'not_settled', $res_pending['status'] );
+				$this->assertSame( 0, $order_pending->payment_complete_calls );
+				$this->assertSame( 'pending', $order_pending->get_status() );
+				$this->assertSame( array(), $order_pending->get_notes() );
+
+				// 2) Nominal (gross_amount) berbeda -> rejected, order unchanged.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-whi11q',
+						'gross_amount'       => '100000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'settlement',
+					)
+				);
+				$res_amount = $handler->reconcile_order( 50 );
+				$this->assertFalse( $res_amount['ok'] );
+				$this->assertSame( 'amount_mismatch', $res_amount['status'] );
+				$this->assertSame( 0, $order_pending->payment_complete_calls );
+				$this->assertSame( 'pending', $order_pending->get_status() );
+
+				// 3) Currency berbeda -> rejected, order unchanged.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-whi11q',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'USD',
+						'transaction_status' => 'settlement',
+					)
+				);
+				$res_currency = $handler->reconcile_order( 50 );
+				$this->assertFalse( $res_currency['ok'] );
+				$this->assertSame( 'currency_mismatch', $res_currency['status'] );
+				$this->assertSame( 0, $order_pending->payment_complete_calls );
+				$this->assertSame( 'pending', $order_pending->get_status() );
+
+				// 4) API gagal (HTTP 500 & transport WP_Error) -> rejected, order unchanged.
+				MidtransWebhookIntegrationHarness::queue_status_api_json( 500, array( 'status_message' => 'Internal error' ) );
+				$res_api_500 = $handler->reconcile_order( 50 );
+				$this->assertFalse( $res_api_500['ok'] );
+				$this->assertSame( 'status_api_error', $res_api_500['status'] );
+				$this->assertSame( 0, $order_pending->payment_complete_calls );
+
+				$GLOBALS['ad_test_http_queue'][] = new \WP_Error( 'http_request_failed', 'Timeout' );
+				$res_api_err                     = $handler->reconcile_order( 50 );
+				$this->assertFalse( $res_api_err['ok'] );
+				$this->assertSame( 'status_api_error', $res_api_err['status'] );
+				$this->assertSame( 0, $order_pending->payment_complete_calls );
+				$this->assertSame( 'pending', $order_pending->get_status() );
+
+				// 5) Settlement valid -> calls payment_complete($transaction_id) once and records META_PROCESSED_EVENTS.
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-50-whi11q',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+						'transaction_id'     => 'txn-reconcile-50',
+						'payment_type'       => 'qris',
+					)
+				);
+				$res_paid = $handler->reconcile_order( 50 );
+				$this->assertTrue( $res_paid['ok'] );
+				$this->assertSame( 'paid', $res_paid['status'] );
+				$this->assertTrue( $res_paid['payment_complete_ran'] );
+				$this->assertSame( 1, $order_pending->payment_complete_calls );
+				$this->assertSame( array( 'txn-reconcile-50' ), $order_pending->payment_complete_txn_ids );
+				$this->assertSame( 'completed', $order_pending->get_status() );
+
+				// 6) Order sudah dibayar -> already_paid without calling payment_complete() or Get Status API again.
+				$http_calls_before_paid = count( $GLOBALS['ad_test_http_requests'] );
+				$res_already_paid       = $handler->reconcile_order( 50 );
+				$this->assertTrue( $res_already_paid['ok'] );
+				$this->assertSame( 'already_paid', $res_already_paid['status'] );
+				$this->assertFalse( $res_already_paid['payment_complete_ran'] );
+				$this->assertSame( 1, $order_pending->payment_complete_calls );
+				$this->assertCount( $http_calls_before_paid, $GLOBALS['ad_test_http_requests'] );
+			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
 		$sig_secret = MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET;
@@ -1357,6 +1456,91 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			&& false === strpos( $all_logs, $capture_sig )
 			&& false === strpos( $all_logs, $srv_only_sig ),
 			'integration: logs never expose Server Key, Signature Secret Key, or full signature'
+		);
+
+		// 15: Admin reconciliation via Get Status API (settlement valid, pending, amount mismatch, currency mismatch, API failure, already paid).
+		MidtransWebhookIntegrationHarness::boot_gateway();
+		$reconcile_handler = new MidtransWebhookHandler();
+		$rec_order         = MidtransWebhookIntegrationHarness::seed_order( 50, 'AD-50-whi11q', 150000.0, 'IDR' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-whi11q',
+				'gross_amount'       => '150000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'pending',
+			)
+		);
+		$rec_pending = $reconcile_handler->reconcile_order( 50 );
+		$assert( false === $rec_pending['ok'] && 'not_settled' === $rec_pending['status'] && 0 === $rec_order->payment_complete_calls && 'pending' === $rec_order->get_status(), 'reconcile: pending status does not alter order or call payment_complete' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-whi11q',
+				'gross_amount'       => '125000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'settlement',
+			)
+		);
+		$rec_amount = $reconcile_handler->reconcile_order( 50 );
+		$assert( false === $rec_amount['ok'] && 'amount_mismatch' === $rec_amount['status'] && 0 === $rec_order->payment_complete_calls, 'reconcile: gross_amount mismatch rejected without altering order' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-whi11q',
+				'gross_amount'       => '150000.00',
+				'currency'           => 'USD',
+				'transaction_status' => 'settlement',
+			)
+		);
+		$rec_curr = $reconcile_handler->reconcile_order( 50 );
+		$assert( false === $rec_curr['ok'] && 'currency_mismatch' === $rec_curr['status'] && 0 === $rec_order->payment_complete_calls, 'reconcile: currency mismatch rejected without altering order' );
+
+		$GLOBALS['ad_test_http_queue'][] = new \WP_Error( 'http_request_failed', 'Timeout' );
+		$rec_api_fail                    = $reconcile_handler->reconcile_order( 50 );
+		$assert( false === $rec_api_fail['ok'] && 'status_api_error' === $rec_api_fail['status'] && 0 === $rec_order->payment_complete_calls, 'reconcile: API failure rejected without altering order' );
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-50-whi11q',
+				'gross_amount'       => '150000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+				'transaction_id'     => 'txn-reconcile-50',
+				'payment_type'       => 'qris',
+			)
+		);
+		$rec_ok = $reconcile_handler->reconcile_order( 50 );
+		$assert(
+			true === $rec_ok['ok']
+			&& 'paid' === $rec_ok['status']
+			&& true === $rec_ok['payment_complete_ran']
+			&& 1 === $rec_order->payment_complete_calls
+			&& array( 'txn-reconcile-50' ) === $rec_order->payment_complete_txn_ids
+			&& 'completed' === $rec_order->get_status(),
+			'reconcile: valid settlement completes order via payment_complete once'
+		);
+
+		$rec_http_before = count( $GLOBALS['ad_test_http_requests'] );
+		$rec_already     = $reconcile_handler->reconcile_order( 50 );
+		$assert(
+			true === $rec_already['ok']
+			&& 'already_paid' === $rec_already['status']
+			&& false === $rec_already['payment_complete_ran']
+			&& 1 === $rec_order->payment_complete_calls
+			&& count( $GLOBALS['ad_test_http_requests'] ) === $rec_http_before,
+			'reconcile: already-paid order is idempotent without calling payment_complete or Status API'
+		);
+
+		$rec_logs = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+		$assert(
+			false === strpos( $rec_logs, $server_key ) && false === strpos( $rec_logs, $sig_secret ),
+			'reconcile: logs never expose Server Key or Signature Secret Key'
 		);
 	}
 }
