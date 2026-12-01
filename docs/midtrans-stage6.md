@@ -81,9 +81,10 @@ https://<domain-publik-anda>/wp-json/archondigital-payments/v1/midtrans/notifica
 ### Catatan Pengujian Webhook dari Laragon (`http://archondigital.test/`)
 Midtrans cloud tidak dapat mengirim webhook ke domain lokal `.test` atau `localhost`. Untuk menguji webhook nyata di Laragon:
 1. Jalankan tunnel HTTPS publik menuju vhost Laragon (misalnya **Cloudflare Tunnel** `cloudflared tunnel --url http://archondigital.test --http-host-header=archondigital.test` atau **ngrok** `ngrok http --host-header=archondigital.test 80`).
-2. Gunakan URL HTTPS publik sementara dari tunnel tersebut pada **Payment Notification URL** di Midtrans Sandbox Dashboard:
+2. Jika Anda juga membuka halaman storefront atau WP Admin langsung melalui URL `https://<subdomain-tunnel>/`, salin blok **Deteksi HTTPS Reverse Proxy Lokal** dari [`docs/examples/wp-config-local.example.php`](examples/wp-config-local.example.php) ke `C:\laragon\www\archondigital\wp-config.php` (pastikan tidak ada `define('WP_HOME', ...)` / `define('WP_SITEURL', ...)` statis yang menimpanya) agar CSS, JavaScript, gambar, dan favicon tidak diblokir sebagai *Mixed Content*.
+3. Gunakan URL HTTPS publik sementara dari tunnel tersebut pada **Payment Notification URL** di Midtrans Sandbox Dashboard:
    `https://<subdomain-tunnel>/wp-json/archondigital-payments/v1/midtrans/notification`
-3. Pastikan **Settings → Permalinks** WordPress menggunakan **Post name** (`/%postname%/`) agar `/wp-json/` aktif.
+4. Pastikan **Settings → Permalinks** WordPress menggunakan **Post name** (`/%postname%/`) agar `/wp-json/` aktif.
 
 ---
 
