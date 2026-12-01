@@ -40,7 +40,7 @@ define( 'SCRIPT_DEBUG', true );
 // ** Keamanan Editor Tema/Plugin di Admin ** //
 define( 'DISALLOW_FILE_EDIT', true );
 
-// ** Deteksi HTTPS Reverse Proxy Lokal (ngrok / Cloudflare Tunnel) ** //
+// ** Deteksi HTTPS & Host Reverse Proxy Lokal (ngrok / Cloudflare Tunnel) ** //
 // Hanya aktif pada environment 'local' dari alamat proxy lokal tepercaya (127.0.0.1 / ::1).
 // Tidak mengubah URL database dan tidak memengaruhi akses HTTP lokal biasa maupun produksi.
 if ( defined( 'WP_ENVIRONMENT_TYPE' ) && 'local' === WP_ENVIRONMENT_TYPE ) {
@@ -54,22 +54,89 @@ if ( defined( 'WP_ENVIRONMENT_TYPE' ) && 'local' === WP_ENVIRONMENT_TYPE ) {
 		$_SERVER['HTTPS']       = 'on';
 		$_SERVER['SERVER_PORT'] = '443';
 
-		$forwarded_host = '';
+		$host_candidates = array();
 		if ( ! empty( $_SERVER['HTTP_X_FORWARDED_HOST'] ) ) {
-			$hosts          = explode( ',', (string) $_SERVER['HTTP_X_FORWARDED_HOST'] );
-			$forwarded_host = strtolower( trim( $hosts[0] ) );
-		} elseif ( ! empty( $_SERVER['HTTP_HOST'] ) ) {
-			$forwarded_host = strtolower( trim( (string) $_SERVER['HTTP_HOST'] ) );
+			$parts             = explode( ',', (string) $_SERVER['HTTP_X_FORWARDED_HOST'] );
+			$host_candidates[] = $parts[0];
 		}
-		$forwarded_host = (string) preg_replace( '/:(443|80)$/', '', $forwarded_host );
+		if ( ! empty( $_SERVER['HTTP_X_ORIGINAL_HOST'] ) ) {
+			$parts             = explode( ',', (string) $_SERVER['HTTP_X_ORIGINAL_HOST'] );
+			$host_candidates[] = $parts[0];
+		}
+		if ( ! empty( $_SERVER['HTTP_FORWARDED'] ) && 1 === preg_match( '/(?:^|[;,]\s*)host="?([^";,\s]+)"?/i', (string) $_SERVER['HTTP_FORWARDED'], $fwd_match ) ) {
+			$host_candidates[] = $fwd_match[1];
+		}
+		if ( ! empty( $_SERVER['HTTP_HOST'] ) ) {
+			$host_candidates[] = (string) $_SERVER['HTTP_HOST'];
+		}
 
-		if ( 1 === preg_match( '/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:ngrok-free\.app|ngrok-free\.dev|ngrok\.io|ngrok\.app|trycloudflare\.com)$/', $forwarded_host ) ) {
-			$_SERVER['HTTP_HOST'] = $forwarded_host;
+		$tunnel_host = '';
+		foreach ( $host_candidates as $candidate ) {
+			$normalized = strtolower( trim( (string) $candidate ) );
+			$normalized = (string) preg_replace( '/:(443|80)$/', '', $normalized );
+			if ( 1 === preg_match( '/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:ngrok-free\.app|ngrok-free\.dev|ngrok\.io|ngrok\.app|trycloudflare\.com)$/', $normalized ) ) {
+				$tunnel_host = $normalized;
+				break;
+			}
+		}
+
+		if ( '' !== $tunnel_host ) {
+			$tunnel_origin          = 'https://' . $tunnel_host;
+			$_SERVER['HTTP_HOST']   = $tunnel_host;
+			$_SERVER['SERVER_NAME'] = $tunnel_host;
+
+			$static_hosts = array();
+			foreach ( array( 'WP_HOME', 'WP_SITEURL', 'WP_CONTENT_URL', 'WP_PLUGIN_URL' ) as $url_const ) {
+				if ( defined( $url_const ) ) {
+					$parsed_host = parse_url( (string) constant( $url_const ), PHP_URL_HOST );
+					if ( is_string( $parsed_host ) && '' !== $parsed_host ) {
+						$parsed_host = strtolower( $parsed_host );
+						if ( $parsed_host !== $tunnel_host ) {
+							$static_hosts[] = $parsed_host;
+						}
+					}
+				}
+			}
+			$static_hosts = array_values( array_unique( $static_hosts ) );
+
 			if ( ! defined( 'WP_HOME' ) ) {
-				define( 'WP_HOME', 'https://' . $forwarded_host );
+				define( 'WP_HOME', $tunnel_origin );
 			}
 			if ( ! defined( 'WP_SITEURL' ) ) {
-				define( 'WP_SITEURL', 'https://' . $forwarded_host );
+				define( 'WP_SITEURL', $tunnel_origin );
+			}
+
+			// Pastikan WP_HOME/WP_SITEURL konsisten untuk request tunnel meskipun sebelumnya didefinisikan statis.
+			$GLOBALS['wp_filter']['option_home'][99]['ad_local_tunnel_home'] = array(
+				'function'      => static function () use ( $tunnel_origin ): string {
+					return $tunnel_origin;
+				},
+				'accepted_args' => 1,
+			);
+			$GLOBALS['wp_filter']['option_siteurl'][99]['ad_local_tunnel_siteurl'] = array(
+				'function'      => static function () use ( $tunnel_origin ): string {
+					return $tunnel_origin;
+				},
+				'accepted_args' => 1,
+			);
+
+			if ( ! empty( $static_hosts ) ) {
+				$rewrite_static_origin = static function ( string $url ) use ( $static_hosts, $tunnel_origin ): string {
+					foreach ( $static_hosts as $old_host ) {
+						$pattern = '#^https?://' . preg_quote( $old_host, '#' ) . '(?::\d+)?(?=/|$)#i';
+						if ( 1 === preg_match( $pattern, $url ) ) {
+							return (string) preg_replace( $pattern, $tunnel_origin, $url, 1 );
+						}
+					}
+					return $url;
+				};
+
+				foreach ( array( 'content_url', 'plugins_url', 'includes_url', 'theme_root_uri' ) as $url_hook ) {
+					$GLOBALS['wp_filter'][ $url_hook ][99][ 'ad_local_tunnel_' . $url_hook ] = array(
+						'function'      => $rewrite_static_origin,
+						'accepted_args' => 1,
+					);
+				}
 			}
 		}
 	}
