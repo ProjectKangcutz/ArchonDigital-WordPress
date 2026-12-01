@@ -447,7 +447,11 @@ class MidtransGateway extends \WC_Payment_Gateway {
 			}
 		);
 
-		$response = $client->create_snap_transaction( $payload );
+		$notification_url = function_exists( 'rest_url' )
+			? (string) rest_url( 'archondigital-payments/v1/midtrans/notification' )
+			: '';
+
+		$response = $client->create_snap_transaction( $payload, $notification_url );
 		if ( is_wp_error( $response ) ) {
 			$this->log(
 				'error',

@@ -87,6 +87,11 @@ namespace {
 			public function is_available() {
 				return true;
 			}
+
+			public function get_return_url( $order = null ): string {
+				$id = is_object( $order ) && method_exists( $order, 'get_id' ) ? (string) $order->get_id() : '0';
+				return rtrim( (string) ( $GLOBALS['ad_test_site_url'] ?? 'https://example.test' ), '/' ) . '/checkout/order-received/' . $id . '/';
+			}
 		}
 	}
 
@@ -182,6 +187,47 @@ namespace {
 				$this->status                     = 'completed';
 				return true;
 			}
+
+			public function needs_payment(): bool {
+				return ! $this->is_paid();
+			}
+
+			public function get_items(): array {
+				return array();
+			}
+
+			public function get_fees(): array {
+				return array();
+			}
+
+			public function get_shipping_total(): float {
+				return 0.0;
+			}
+
+			public function get_shipping_tax(): float {
+				return 0.0;
+			}
+
+			public function get_billing_first_name(): string {
+				return 'Budi';
+			}
+
+			public function get_billing_last_name(): string {
+				return 'Santoso';
+			}
+
+			public function get_billing_email(): string {
+				return 'budi@example.com';
+			}
+
+			public function get_billing_phone(): string {
+				return '081234567890';
+			}
+
+			public function get_checkout_payment_url( bool $on_checkout = false ): string {
+				$base = rtrim( (string) ( $GLOBALS['ad_test_site_url'] ?? 'https://example.test' ), '/' );
+				return $base . '/checkout/order-pay/' . $this->id . '/';
+			}
 		}
 	}
 
@@ -238,7 +284,11 @@ namespace {
 
 	if ( ! function_exists( 'rest_url' ) ) {
 		function rest_url( string $path = '' ): string {
-			return 'https://example.test/wp-json/' . ltrim( $path, '/' );
+			$base = (string) ( $GLOBALS['ad_test_rest_base_url'] ?? 'https://example.test/wp-json/' );
+			if ( false !== strpos( $base, '?' ) ) {
+				return rtrim( $base, '&' ) . '/' . ltrim( $path, '/' );
+			}
+			return rtrim( $base, '/' ) . '/' . ltrim( $path, '/' );
 		}
 	}
 
@@ -250,6 +300,33 @@ namespace {
 			}
 			return filter_var( $cleaned, FILTER_SANITIZE_URL ) ?: '';
 		}
+	}
+
+	if ( ! function_exists( 'esc_url_raw' ) ) {
+		function esc_url_raw( string $url, ?array $protocols = null ): string {
+			return esc_url( $url, $protocols, 'db' );
+		}
+	}
+
+	if ( ! function_exists( 'sanitize_email' ) ) {
+		function sanitize_email( string $email ): string {
+			return filter_var( trim( $email ), FILTER_SANITIZE_EMAIL ) ?: '';
+		}
+	}
+
+	if ( ! function_exists( 'wp_generate_password' ) ) {
+		function wp_generate_password( int $length = 12, bool $special_chars = true, bool $extra_special_chars = false ): string {
+			$chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+			$out   = '';
+			for ( $i = 0; $i < $length; $i++ ) {
+				$out .= $chars[ ( $i * 7 + 3 ) % strlen( $chars ) ];
+			}
+			return $out;
+		}
+	}
+
+	if ( ! function_exists( 'wc_add_notice' ) ) {
+		function wc_add_notice( string $message, string $notice_type = 'success' ): void {}
 	}
 
 	if ( ! function_exists( 'add_action' ) ) {
@@ -470,6 +547,8 @@ namespace ArchonDigital\Payments\Tests\Unit {
 			$GLOBALS['ad_test_transients']    = array();
 			$GLOBALS['ad_test_http_queue']    = array();
 			$GLOBALS['ad_test_http_requests'] = array();
+			$GLOBALS['ad_test_rest_base_url'] = 'https://example.test/wp-json/';
+			$GLOBALS['ad_test_site_url']      = 'https://example.test';
 
 			$temp_gateway = new MidtransGateway();
 
@@ -1151,6 +1230,158 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				$this->assertSame( 1, $order_pending->payment_complete_calls );
 				$this->assertCount( $http_calls_before_paid, $GLOBALS['ad_test_http_requests'] );
 			}
+
+			public function test_snap_notification_override_validation_headers_logging_and_api_isolation(): void {
+				$gateway = MidtransWebhookIntegrationHarness::boot_gateway();
+				$order   = MidtransWebhookIntegrationHarness::seed_order( 56, 'AD-56-as2k5b', 150000.0, 'IDR' );
+
+				// 1) Valid HTTPS ngrok URL via WordPress rest_url() sends X-Override-Notification and logs non-secret metadata.
+				$GLOBALS['ad_test_rest_base_url'] = 'https://53e1-114-8-197-44.ngrok-free.app/wp-json/';
+				$GLOBALS['ad_test_site_url']      = 'https://53e1-114-8-197-44.ngrok-free.app';
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					201,
+					array(
+						'token'        => 'snap-token-ngrok-56',
+						'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-ngrok-56',
+					)
+				);
+				$pay_ngrok = $gateway->process_payment( 56 );
+				$this->assertSame( 'success', $pay_ngrok['result'] );
+				$this->assertSame( 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-ngrok-56', $pay_ngrok['redirect'] );
+
+				$this->assertCount( 1, $GLOBALS['ad_test_http_requests'] );
+				$ngrok_req     = $GLOBALS['ad_test_http_requests'][0];
+				$ngrok_headers = $ngrok_req['args']['headers'] ?? array();
+				$ngrok_body    = json_decode( (string) ( $ngrok_req['args']['body'] ?? '{}' ), true );
+				$this->assertSame( 'https://app.sandbox.midtrans.com/snap/v1/transactions', $ngrok_req['url'] );
+				$this->assertSame( 'application/json', $ngrok_headers['Accept'] ?? '' );
+				$this->assertSame( 'application/json', $ngrok_headers['Content-Type'] ?? '' );
+				$this->assertSame(
+					'Basic ' . base64_encode( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY . ':' ),
+					$ngrok_headers['Authorization'] ?? ''
+				);
+				$this->assertSame(
+					'https://53e1-114-8-197-44.ngrok-free.app/wp-json/archondigital-payments/v1/midtrans/notification',
+					$ngrok_headers['X-Override-Notification'] ?? ''
+				);
+				$this->assertSame( 150000, $ngrok_body['transaction_details']['gross_amount'] ?? 0 );
+				$this->assertSame( 'budi@example.com', $ngrok_body['customer_details']['email'] ?? '' );
+				$this->assertSame(
+					'https://53e1-114-8-197-44.ngrok-free.app/checkout/order-received/56/',
+					$ngrok_body['callbacks']['finish'] ?? ''
+				);
+				$this->assertSame(
+					'https://53e1-114-8-197-44.ngrok-free.app/checkout/order-pay/56/',
+					$ngrok_body['callbacks']['unfinish'] ?? ''
+				);
+
+				$logs_ngrok = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+				$this->assertStringContainsString( 'notification_override=enabled', $logs_ngrok );
+				$this->assertStringContainsString( 'notification_host=53e1-114-8-197-44.ngrok-free.app', $logs_ngrok );
+				$this->assertStringContainsString( 'notification_path=/wp-json/archondigital-payments/v1/midtrans/notification', $logs_ngrok );
+				$this->assertStringNotContainsString( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY, $logs_ngrok );
+				$this->assertStringNotContainsString( 'Basic ', $logs_ngrok );
+				$this->assertStringNotContainsString( 'budi@example.com', $logs_ngrok );
+
+				// 2) Valid HTTPS production domain sends X-Override-Notification.
+				$prod_client = new MidtransClient( 'production', MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY );
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					201,
+					array(
+						'token'        => 'snap-token-prod-1',
+						'redirect_url' => 'https://app.midtrans.com/snap/v2/vtweb/snap-token-prod-1',
+					)
+				);
+				$prod_res = $prod_client->create_snap_transaction(
+					array(
+						'transaction_details' => array(
+							'order_id'     => 'AD-99-prod01',
+							'gross_amount' => 250000,
+						),
+					),
+					'https://archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification'
+				);
+				$this->assertIsArray( $prod_res );
+				$prod_req = end( $GLOBALS['ad_test_http_requests'] );
+				$this->assertSame(
+					'https://archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification',
+					$prod_req['args']['headers']['X-Override-Notification'] ?? ''
+				);
+
+				// 3) Invalid URLs are rejected without failing Snap transaction creation.
+				$invalid_urls = array(
+					'http://53e1-114-8-197-44.ngrok-free.app/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://localhost/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://127.0.0.1/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://[::1]/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://archondigital.test/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://archondigital.local/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://10.0.0.5/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://172.16.0.10/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://192.168.1.20/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://169.254.169.254/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://53e1-114-8-197-44.ngrok-free.app/',
+					'https://53e1-114-8-197-44.ngrok-free.app/wp-json/other/route',
+					'https://53e1-114-8-197-44.ngrok-free.app/wp-json/archondigital-payments/v1/midtrans/notification/extra',
+					'https://user:pass@archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification',
+					'https://archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification#frag',
+				);
+
+				foreach ( $invalid_urls as $bad_url ) {
+					$GLOBALS['ad_test_logs'] = array();
+					$before_count            = count( $GLOBALS['ad_test_http_requests'] );
+					MidtransWebhookIntegrationHarness::queue_status_api_json(
+						201,
+						array(
+							'token'        => 'snap-fallback-ok',
+							'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-fallback-ok',
+						)
+					);
+
+					$fallback_client = new MidtransClient(
+						'sandbox',
+						MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY,
+						static function ( string $level, string $message ) use ( $gateway ): void {
+							$gateway->log( $level, $message );
+						}
+					);
+					$fallback_res = $fallback_client->create_snap_transaction(
+						array(
+							'transaction_details' => array(
+								'order_id'     => 'AD-57-fallbk',
+								'gross_amount' => 100000,
+							),
+						),
+						$bad_url
+					);
+					$this->assertIsArray( $fallback_res );
+					$this->assertCount( $before_count + 1, $GLOBALS['ad_test_http_requests'] );
+					$sent_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
+					$this->assertArrayNotHasKey( 'X-Override-Notification', $sent_headers );
+					$this->assertSame(
+						'Basic ' . base64_encode( MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SERVER_KEY . ':' ),
+						$sent_headers['Authorization'] ?? ''
+					);
+					$bad_logs = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+					$this->assertStringContainsString( 'notification_override=disabled', $bad_logs );
+				}
+
+				// 4) Equivalent Plain permalink REST URL is accepted, and Get Status API / Refund API never receive X-Override-Notification.
+				$plain_check = MidtransClient::validate_notification_override_url(
+					'https://archondigital.web.id/index.php?rest_route=/archondigital-payments/v1/midtrans/notification'
+				);
+				$this->assertTrue( $plain_check['valid'] );
+
+				MidtransWebhookIntegrationHarness::queue_status_api_json( 200, array( 'order_id' => 'AD-56-as2k5b', 'transaction_status' => 'settlement' ) );
+				$prod_client->get_transaction_status( 'AD-56-as2k5b' );
+				$status_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
+				$this->assertArrayNotHasKey( 'X-Override-Notification', $status_headers );
+
+				MidtransWebhookIntegrationHarness::queue_status_api_json( 200, array( 'status_code' => '200' ) );
+				$prod_client->refund_transaction( 'AD-56-as2k5b', array( 'refund_key' => 'rk-1', 'amount' => 150000 ) );
+				$refund_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
+				$this->assertArrayNotHasKey( 'X-Override-Notification', $refund_headers );
+			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
 		$sig_secret = MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET;
@@ -1541,6 +1772,132 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		$assert(
 			false === strpos( $rec_logs, $server_key ) && false === strpos( $rec_logs, $sig_secret ),
 			'reconcile: logs never expose Server Key or Signature Secret Key'
+		);
+
+		// 16: Snap X-Override-Notification URL validation, header injection, fallback & API isolation.
+		$snap_gw    = MidtransWebhookIntegrationHarness::boot_gateway();
+		$snap_order = MidtransWebhookIntegrationHarness::seed_order( 56, 'AD-56-as2k5b', 150000.0, 'IDR' );
+		$GLOBALS['ad_test_rest_base_url'] = 'https://53e1-114-8-197-44.ngrok-free.app/wp-json/';
+		$GLOBALS['ad_test_site_url']      = 'https://53e1-114-8-197-44.ngrok-free.app';
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			201,
+			array(
+				'token'        => 'snap-token-ngrok-56',
+				'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-ngrok-56',
+			)
+		);
+		$snap_pay_res = $snap_gw->process_payment( 56 );
+		$snap_req     = $GLOBALS['ad_test_http_requests'][0] ?? array();
+		$snap_headers = $snap_req['args']['headers'] ?? array();
+		$snap_body    = json_decode( (string) ( $snap_req['args']['body'] ?? '{}' ), true );
+		$snap_logs    = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+		$assert(
+			'success' === ( $snap_pay_res['result'] ?? '' )
+			&& 'https://53e1-114-8-197-44.ngrok-free.app/wp-json/archondigital-payments/v1/midtrans/notification' === ( $snap_headers['X-Override-Notification'] ?? '' )
+			&& 'application/json' === ( $snap_headers['Accept'] ?? '' )
+			&& 'application/json' === ( $snap_headers['Content-Type'] ?? '' )
+			&& ( 'Basic ' . base64_encode( $server_key . ':' ) ) === ( $snap_headers['Authorization'] ?? '' ),
+			'snap: valid HTTPS ngrok rest_url sends X-Override-Notification and preserves standard/Authorization headers'
+		);
+		$assert(
+			150000 === ( $snap_body['transaction_details']['gross_amount'] ?? 0 )
+			&& 'https://53e1-114-8-197-44.ngrok-free.app/checkout/order-received/56/' === ( $snap_body['callbacks']['finish'] ?? '' ),
+			'snap: payload and customer callbacks remain unchanged'
+		);
+		$assert(
+			false !== strpos( $snap_logs, 'notification_override=enabled' )
+			&& false !== strpos( $snap_logs, 'notification_host=53e1-114-8-197-44.ngrok-free.app' )
+			&& false !== strpos( $snap_logs, 'notification_path=/wp-json/archondigital-payments/v1/midtrans/notification' )
+			&& false === strpos( $snap_logs, $server_key )
+			&& false === strpos( $snap_logs, 'Basic ' )
+			&& false === strpos( $snap_logs, 'budi@example.com' ),
+			'snap: logs non-secret notification_override diagnostics without secrets or customer PII'
+		);
+
+		$prod_client = new MidtransClient( 'production', MidtransWebhookIntegrationHarness::DUMMY_PRODUCTION_SERVER_KEY );
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			201,
+			array(
+				'token'        => 'snap-token-prod',
+				'redirect_url' => 'https://app.midtrans.com/snap/v2/vtweb/snap-token-prod',
+			)
+		);
+		$prod_client->create_snap_transaction(
+			array( 'transaction_details' => array( 'order_id' => 'AD-99-prod01', 'gross_amount' => 250000 ) ),
+			'https://archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification'
+		);
+		$prod_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
+		$assert(
+			'https://archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification' === ( $prod_headers['X-Override-Notification'] ?? '' ),
+			'snap: valid HTTPS production URL sends X-Override-Notification'
+		);
+
+		$rejected_cases = array(
+			'http'        => 'http://53e1-114-8-197-44.ngrok-free.app/wp-json/archondigital-payments/v1/midtrans/notification',
+			'localhost'   => 'https://localhost/wp-json/archondigital-payments/v1/midtrans/notification',
+			'127.0.0.1'   => 'https://127.0.0.1/wp-json/archondigital-payments/v1/midtrans/notification',
+			'ipv6_loop'   => 'https://[::1]/wp-json/archondigital-payments/v1/midtrans/notification',
+			'dot_test'    => 'https://archondigital.test/wp-json/archondigital-payments/v1/midtrans/notification',
+			'dot_local'   => 'https://archondigital.local/wp-json/archondigital-payments/v1/midtrans/notification',
+			'private_10'  => 'https://10.0.0.5/wp-json/archondigital-payments/v1/midtrans/notification',
+			'private_172' => 'https://172.16.0.10/wp-json/archondigital-payments/v1/midtrans/notification',
+			'private_192' => 'https://192.168.1.20/wp-json/archondigital-payments/v1/midtrans/notification',
+			'root_path'   => 'https://53e1-114-8-197-44.ngrok-free.app/',
+			'wrong_path'  => 'https://53e1-114-8-197-44.ngrok-free.app/wp-json/other/route',
+			'userinfo'    => 'https://user:pass@archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification',
+			'fragment'    => 'https://archondigital.web.id/wp-json/archondigital-payments/v1/midtrans/notification#frag',
+		);
+
+		foreach ( $rejected_cases as $case_label => $bad_url ) {
+			$GLOBALS['ad_test_logs'] = array();
+			MidtransWebhookIntegrationHarness::queue_status_api_json(
+				201,
+				array(
+					'token'        => 'snap-token-fallback',
+					'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-fallback',
+				)
+			);
+			$fb_client = new MidtransClient(
+				'sandbox',
+				$server_key,
+				static function ( string $level, string $message ) use ( $snap_gw ): void {
+					$snap_gw->log( $level, $message );
+				}
+			);
+			$fb_res     = $fb_client->create_snap_transaction(
+				array( 'transaction_details' => array( 'order_id' => 'AD-57-fallbk', 'gross_amount' => 100000 ) ),
+				$bad_url
+			);
+			$fb_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
+			$fb_logs    = implode( "\n", array_column( $GLOBALS['ad_test_logs'], 'message' ) );
+			$assert(
+				is_array( $fb_res )
+				&& ! array_key_exists( 'X-Override-Notification', $fb_headers )
+				&& ( 'Basic ' . base64_encode( $server_key . ':' ) ) === ( $fb_headers['Authorization'] ?? '' )
+				&& false !== strpos( $fb_logs, 'notification_override=disabled' ),
+				'snap: invalid URL (' . $case_label . ') omits X-Override-Notification, logs disabled warning, and does not fail request'
+			);
+		}
+
+		$assert(
+			true === MidtransClient::validate_notification_override_url( 'https://archondigital.web.id/index.php?rest_route=/archondigital-payments/v1/midtrans/notification' )['valid'],
+			'snap: equivalent Plain permalink ?rest_route= REST URL is accepted'
+		);
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json( 200, array( 'order_id' => 'AD-56-as2k5b', 'transaction_status' => 'settlement' ) );
+		$prod_client->get_transaction_status( 'AD-56-as2k5b' );
+		$status_req_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
+		$assert(
+			! array_key_exists( 'X-Override-Notification', $status_req_headers ),
+			'snap: Get Status API never includes X-Override-Notification header'
+		);
+
+		MidtransWebhookIntegrationHarness::queue_status_api_json( 200, array( 'status_code' => '200' ) );
+		$prod_client->refund_transaction( 'AD-56-as2k5b', array( 'refund_key' => 'rk-1', 'amount' => 150000 ) );
+		$refund_req_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
+		$assert(
+			! array_key_exists( 'X-Override-Notification', $refund_req_headers ),
+			'snap: Refund API never includes X-Override-Notification header'
 		);
 	}
 }
