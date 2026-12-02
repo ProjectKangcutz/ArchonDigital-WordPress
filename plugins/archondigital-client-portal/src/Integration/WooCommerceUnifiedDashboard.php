@@ -73,8 +73,7 @@ final class WooCommerceUnifiedDashboard {
 		add_action( 'woocommerce_account_' . self::EP_BRIEFS . '_endpoint', array( $this, 'render_briefs_endpoint' ) );
 		add_action( 'woocommerce_account_' . self::EP_MESSAGES . '_endpoint', array( $this, 'render_messages_endpoint' ) );
 
-		// Orders, Midtrans payment details, and Downloads context helpers.
-		add_action( 'woocommerce_before_account_orders', array( $this, 'render_orders_intro' ) );
+		// Midtrans payment details and Downloads context helpers (Orders uses wc-dashboard-orders.php).
 		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'render_order_payment_meta' ), 15, 1 );
 		add_action( 'woocommerce_before_available_downloads', array( $this, 'render_downloads_intro' ) );
 
@@ -411,6 +410,13 @@ final class WooCommerceUnifiedDashboard {
 
 		if ( 'myaccount/dashboard.php' === $template_name && is_user_logged_in() ) {
 			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-overview.php';
+			if ( file_exists( $override ) ) {
+				return $override;
+			}
+		}
+
+		if ( 'myaccount/orders.php' === $template_name && is_user_logged_in() ) {
+			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-orders.php';
 			if ( file_exists( $override ) ) {
 				return $override;
 			}

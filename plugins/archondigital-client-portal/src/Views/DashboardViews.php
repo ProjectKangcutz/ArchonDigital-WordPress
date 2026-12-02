@@ -980,6 +980,635 @@ final class DashboardViews {
 	}
 
 	/**
+	 * Map WooCommerce order status slug to Orders & Payments badge style, dot flag, and label.
+	 *
+	 * @return array{class: string, label: string, has_dot: bool}
+	 */
+	private function get_unified_order_status_badge( string $status_slug ): array {
+		$clean = str_replace( 'wc-', '', strtolower( $status_slug ) );
+		$label = function_exists( 'wc_get_order_status_name' ) ? (string) wc_get_order_status_name( $status_slug ) : $status_slug;
+
+		if ( 'completed' === $clean ) {
+			return array(
+				'class'   => 'ad-ov-badge--success',
+				'label'   => __( 'Selesai', 'archondigital-client-portal' ),
+				'has_dot' => true,
+			);
+		}
+
+		if ( 'processing' === $clean ) {
+			return array(
+				'class'   => 'ad-ov-badge--info',
+				'label'   => __( 'Diproses', 'archondigital-client-portal' ),
+				'has_dot' => true,
+			);
+		}
+
+		if ( 'pending' === $clean ) {
+			return array(
+				'class'   => 'ad-ov-badge--warning',
+				'label'   => __( 'Menunggu Pembayaran', 'archondigital-client-portal' ),
+				'has_dot' => true,
+			);
+		}
+
+		if ( 'on-hold' === $clean ) {
+			return array(
+				'class'   => 'ad-ov-badge--warning',
+				'label'   => __( 'Ditahan', 'archondigital-client-portal' ),
+				'has_dot' => true,
+			);
+		}
+
+		if ( 'cancelled' === $clean ) {
+			return array(
+				'class'   => 'ad-ov-badge--danger',
+				'label'   => __( 'Dibatalkan', 'archondigital-client-portal' ),
+				'has_dot' => true,
+			);
+		}
+
+		if ( 'failed' === $clean ) {
+			return array(
+				'class'   => 'ad-ov-badge--danger',
+				'label'   => __( 'Gagal', 'archondigital-client-portal' ),
+				'has_dot' => true,
+			);
+		}
+
+		if ( 'refunded' === $clean ) {
+			return array(
+				'class'   => 'ad-ov-badge--refunded',
+				'label'   => __( 'Dikembalikan', 'archondigital-client-portal' ),
+				'has_dot' => false,
+			);
+		}
+
+		return array(
+			'class'   => 'ad-ov-badge--neutral',
+			'label'   => '' !== $label ? $label : $clean,
+			'has_dot' => true,
+		);
+	}
+
+	/**
+	 * Resolve readable payment method label including Midtrans channel metadata when available.
+	 */
+	private function format_order_payment_method( \WC_Order $order ): string {
+		$method_slug  = (string) $order->get_payment_method();
+		$method_title = trim( (string) $order->get_payment_method_title() );
+
+		if ( 'archondigital_midtrans' === $method_slug ) {
+			$payment_type = sanitize_text_field( (string) $order->get_meta( '_archondigital_midtrans_payment_type', true ) );
+			if ( '' !== $payment_type ) {
+				$channel = ucwords( str_replace( '_', ' ', $payment_type ) );
+				return '' !== $method_title
+					? sprintf( '%s (%s)', $method_title, $channel )
+					: sprintf( 'Midtrans (%s)', $channel );
+			}
+		}
+
+		return '' !== $method_title ? $method_title : '—';
+	}
+
+	/**
+	 * Build filtered & paginated URL for Orders & Payments endpoint preserving active controls.
+	 *
+	 * @param string $base_url Orders endpoint base URL.
+	 * @param array<string, string|int> $params Filter/page params.
+	 */
+	private function build_orders_filter_url( string $base_url, array $params ): string {
+		$query_args = array();
+
+		if ( isset( $params['ad_q'] ) && '' !== (string) $params['ad_q'] ) {
+			$query_args['ad_q'] = (string) $params['ad_q'];
+		}
+		if ( isset( $params['ad_status'] ) && '' !== (string) $params['ad_status'] && 'all' !== (string) $params['ad_status'] ) {
+			$query_args['ad_status'] = (string) $params['ad_status'];
+		}
+		if ( isset( $params['ad_period'] ) && '' !== (string) $params['ad_period'] && 'all' !== (string) $params['ad_period'] ) {
+			$query_args['ad_period'] = (string) $params['ad_period'];
+		}
+		if ( isset( $params['ad_paged'] ) && (int) $params['ad_paged'] > 1 ) {
+			$query_args['ad_paged'] = (int) $params['ad_paged'];
+		}
+
+		return empty( $query_args ) ? $base_url : add_query_arg( $query_args, $base_url );
+	}
+
+	/**
+	 * Render Unified Orders & Payments workspace inside WooCommerce My Account (`orders` endpoint).
+	 * Uses WooCommerce CRUD APIs (`wc_get_orders`, `WC_Order`, `wc_get_account_orders_actions`)
+	 * with HPOS compatibility and strict customer ownership verification.
+	 */
+	public function render_unified_orders( \WP_User $user, int $current_page = 1 ): string {
+		$user_id       = (int) $user->ID;
+		$unread_msgs   = $this->messages->count_unread_for_client( $user_id );
+		$unread_notifs = $this->notifications->count_unread( $user_id );
+		$unread_total  = $unread_msgs + $unread_notifs;
+		$initials      = $this->build_user_initials( $user->display_name );
+		$notifs_url    = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
+		$orders_base   = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
+		$shop_url      = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : home_url( '/products/' );
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only GET filter & pagination state.
+		$search_query  = isset( $_GET['ad_q'] ) ? mb_substr( sanitize_text_field( wp_unslash( (string) $_GET['ad_q'] ) ), 0, 100 ) : '';
+		$active_status = isset( $_GET['ad_status'] ) ? sanitize_key( wp_unslash( (string) $_GET['ad_status'] ) ) : 'all';
+		$active_period = isset( $_GET['ad_period'] ) ? sanitize_key( wp_unslash( (string) $_GET['ad_period'] ) ) : 'all';
+		$get_paged     = isset( $_GET['ad_paged'] ) ? absint( wp_unslash( (string) $_GET['ad_paged'] ) ) : 0;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$allowed_statuses = array( 'all', 'pending', 'on-hold', 'processing', 'completed', 'cancelled', 'refunded', 'failed' );
+		if ( ! in_array( $active_status, $allowed_statuses, true ) ) {
+			$active_status = 'all';
+		}
+
+		$allowed_periods = array( 'all', '30d', '90d', 'year' );
+		if ( ! in_array( $active_period, $allowed_periods, true ) ) {
+			$active_period = 'all';
+		}
+
+		$requested_page = max( 1, $get_paged > 0 ? $get_paged : $current_page );
+
+		// Fetch strictly customer-owned WooCommerce orders via HPOS-compatible CRUD API.
+		$owned_orders          = array();
+		$pending_payment_count = 0;
+		$completed_total_sum   = 0.0;
+
+		if ( $user_id > 0 && function_exists( 'wc_get_orders' ) ) {
+			$raw_orders = wc_get_orders(
+				array(
+					'customer_id' => $user_id,
+					'type'        => 'shop_order',
+					'limit'       => -1,
+					'orderby'     => 'date',
+					'order'       => 'DESC',
+				)
+			);
+
+			if ( is_array( $raw_orders ) ) {
+				foreach ( $raw_orders as $order ) {
+					if ( ! $order instanceof \WC_Order || $order instanceof \WC_Order_Refund ) {
+						continue;
+					}
+					if ( (int) $order->get_customer_id() !== $user_id ) {
+						continue;
+					}
+					$owned_orders[] = $order;
+
+					$st = str_replace( 'wc-', '', strtolower( (string) $order->get_status() ) );
+					if ( in_array( $st, array( 'pending', 'on-hold' ), true ) ) {
+						++$pending_payment_count;
+					}
+					if ( 'completed' === $st ) {
+						$completed_total_sum += (float) $order->get_total();
+					}
+				}
+			}
+		}
+
+		$total_orders_count = count( $owned_orders );
+		$completed_price    = function_exists( 'wc_price' ) ? wc_price( $completed_total_sum ) : number_format_i18n( $completed_total_sum, 0 );
+
+		// Apply search, status, and date period filters.
+		$now_ts          = time();
+		$current_year    = wp_date( 'Y', $now_ts );
+		$normalized_term = strtolower( ltrim( trim( $search_query ), '#' ) );
+		$filtered_orders = array();
+
+		foreach ( $owned_orders as $order ) {
+			$status_slug = str_replace( 'wc-', '', strtolower( (string) $order->get_status() ) );
+
+			if ( 'all' !== $active_status ) {
+				if ( 'pending' === $active_status ) {
+					if ( ! in_array( $status_slug, array( 'pending', 'on-hold' ), true ) ) {
+						continue;
+					}
+				} elseif ( $status_slug !== $active_status ) {
+					continue;
+				}
+			}
+
+			if ( 'all' !== $active_period ) {
+				$created_dt = $order->get_date_created();
+				if ( ! $created_dt instanceof \WC_DateTime ) {
+					continue;
+				}
+				$created_ts = $created_dt->getTimestamp();
+				if ( '30d' === $active_period && $created_ts < ( $now_ts - ( 30 * DAY_IN_SECONDS ) ) ) {
+					continue;
+				}
+				if ( '90d' === $active_period && $created_ts < ( $now_ts - ( 90 * DAY_IN_SECONDS ) ) ) {
+					continue;
+				}
+				if ( 'year' === $active_period && wp_date( 'Y', $created_ts ) !== $current_year ) {
+					continue;
+				}
+			}
+
+			if ( '' !== $normalized_term ) {
+				$haystack_parts = array(
+					strtolower( (string) $order->get_order_number() ),
+					strtolower( (string) $order->get_id() ),
+					strtolower( $this->format_order_payment_method( $order ) ),
+				);
+				foreach ( $order->get_items() as $item ) {
+					$haystack_parts[] = strtolower( (string) $item->get_name() );
+				}
+				$haystack = implode( ' ', $haystack_parts );
+				if ( false === strpos( $haystack, $normalized_term ) ) {
+					continue;
+				}
+			}
+
+			$filtered_orders[] = $order;
+		}
+
+		$per_page       = 10;
+		$total_filtered = count( $filtered_orders );
+		$total_pages    = max( 1, (int) ceil( $total_filtered / $per_page ) );
+		$safe_page      = min( max( 1, $requested_page ), $total_pages );
+		$offset         = ( $safe_page - 1 ) * $per_page;
+		$paged_orders   = array_slice( $filtered_orders, $offset, $per_page );
+		$range_start    = $total_filtered > 0 ? $offset + 1 : 0;
+		$range_end      = $total_filtered > 0 ? min( $total_filtered, $offset + count( $paged_orders ) ) : 0;
+
+		$has_active_filters = '' !== $search_query || 'all' !== $active_status || 'all' !== $active_period;
+
+		$status_pills = array(
+			'all'        => sprintf( __( 'Semua (%d)', 'archondigital-client-portal' ), $total_orders_count ),
+			'pending'    => __( 'Menunggu Pembayaran', 'archondigital-client-portal' ),
+			'processing' => __( 'Diproses', 'archondigital-client-portal' ),
+			'completed'  => __( 'Selesai', 'archondigital-client-portal' ),
+			'cancelled'  => __( 'Dibatalkan', 'archondigital-client-portal' ),
+		);
+
+		ob_start();
+		?>
+		<div class="ad-portal-root ad-unified-section ad-orders-shell">
+			<!-- Compact Top Bar -->
+			<header class="ad-overview-topbar">
+				<nav class="ad-overview-breadcrumb" aria-label="<?php echo esc_attr__( 'Breadcrumb', 'archondigital-client-portal' ); ?>">
+					<span class="ad-overview-breadcrumb__root"><?php echo esc_html__( 'Portal Pelanggan', 'archondigital-client-portal' ); ?></span>
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<polyline points="9 18 15 12 9 6"></polyline>
+					</svg>
+					<span class="ad-overview-breadcrumb__current"><?php echo esc_html__( 'Pesanan & Pembayaran', 'archondigital-client-portal' ); ?></span>
+				</nav>
+
+				<div class="ad-overview-topbar__right">
+					<a
+						class="ad-overview-bell"
+						href="<?php echo esc_url( $notifs_url ); ?>"
+						aria-label="<?php echo esc_attr( sprintf( __( 'Notifikasi belum dibaca: %d', 'archondigital-client-portal' ), $unread_total ) ); ?>"
+					>
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+							<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+						</svg>
+						<?php if ( $unread_total > 0 ) : ?>
+							<span class="ad-overview-bell__dot" aria-hidden="true"></span>
+						<?php endif; ?>
+					</a>
+
+					<div class="ad-overview-topbar__divider" aria-hidden="true"></div>
+
+					<div class="ad-overview-topbar__user">
+						<div class="ad-overview-topbar__avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+						<span class="ad-overview-topbar__email"><?php echo esc_html( $user->user_email ); ?></span>
+					</div>
+				</div>
+			</header>
+
+			<div class="ad-orders-workspace">
+				<!-- Page Title & Short Explanation -->
+				<header class="ad-orders-header">
+					<h2 class="ad-orders-header__title"><?php echo esc_html__( 'Pesanan & Pembayaran', 'archondigital-client-portal' ); ?></h2>
+					<p class="ad-orders-header__desc">
+						<?php echo esc_html__( 'Pantau riwayat transaksi WooCommerce, status pembayaran Midtrans, dan detail faktur layanan Anda.', 'archondigital-client-portal' ); ?>
+					</p>
+				</header>
+
+				<!-- Order Summary Strip -->
+				<section class="ad-orders-summary-grid" aria-label="<?php echo esc_attr__( 'Ringkasan Pesanan', 'archondigital-client-portal' ); ?>">
+					<article class="ad-orders-summary-card">
+						<div class="ad-orders-summary-card__meta">
+							<p class="ad-orders-summary-card__label"><?php echo esc_html__( 'Total Pesanan', 'archondigital-client-portal' ); ?></p>
+							<p class="ad-orders-summary-card__value ad-tabular">
+								<?php echo esc_html( sprintf( __( '%d Pesanan', 'archondigital-client-portal' ), $total_orders_count ) ); ?>
+							</p>
+						</div>
+						<span class="ad-orders-summary-card__icon ad-orders-summary-card__icon--navy" aria-hidden="true">
+							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+						</span>
+					</article>
+
+					<article class="ad-orders-summary-card">
+						<div class="ad-orders-summary-card__meta">
+							<p class="ad-orders-summary-card__label"><?php echo esc_html__( 'Menunggu Pembayaran', 'archondigital-client-portal' ); ?></p>
+							<p class="ad-orders-summary-card__value ad-tabular">
+								<?php echo esc_html( sprintf( __( '%d Pesanan', 'archondigital-client-portal' ), $pending_payment_count ) ); ?>
+							</p>
+						</div>
+						<span class="ad-orders-summary-card__icon ad-orders-summary-card__icon--warning" aria-hidden="true">
+							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+						</span>
+					</article>
+
+					<article class="ad-orders-summary-card">
+						<div class="ad-orders-summary-card__meta">
+							<p class="ad-orders-summary-card__label"><?php echo esc_html__( 'Total Pembelian Selesai', 'archondigital-client-portal' ); ?></p>
+							<p class="ad-orders-summary-card__value ad-tabular"><?php echo wp_kses_post( $completed_price ); ?></p>
+						</div>
+						<span class="ad-orders-summary-card__icon ad-orders-summary-card__icon--success" aria-hidden="true">
+							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+						</span>
+					</article>
+				</section>
+
+				<!-- Search & Status Filter Toolbar -->
+				<section class="ad-orders-toolbar" aria-label="<?php echo esc_attr__( 'Pencarian dan Filter Pesanan', 'archondigital-client-portal' ); ?>">
+					<form method="get" action="<?php echo esc_url( $orders_base ); ?>" class="ad-orders-toolbar__form">
+						<?php if ( 'all' !== $active_status ) : ?>
+							<input type="hidden" name="ad_status" value="<?php echo esc_attr( $active_status ); ?>" />
+						<?php endif; ?>
+
+						<div class="ad-orders-search-wrap">
+							<svg class="ad-orders-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<circle cx="11" cy="11" r="8"></circle>
+								<line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+							</svg>
+							<input
+								type="search"
+								name="ad_q"
+								value="<?php echo esc_attr( $search_query ); ?>"
+								placeholder="<?php echo esc_attr__( 'Cari nomor pesanan atau nama produk...', 'archondigital-client-portal' ); ?>"
+								aria-label="<?php echo esc_attr__( 'Cari pesanan', 'archondigital-client-portal' ); ?>"
+								class="ad-orders-search-input"
+							/>
+						</div>
+
+						<select
+							name="ad_period"
+							aria-label="<?php echo esc_attr__( 'Filter periode tanggal', 'archondigital-client-portal' ); ?>"
+							class="ad-orders-period-select"
+							onchange="this.form.submit()"
+						>
+							<option value="all" <?php selected( $active_period, 'all' ); ?>><?php echo esc_html__( 'Semua Tanggal', 'archondigital-client-portal' ); ?></option>
+							<option value="30d" <?php selected( $active_period, '30d' ); ?>><?php echo esc_html__( '30 Hari Terakhir', 'archondigital-client-portal' ); ?></option>
+							<option value="90d" <?php selected( $active_period, '90d' ); ?>><?php echo esc_html__( '90 Hari Terakhir', 'archondigital-client-portal' ); ?></option>
+							<option value="year" <?php selected( $active_period, 'year' ); ?>><?php echo esc_html__( 'Tahun Ini', 'archondigital-client-portal' ); ?></option>
+						</select>
+
+						<button type="submit" class="ad-orders-search-btn">
+							<?php echo esc_html__( 'Cari', 'archondigital-client-portal' ); ?>
+						</button>
+
+						<?php if ( $has_active_filters ) : ?>
+							<a class="ad-orders-reset-link" href="<?php echo esc_url( $orders_base ); ?>">
+								<?php echo esc_html__( 'Reset Filter', 'archondigital-client-portal' ); ?>
+							</a>
+						<?php endif; ?>
+					</form>
+
+					<nav class="ad-orders-filter-pills" aria-label="<?php echo esc_attr__( 'Filter status pesanan', 'archondigital-client-portal' ); ?>">
+						<?php foreach ( $status_pills as $status_key => $pill_label ) : ?>
+							<?php
+							$is_pill_active = ( $active_status === $status_key );
+							$pill_url       = $this->build_orders_filter_url(
+								$orders_base,
+								array(
+									'ad_q'      => $search_query,
+									'ad_status' => $status_key,
+									'ad_period' => $active_period,
+								)
+							);
+							?>
+							<a
+								href="<?php echo esc_url( $pill_url ); ?>"
+								class="ad-orders-filter-pill <?php echo $is_pill_active ? 'is-active' : ''; ?>"
+								<?php echo $is_pill_active ? 'aria-current="true"' : ''; ?>
+							>
+								<?php echo esc_html( $pill_label ); ?>
+							</a>
+						<?php endforeach; ?>
+					</nav>
+				</section>
+
+				<?php do_action( 'woocommerce_before_account_orders', $total_orders_count > 0 ); ?>
+
+				<!-- Complete WooCommerce Order History Panel -->
+				<section class="ad-orders-panel" aria-label="<?php echo esc_attr__( 'Daftar Riwayat Pesanan', 'archondigital-client-portal' ); ?>">
+					<?php if ( 0 === $total_orders_count ) : ?>
+						<div class="ad-orders-empty">
+							<div class="ad-orders-empty__icon" aria-hidden="true">
+								<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+							</div>
+							<h3 class="ad-orders-empty__title"><?php echo esc_html__( 'Belum Ada Pesanan', 'archondigital-client-portal' ); ?></h3>
+							<p class="ad-orders-empty__desc">
+								<?php echo esc_html__( 'Riwayat pesanan produk digital dan status pembayaran Anda akan tampil di sini setelah Anda melakukan transaksi.', 'archondigital-client-portal' ); ?>
+							</p>
+							<a class="ad-overview-btn-primary" href="<?php echo esc_url( $shop_url ); ?>">
+								<?php echo esc_html__( 'Jelajahi Toko Produk', 'archondigital-client-portal' ); ?>
+							</a>
+						</div>
+					<?php elseif ( 0 === $total_filtered ) : ?>
+						<div class="ad-orders-empty">
+							<h3 class="ad-orders-empty__title"><?php echo esc_html__( 'Pesanan Tidak Ditemukan', 'archondigital-client-portal' ); ?></h3>
+							<p class="ad-orders-empty__desc">
+								<?php echo esc_html__( 'Tidak ada pesanan yang cocok dengan kata kunci pencarian, status, atau periode tanggal yang dipilih.', 'archondigital-client-portal' ); ?>
+							</p>
+							<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $orders_base ); ?>">
+								<?php echo esc_html__( 'Reset Semua Filter', 'archondigital-client-portal' ); ?>
+							</a>
+						</div>
+					<?php else : ?>
+						<!-- Desktop & Tablet Table -->
+						<div class="ad-orders-table-wrap">
+							<table class="ad-orders-table">
+								<thead>
+									<tr>
+										<th scope="col"><?php echo esc_html__( 'No. Pesanan', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Tanggal', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Produk', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Total', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Metode Pembayaran', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Status', 'archondigital-client-portal' ); ?></th>
+										<th scope="col" class="ad-text-right"><?php echo esc_html__( 'Aksi', 'archondigital-client-portal' ); ?></th>
+									</tr>
+								</thead>
+								<tbody>
+									<?php foreach ( $paged_orders as $order ) : ?>
+										<?php
+										$badge_data   = $this->get_unified_order_status_badge( (string) $order->get_status() );
+										$date_created = $order->get_date_created();
+										$wc_actions   = function_exists( 'wc_get_account_orders_actions' ) ? wc_get_account_orders_actions( $order ) : array();
+										?>
+										<tr>
+											<td class="ad-orders-table__num ad-tabular">
+												<a href="<?php echo esc_url( $order->get_view_order_url() ); ?>">#<?php echo esc_html( $order->get_order_number() ); ?></a>
+											</td>
+											<td class="ad-orders-table__date ad-tabular">
+												<?php echo esc_html( $date_created instanceof \WC_DateTime ? $date_created->date_i18n( 'd M Y' ) : '—' ); ?>
+											</td>
+											<td class="ad-orders-table__product">
+												<?php echo esc_html( $this->summarize_order_items( $order ) ); ?>
+											</td>
+											<td class="ad-orders-table__total ad-tabular">
+												<?php echo wp_kses_post( $order->get_formatted_order_total() ); ?>
+											</td>
+											<td class="ad-orders-table__method">
+												<?php echo esc_html( $this->format_order_payment_method( $order ) ); ?>
+											</td>
+											<td>
+												<span class="ad-ov-badge <?php echo esc_attr( $badge_data['class'] ); ?>">
+													<?php if ( $badge_data['has_dot'] ) : ?>
+														<span class="ad-ov-badge__dot" aria-hidden="true"></span>
+													<?php endif; ?>
+													<span><?php echo esc_html( $badge_data['label'] ); ?></span>
+												</span>
+											</td>
+											<td class="ad-text-right">
+												<div class="ad-orders-actions">
+													<?php if ( isset( $wc_actions['pay'] ) ) : ?>
+														<a class="ad-orders-action-pay" href="<?php echo esc_url( (string) $wc_actions['pay']['url'] ); ?>">
+															<?php echo esc_html__( 'Bayar', 'archondigital-client-portal' ); ?>
+														</a>
+													<?php endif; ?>
+
+													<a class="ad-orders-action-view" href="<?php echo esc_url( $order->get_view_order_url() ); ?>">
+														<?php echo esc_html__( 'Lihat Detail', 'archondigital-client-portal' ); ?>
+													</a>
+
+													<?php if ( isset( $wc_actions['cancel'] ) ) : ?>
+														<a class="ad-orders-action-cancel" href="<?php echo esc_url( (string) $wc_actions['cancel']['url'] ); ?>">
+															<?php echo esc_html__( 'Batalkan', 'archondigital-client-portal' ); ?>
+														</a>
+													<?php endif; ?>
+												</div>
+											</td>
+										</tr>
+									<?php endforeach; ?>
+								</tbody>
+							</table>
+						</div>
+
+						<!-- Mobile Stacked Card List (< 768px) -->
+						<div class="ad-orders-mobile-list">
+							<?php foreach ( $paged_orders as $order ) : ?>
+								<?php
+								$badge_data   = $this->get_unified_order_status_badge( (string) $order->get_status() );
+								$date_created = $order->get_date_created();
+								$wc_actions   = function_exists( 'wc_get_account_orders_actions' ) ? wc_get_account_orders_actions( $order ) : array();
+								?>
+								<article class="ad-orders-mobile-card">
+									<div class="ad-orders-mobile-card__top">
+										<div>
+											<a class="ad-orders-mobile-card__num ad-tabular" href="<?php echo esc_url( $order->get_view_order_url() ); ?>">
+												#<?php echo esc_html( $order->get_order_number() ); ?>
+											</a>
+											<p class="ad-orders-mobile-card__date ad-tabular">
+												<?php echo esc_html( $date_created instanceof \WC_DateTime ? $date_created->date_i18n( 'd M Y' ) : '—' ); ?>
+											</p>
+										</div>
+										<span class="ad-ov-badge <?php echo esc_attr( $badge_data['class'] ); ?>">
+											<?php if ( $badge_data['has_dot'] ) : ?>
+												<span class="ad-ov-badge__dot" aria-hidden="true"></span>
+											<?php endif; ?>
+											<span><?php echo esc_html( $badge_data['label'] ); ?></span>
+										</span>
+									</div>
+
+									<p class="ad-orders-mobile-card__product"><?php echo esc_html( $this->summarize_order_items( $order ) ); ?></p>
+									<p class="ad-orders-mobile-card__method"><?php echo esc_html( $this->format_order_payment_method( $order ) ); ?></p>
+
+									<div class="ad-orders-mobile-card__foot">
+										<span class="ad-orders-mobile-card__total ad-tabular">
+											<?php echo wp_kses_post( $order->get_formatted_order_total() ); ?>
+										</span>
+										<div class="ad-orders-actions">
+											<?php if ( isset( $wc_actions['pay'] ) ) : ?>
+												<a class="ad-orders-action-pay" href="<?php echo esc_url( (string) $wc_actions['pay']['url'] ); ?>">
+													<?php echo esc_html__( 'Bayar', 'archondigital-client-portal' ); ?>
+												</a>
+											<?php endif; ?>
+											<a class="ad-orders-action-view" href="<?php echo esc_url( $order->get_view_order_url() ); ?>">
+												<?php echo esc_html__( 'Lihat Detail', 'archondigital-client-portal' ); ?>
+											</a>
+											<?php if ( isset( $wc_actions['cancel'] ) ) : ?>
+												<a class="ad-orders-action-cancel" href="<?php echo esc_url( (string) $wc_actions['cancel']['url'] ); ?>">
+													<?php echo esc_html__( 'Batalkan', 'archondigital-client-portal' ); ?>
+												</a>
+											<?php endif; ?>
+										</div>
+									</div>
+								</article>
+							<?php endforeach; ?>
+						</div>
+
+						<!-- Pagination Footer -->
+						<div class="ad-orders-pagination">
+							<p class="ad-orders-pagination__info ad-tabular">
+								<?php
+								echo esc_html(
+									sprintf(
+										/* translators: 1: first item index, 2: last item index, 3: total filtered orders */
+										__( 'Menampilkan %1$d–%2$d dari %3$d pesanan', 'archondigital-client-portal' ),
+										$range_start,
+										$range_end,
+										$total_filtered
+									)
+								);
+								?>
+							</p>
+							<nav class="ad-orders-pagination__controls" aria-label="<?php echo esc_attr__( 'Navigasi halaman pesanan', 'archondigital-client-portal' ); ?>">
+								<?php if ( $safe_page > 1 ) : ?>
+									<a
+										class="ad-orders-page-btn"
+										href="<?php echo esc_url( $this->build_orders_filter_url( $orders_base, array( 'ad_q' => $search_query, 'ad_status' => $active_status, 'ad_period' => $active_period, 'ad_paged' => $safe_page - 1 ) ) ); ?>"
+									>
+										<?php echo esc_html__( 'Sebelumnya', 'archondigital-client-portal' ); ?>
+									</a>
+								<?php else : ?>
+									<span class="ad-orders-page-btn is-disabled" aria-disabled="true"><?php echo esc_html__( 'Sebelumnya', 'archondigital-client-portal' ); ?></span>
+								<?php endif; ?>
+
+								<?php for ( $p = 1; $p <= $total_pages; $p++ ) : ?>
+									<?php if ( $p === $safe_page ) : ?>
+										<span class="ad-orders-page-num is-active ad-tabular" aria-current="page"><?php echo esc_html( (string) $p ); ?></span>
+									<?php else : ?>
+										<a
+											class="ad-orders-page-num ad-tabular"
+											href="<?php echo esc_url( $this->build_orders_filter_url( $orders_base, array( 'ad_q' => $search_query, 'ad_status' => $active_status, 'ad_period' => $active_period, 'ad_paged' => $p ) ) ); ?>"
+										>
+											<?php echo esc_html( (string) $p ); ?>
+										</a>
+									<?php endif; ?>
+								<?php endfor; ?>
+
+								<?php if ( $safe_page < $total_pages ) : ?>
+									<a
+										class="ad-orders-page-btn"
+										href="<?php echo esc_url( $this->build_orders_filter_url( $orders_base, array( 'ad_q' => $search_query, 'ad_status' => $active_status, 'ad_period' => $active_period, 'ad_paged' => $safe_page + 1 ) ) ); ?>"
+									>
+										<?php echo esc_html__( 'Berikutnya', 'archondigital-client-portal' ); ?>
+									</a>
+								<?php else : ?>
+									<span class="ad-orders-page-btn is-disabled" aria-disabled="true"><?php echo esc_html__( 'Berikutnya', 'archondigital-client-portal' ); ?></span>
+								<?php endif; ?>
+							</nav>
+						</div>
+					<?php endif; ?>
+				</section>
+
+				<?php do_action( 'woocommerce_after_account_orders', $total_orders_count > 0 ); ?>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * Render unified Client Brief workspace inside My Account (`client-briefs` endpoint)
 	 * combining Daftar Client Brief, Permintaan Layanan, and Klaim Brief Tamu.
 	 */
