@@ -33,6 +33,39 @@
 	width: 100%;
 }
 
+body.ad-client-dashboard .ad-portal-root,
+body.ad-client-dashboard .ad-portal-root .ad-container-wide {
+	width: 100%;
+	max-width: none;
+	margin-left: 0;
+	margin-right: 0;
+	box-sizing: border-box;
+}
+
+body.ad-client-dashboard .ad-portal-section {
+	padding: 20px 16px 32px;
+}
+
+@media (min-width: 768px) {
+	body.ad-client-dashboard .ad-portal-section {
+		padding: 24px;
+	}
+}
+
+@media (min-width: 1024px) {
+	body.ad-client-dashboard .ad-portal-section {
+		padding: 28px 32px 32px;
+	}
+
+	body.ad-client-dashboard .ad-portal-sidebar {
+		top: 24px;
+	}
+
+	body.admin-bar.ad-client-dashboard .ad-portal-sidebar {
+		top: 56px;
+	}
+}
+
 .ad-portal-root .ad-container-prose {
 	max-width: 780px;
 	margin-left: auto;
@@ -941,7 +974,9 @@
 	--adp-slate: #516071;
 	--adp-muted: #516071;
 	color: #172b40;
+	width: 100%;
 	min-width: 0;
+	box-sizing: border-box;
 }
 
 .ad-overview-shell .ad-portal-card {
@@ -952,6 +987,7 @@
 }
 
 .ad-overview-topbar {
+	width: 100%;
 	height: 64px;
 	padding: 0 16px;
 	background-color: #ffffff;
@@ -961,6 +997,7 @@
 	justify-content: space-between;
 	gap: 16px;
 	min-width: 0;
+	box-sizing: border-box;
 }
 
 .ad-overview-breadcrumb {
@@ -1078,13 +1115,14 @@
 
 .ad-overview-workspace {
 	width: 100%;
-	max-width: 1440px;
-	margin: 0 auto;
+	max-width: none;
+	margin: 0;
 	padding: 20px 16px 32px;
 	display: flex;
 	flex-direction: column;
 	gap: 20px;
 	min-width: 0;
+	box-sizing: border-box;
 }
 
 @media (min-width: 768px) {
@@ -1975,18 +2013,21 @@
 	--adp-slate: #516071;
 	--adp-muted: #516071;
 	color: #172b40;
+	width: 100%;
 	min-width: 0;
+	box-sizing: border-box;
 }
 
 .ad-orders-workspace {
 	width: 100%;
-	max-width: 1440px;
-	margin: 0 auto;
+	max-width: none;
+	margin: 0;
 	padding: 20px 16px 32px;
 	display: flex;
 	flex-direction: column;
 	gap: 20px;
 	min-width: 0;
+	box-sizing: border-box;
 }
 
 @media (min-width: 768px) {

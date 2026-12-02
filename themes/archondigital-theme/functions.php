@@ -426,3 +426,77 @@ function get_header_navigation_items(): array {
 		),
 	);
 }
+
+/**
+ * Determine whether the current frontend request is an authenticated customer/client dashboard page.
+ *
+ * Applies to all WooCommerce My Account / Unified Customer Dashboard endpoints as well as
+ * standalone Client Portal views when WooCommerce is inactive, while leaving logged-out login
+ * screens and all public pages untouched.
+ */
+function is_client_dashboard_view(): bool {
+	if ( is_admin() || ! is_user_logged_in() ) {
+		return false;
+	}
+
+	if ( ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_cart' ) && is_cart() ) ) {
+		return false;
+	}
+
+	if ( function_exists( 'is_account_page' ) && is_account_page() ) {
+		return true;
+	}
+
+	if ( is_page( 'client-portal' ) || 'page-client-portal' === get_page_template_slug() ) {
+		return true;
+	}
+
+	$post = get_post();
+	if ( $post instanceof \WP_Post ) {
+		if ( has_shortcode( $post->post_content, 'archondigital_client_portal' ) ) {
+			return true;
+		}
+		if ( function_exists( 'has_block' ) && has_block( 'archondigital/client-portal', $post ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Omit the public website header template part on authenticated client dashboard pages.
+ *
+ * @param string               $block_content Rendered block HTML.
+ * @param array<string, mixed> $block         Parsed block data.
+ * @return string
+ */
+function filter_dashboard_header_template_part( string $block_content, array $block ): string {
+	if (
+		isset( $block['blockName'] )
+		&& 'core/template-part' === $block['blockName']
+		&& isset( $block['attrs']['slug'] )
+		&& 'header' === $block['attrs']['slug']
+		&& is_client_dashboard_view()
+	) {
+		return '';
+	}
+
+	return $block_content;
+}
+add_filter( 'render_block', __NAMESPACE__ . '\\filter_dashboard_header_template_part', 10, 2 );
+
+/**
+ * Add the ad-client-dashboard body class on authenticated client dashboard pages.
+ *
+ * @param array<int, string> $classes Existing body classes.
+ * @return array<int, string>
+ */
+function add_dashboard_body_class( array $classes ): array {
+	if ( is_client_dashboard_view() ) {
+		$classes[] = 'ad-client-dashboard';
+	}
+
+	return $classes;
+}
+add_filter( 'body_class', __NAMESPACE__ . '\\add_dashboard_body_class' );
