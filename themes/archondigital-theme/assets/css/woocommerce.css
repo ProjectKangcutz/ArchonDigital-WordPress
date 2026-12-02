@@ -1,6 +1,6 @@
 /* ArchonDigital Block Theme — WooCommerce Digital Products Integration Styles */
 
-/* 1. Header Cart Action */
+/* 1. Header Cart Action (Icon + Count Badge Only) */
 .ad-header-cart {
 	display: inline-flex;
 	align-items: center;
@@ -8,7 +8,7 @@
 	gap: 6px;
 	min-height: 44px;
 	min-width: 44px;
-	padding: 0 12px;
+	padding: 0 10px;
 	border: 1px solid var(--ad-border);
 	border-radius: 6px;
 	background-color: var(--ad-white);
@@ -18,13 +18,35 @@
 	font-weight: 600;
 	text-decoration: none;
 	white-space: nowrap;
-	transition: background-color var(--ad-transition), border-color var(--ad-transition);
+	transition: background-color var(--ad-transition), border-color var(--ad-transition), color var(--ad-transition);
 }
 
-.ad-header-cart:hover {
+.ad-header-cart:hover,
+.ad-header-cart.is-active {
 	background-color: var(--ad-surface);
-	border-color: var(--ad-border-strong);
+	border-color: var(--ad-navy);
 	color: var(--ad-navy);
+}
+
+.ad-header-cart.is-active {
+	box-shadow: inset 0 -2px 0 var(--ad-cyan);
+}
+
+.ad-header-cart__icon {
+	flex-shrink: 0;
+}
+
+.ad-header-cart__label {
+	border: 0;
+	clip: rect(1px, 1px, 1px, 1px);
+	clip-path: inset(50%);
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	padding: 0;
+	position: absolute;
+	width: 1px;
+	word-wrap: normal !important;
 }
 
 .ad-header-cart__count {
@@ -42,15 +64,16 @@
 	line-height: 1;
 }
 
-@media (max-width: 767px) {
+.ad-header-cart.is-empty .ad-header-cart__count {
+	background-color: var(--ad-surface-muted);
+	color: var(--ad-slate);
+}
+
+@media (max-width: 1023px) {
 	.ad-header-cart {
 		min-height: 48px;
 		min-width: 48px;
 		padding: 0 10px;
-	}
-
-	.ad-header-cart__label {
-		display: none;
 	}
 }
 

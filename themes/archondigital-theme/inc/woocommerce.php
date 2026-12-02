@@ -757,26 +757,39 @@ function render_shop_toolbar( string $mode = 'archive' ): void {
 }
 
 /**
- * Render compact Cart link + live item count for the theme header.
+ * Render compact Cart icon + live item count badge for the theme header utility area.
  */
 function render_header_cart_link(): string {
 	if ( ! is_active() || ! function_exists( 'wc_get_cart_url' ) ) {
 		return '';
 	}
 
-	$count    = function_exists( 'WC' ) && WC()->cart ? (int) WC()->cart->get_cart_contents_count() : 0;
-	$cart_url = wc_get_cart_url();
+	$count     = function_exists( 'WC' ) && WC()->cart ? (int) WC()->cart->get_cart_contents_count() : 0;
+	$cart_url  = wc_get_cart_url();
+	$is_cart   = function_exists( 'is_cart' ) && is_cart();
+	$classes   = array( 'ad-header-cart' );
+	if ( $is_cart ) {
+		$classes[] = 'is-active';
+	}
+	if ( 0 === $count ) {
+		$classes[] = 'is-empty';
+	}
 
 	ob_start();
 	?>
-	<a class="ad-header-cart" href="<?php echo esc_url( $cart_url ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %d: cart item count */ __( 'Keranjang belanja (%d item)', 'archondigital-theme' ), $count ) ); ?>">
-		<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+	<a
+		class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>"
+		href="<?php echo esc_url( $cart_url ); ?>"
+		aria-label="<?php echo esc_attr( sprintf( /* translators: %d: cart item count */ __( 'Keranjang belanja (%d item)', 'archondigital-theme' ), $count ) ); ?>"
+		<?php echo $is_cart ? ' aria-current="page"' : ''; ?>
+	>
+		<svg class="ad-header-cart__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 			<circle cx="9" cy="21" r="1"></circle>
 			<circle cx="20" cy="21" r="1"></circle>
 			<path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
 		</svg>
-		<span class="ad-header-cart__label"><?php echo esc_html__( 'Keranjang', 'archondigital-theme' ); ?></span>
-		<span class="ad-header-cart__count ad-tabular"><?php echo esc_html( (string) $count ); ?></span>
+		<span class="ad-header-cart__label screen-reader-text"><?php echo esc_html__( 'Keranjang', 'archondigital-theme' ); ?></span>
+		<span class="ad-header-cart__count ad-tabular" aria-hidden="true"><?php echo esc_html( (string) $count ); ?></span>
 	</a>
 	<?php
 	return (string) ob_get_clean();

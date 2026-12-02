@@ -236,3 +236,200 @@ function get_official_whatsapp_url(): string {
 	$url = (string) get_theme_mod( 'archondigital_whatsapp_url', '' );
 	return '' !== $url ? esc_url_raw( $url ) : '';
 }
+
+/**
+ * Resolve a published WordPress page URL by slug, falling back to home_url().
+ *
+ * @param string $slug          Page slug to look up.
+ * @param string $fallback_path Optional fallback path when page is absent.
+ * @return string Resolved URL.
+ */
+function resolve_page_url( string $slug, string $fallback_path = '' ): string {
+	$page = get_page_by_path( $slug );
+	if ( $page instanceof \WP_Post && 'publish' === $page->post_status ) {
+		$permalink = get_permalink( $page );
+		if ( is_string( $permalink ) && '' !== $permalink ) {
+			return $permalink;
+		}
+	}
+
+	$path = '' !== $fallback_path ? $fallback_path : '/' . trim( $slug, '/' ) . '/';
+	return home_url( $path );
+}
+
+/**
+ * Resolve the Articles / Blog archive URL safely.
+ */
+function get_articles_url(): string {
+	$posts_page_id = (int) get_option( 'page_for_posts', 0 );
+	if ( $posts_page_id > 0 && 'publish' === get_post_status( $posts_page_id ) ) {
+		$permalink = get_permalink( $posts_page_id );
+		if ( is_string( $permalink ) && '' !== $permalink ) {
+			return $permalink;
+		}
+	}
+
+	return resolve_page_url( 'articles', '/articles/' );
+}
+
+/**
+ * Resolve the Portfolio page or CPT archive URL safely.
+ */
+function get_portfolio_url(): string {
+	$portfolio_page = get_page_by_path( 'portfolio' );
+	if ( $portfolio_page instanceof \WP_Post && 'publish' === $portfolio_page->post_status ) {
+		$permalink = get_permalink( $portfolio_page );
+		if ( is_string( $permalink ) && '' !== $permalink ) {
+			return $permalink;
+		}
+	}
+
+	if ( post_type_exists( 'ad_portfolio' ) ) {
+		$archive_link = get_post_type_archive_link( 'ad_portfolio' );
+		if ( is_string( $archive_link ) && '' !== $archive_link ) {
+			return $archive_link;
+		}
+	}
+
+	return home_url( '/portfolio/' );
+}
+
+/**
+ * Resolve the WooCommerce My Account URL safely.
+ */
+function get_my_account_url(): string {
+	if ( function_exists( 'wc_get_page_id' ) && function_exists( 'wc_get_page_permalink' ) ) {
+		$account_id = wc_get_page_id( 'myaccount' );
+		if ( $account_id > 0 && 'publish' === get_post_status( $account_id ) ) {
+			$permalink = wc_get_page_permalink( 'myaccount' );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				return $permalink;
+			}
+		}
+	}
+
+	return resolve_page_url( 'my-account', '/my-account/' );
+}
+
+/**
+ * Resolve the header "Konsultasi" primary CTA target (WhatsApp when configured, Contact fallback otherwise).
+ *
+ * @return array{label: string, url: string, is_external: bool, aria_label: string}
+ */
+function get_consultation_cta_data(): array {
+	$whatsapp_url = get_official_whatsapp_url();
+	$is_external  = '' !== $whatsapp_url;
+
+	return array(
+		'label'       => __( 'Konsultasi', 'archondigital-theme' ),
+		'url'         => $is_external ? $whatsapp_url : resolve_page_url( 'contact', '/contact/' ),
+		'is_external' => $is_external,
+		'aria_label'  => $is_external
+			? __( 'Konsultasi via WhatsApp ArchonDigital (buka di tab baru)', 'archondigital-theme' )
+			: __( 'Konsultasi dengan tim ArchonDigital', 'archondigital-theme' ),
+	);
+}
+
+/**
+ * Return structured primary header navigation items and active states.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function get_header_navigation_items(): array {
+	$shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
+		? \ArchonDigital\Theme\WooCommerce\get_shop_url()
+		: resolve_page_url( 'products', '/products/' );
+
+	$is_shop_active = (
+		( function_exists( 'is_shop' ) && is_shop() )
+		|| ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() )
+		|| ( function_exists( 'is_product' ) && is_product() )
+		|| is_post_type_archive( 'product' )
+		|| is_page( array( 'products', 'shop', 'toko' ) )
+	);
+
+	$is_portfolio_active = is_page( 'portfolio' )
+		|| is_post_type_archive( 'ad_portfolio' )
+		|| is_singular( 'ad_portfolio' );
+
+	$is_articles_active = ( is_home() && ! is_front_page() )
+		|| is_page( 'articles' )
+		|| is_singular( 'post' )
+		|| is_category()
+		|| is_tag()
+		|| is_author()
+		|| ( is_date() && ! is_post_type_archive() );
+
+	$is_client_brief_active  = is_page( 'client-brief' );
+	$is_client_portal_active = is_page( 'client-portal' );
+	$is_my_account_active    = ( function_exists( 'is_account_page' ) && is_account_page() )
+		|| is_page( 'my-account' );
+
+	$client_area_children = array(
+		array(
+			'id'        => 'client-brief',
+			'label'     => __( 'Client Brief', 'archondigital-theme' ),
+			'url'       => resolve_page_url( 'client-brief', '/client-brief/' ),
+			'is_active' => $is_client_brief_active,
+		),
+		array(
+			'id'        => 'client-portal',
+			'label'     => __( 'Client Portal', 'archondigital-theme' ),
+			'url'       => resolve_page_url( 'client-portal', '/client-portal/' ),
+			'is_active' => $is_client_portal_active,
+		),
+		array(
+			'id'        => 'my-account',
+			'label'     => __( 'Akun Saya', 'archondigital-theme' ),
+			'url'       => get_my_account_url(),
+			'is_active' => $is_my_account_active,
+		),
+	);
+
+	$is_client_area_active = $is_client_brief_active || $is_client_portal_active || $is_my_account_active;
+
+	return array(
+		array(
+			'id'        => 'services',
+			'label'     => __( 'Layanan', 'archondigital-theme' ),
+			'url'       => resolve_page_url( 'services', '/services/' ),
+			'is_active' => is_page( 'services' ),
+			'children'  => array(),
+		),
+		array(
+			'id'        => 'portfolio',
+			'label'     => __( 'Portofolio', 'archondigital-theme' ),
+			'url'       => get_portfolio_url(),
+			'is_active' => $is_portfolio_active,
+			'children'  => array(),
+		),
+		array(
+			'id'        => 'articles',
+			'label'     => __( 'Artikel', 'archondigital-theme' ),
+			'url'       => get_articles_url(),
+			'is_active' => $is_articles_active,
+			'children'  => array(),
+		),
+		array(
+			'id'        => 'shop',
+			'label'     => __( 'Toko', 'archondigital-theme' ),
+			'url'       => $shop_url,
+			'is_active' => $is_shop_active,
+			'children'  => array(),
+		),
+		array(
+			'id'        => 'contact',
+			'label'     => __( 'Kontak', 'archondigital-theme' ),
+			'url'       => resolve_page_url( 'contact', '/contact/' ),
+			'is_active' => is_page( 'contact' ),
+			'children'  => array(),
+		),
+		array(
+			'id'        => 'client-area',
+			'label'     => __( 'Area Klien', 'archondigital-theme' ),
+			'url'       => '',
+			'is_active' => $is_client_area_active,
+			'children'  => $client_area_children,
+		),
+	);
+}

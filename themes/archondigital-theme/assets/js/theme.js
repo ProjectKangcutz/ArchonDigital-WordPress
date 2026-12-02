@@ -235,6 +235,282 @@
 		} );
 	}
 
+	/**
+	 * 5. Header Navigation: Desktop Dropdown (Hover/Click/Keyboard) & Mobile Drawer.
+	 */
+	function initHeaderNavigation() {
+		const header = document.querySelector( '[data-ad-site-header]' );
+		if ( ! header ) {
+			return;
+		}
+
+		const nav = header.querySelector( '[data-ad-primary-nav]' );
+		const navToggle = header.querySelector( '[data-ad-nav-toggle]' );
+		const backdrop = header.querySelector( '[data-ad-nav-backdrop]' );
+		const dropdowns = Array.from( header.querySelectorAll( '[data-ad-dropdown]' ) );
+		const desktopQuery = window.matchMedia( '(min-width: 1024px)' );
+
+		function isDesktop() {
+			return desktopQuery.matches;
+		}
+
+		function setNavDrawerState( open ) {
+			if ( ! nav || ! navToggle ) {
+				return;
+			}
+
+			const openLabel = navToggle.getAttribute( 'data-label-open' ) || 'Buka menu navigasi';
+			const closeLabel = navToggle.getAttribute( 'data-label-close' ) || 'Tutup menu navigasi';
+
+			nav.classList.toggle( 'is-menu-open', open );
+			navToggle.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+			navToggle.setAttribute( 'aria-label', open ? closeLabel : openLabel );
+
+			if ( backdrop ) {
+				if ( open ) {
+					backdrop.removeAttribute( 'hidden' );
+				} else {
+					backdrop.setAttribute( 'hidden', 'hidden' );
+				}
+			}
+
+			if ( open && ! isDesktop() ) {
+				dropdowns.forEach( function ( dropdown ) {
+					if ( 'true' === dropdown.getAttribute( 'data-ad-has-active-child' ) ) {
+						const toggle = dropdown.querySelector( '[data-ad-dropdown-toggle]' );
+						dropdown.classList.add( 'is-open' );
+						if ( toggle ) {
+							toggle.setAttribute( 'aria-expanded', 'true' );
+						}
+					}
+				} );
+			}
+		}
+
+		const dropdownControllers = dropdowns.map( function ( dropdown ) {
+			const toggle = dropdown.querySelector( '[data-ad-dropdown-toggle]' );
+			const menu = dropdown.querySelector( '[data-ad-dropdown-menu]' );
+			const sublinks = menu ? Array.from( menu.querySelectorAll( 'a' ) ) : [];
+			let clickPinned = false;
+			let hoverOpenedAt = 0;
+			let closeTimer = null;
+
+			function clearCloseTimer() {
+				if ( closeTimer ) {
+					window.clearTimeout( closeTimer );
+					closeTimer = null;
+				}
+			}
+
+			function isOpen() {
+				return dropdown.classList.contains( 'is-open' );
+			}
+
+			function open( pin ) {
+				clearCloseTimer();
+				dropdown.classList.add( 'is-open' );
+				if ( toggle ) {
+					toggle.setAttribute( 'aria-expanded', 'true' );
+				}
+				if ( pin ) {
+					clickPinned = true;
+				}
+			}
+
+			function close() {
+				clearCloseTimer();
+				dropdown.classList.remove( 'is-open' );
+				if ( toggle ) {
+					toggle.setAttribute( 'aria-expanded', 'false' );
+				}
+				clickPinned = false;
+				hoverOpenedAt = 0;
+			}
+
+			if ( toggle ) {
+				toggle.addEventListener( 'click', function () {
+					if ( ! isDesktop() ) {
+						if ( isOpen() ) {
+							close();
+						} else {
+							open( true );
+						}
+						return;
+					}
+
+					if ( isOpen() ) {
+						if ( clickPinned || ( hoverOpenedAt && Date.now() - hoverOpenedAt > 250 ) ) {
+							close();
+						} else {
+							clickPinned = true;
+						}
+					} else {
+						open( true );
+					}
+				} );
+
+				toggle.addEventListener( 'keydown', function ( event ) {
+					if ( 'ArrowDown' === event.key && sublinks.length > 0 ) {
+						event.preventDefault();
+						open( true );
+						sublinks[ 0 ].focus();
+					} else if ( 'ArrowUp' === event.key && sublinks.length > 0 ) {
+						event.preventDefault();
+						open( true );
+						sublinks[ sublinks.length - 1 ].focus();
+					} else if ( 'Escape' === event.key && isOpen() ) {
+						event.preventDefault();
+						event.stopPropagation();
+						close();
+						toggle.focus();
+					}
+				} );
+			}
+
+			sublinks.forEach( function ( link, index ) {
+				link.addEventListener( 'keydown', function ( event ) {
+					if ( 'ArrowDown' === event.key ) {
+						event.preventDefault();
+						sublinks[ ( index + 1 ) % sublinks.length ].focus();
+					} else if ( 'ArrowUp' === event.key ) {
+						event.preventDefault();
+						sublinks[ ( index - 1 + sublinks.length ) % sublinks.length ].focus();
+					} else if ( 'Home' === event.key ) {
+						event.preventDefault();
+						sublinks[ 0 ].focus();
+					} else if ( 'End' === event.key ) {
+						event.preventDefault();
+						sublinks[ sublinks.length - 1 ].focus();
+					} else if ( 'Escape' === event.key ) {
+						event.preventDefault();
+						event.stopPropagation();
+						close();
+						if ( toggle ) {
+							toggle.focus();
+						}
+					}
+				} );
+			} );
+
+			dropdown.addEventListener( 'mouseenter', function () {
+				if ( ! isDesktop() ) {
+					return;
+				}
+				clearCloseTimer();
+				if ( ! isOpen() ) {
+					hoverOpenedAt = Date.now();
+					open( false );
+				}
+			} );
+
+			dropdown.addEventListener( 'mouseleave', function () {
+				if ( ! isDesktop() || clickPinned ) {
+					return;
+				}
+				clearCloseTimer();
+				closeTimer = window.setTimeout( function () {
+					if ( ! dropdown.contains( document.activeElement ) ) {
+						close();
+					}
+				}, 140 );
+			} );
+
+			dropdown.addEventListener( 'focusout', function () {
+				if ( ! isDesktop() ) {
+					return;
+				}
+				window.setTimeout( function () {
+					if ( ! dropdown.contains( document.activeElement ) && ! dropdown.matches( ':hover' ) ) {
+						close();
+					}
+				}, 0 );
+			} );
+
+			return {
+				el: dropdown,
+				isOpen: isOpen,
+				close: close,
+			};
+		} );
+
+		if ( navToggle && nav ) {
+			navToggle.addEventListener( 'click', function () {
+				const willOpen = ! nav.classList.contains( 'is-menu-open' );
+				setNavDrawerState( willOpen );
+			} );
+		}
+
+		if ( backdrop ) {
+			backdrop.addEventListener( 'click', function () {
+				setNavDrawerState( false );
+			} );
+		}
+
+		if ( nav ) {
+			nav.querySelectorAll( 'a' ).forEach( function ( link ) {
+				link.addEventListener( 'click', function () {
+					if ( ! isDesktop() ) {
+						setNavDrawerState( false );
+					}
+				} );
+			} );
+		}
+
+		document.addEventListener( 'click', function ( event ) {
+			dropdownControllers.forEach( function ( controller ) {
+				if ( controller.isOpen() && ! controller.el.contains( event.target ) ) {
+					controller.close();
+				}
+			} );
+
+			if (
+				! isDesktop() &&
+				nav &&
+				nav.classList.contains( 'is-menu-open' ) &&
+				! header.contains( event.target )
+			) {
+				setNavDrawerState( false );
+			}
+		} );
+
+		document.addEventListener( 'keydown', function ( event ) {
+			if ( 'Escape' !== event.key ) {
+				return;
+			}
+
+			let closedAnyDropdown = false;
+			dropdownControllers.forEach( function ( controller ) {
+				if ( controller.isOpen() ) {
+					controller.close();
+					closedAnyDropdown = true;
+				}
+			} );
+
+			if ( ! closedAnyDropdown && nav && nav.classList.contains( 'is-menu-open' ) ) {
+				setNavDrawerState( false );
+				if ( navToggle ) {
+					navToggle.focus();
+				}
+			}
+		} );
+
+		function handleViewportChange( event ) {
+			if ( event.matches ) {
+				setNavDrawerState( false );
+				dropdownControllers.forEach( function ( controller ) {
+					controller.close();
+				} );
+			}
+		}
+
+		if ( typeof desktopQuery.addEventListener === 'function' ) {
+			desktopQuery.addEventListener( 'change', handleViewportChange );
+		} else if ( typeof desktopQuery.addListener === 'function' ) {
+			desktopQuery.addListener( handleViewportChange );
+		}
+	}
+
+	initHeaderNavigation();
 	initArticleToc();
 	initPortfolioInteractions();
 	initClientBriefPreview();
