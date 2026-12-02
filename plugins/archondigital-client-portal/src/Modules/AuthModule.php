@@ -223,6 +223,13 @@ final class AuthModule {
 			exit;
 		}
 
+		if ( class_exists( 'WooCommerce' ) && null !== get_role( 'customer' ) ) {
+			$created_user = get_userdata( (int) $user_id );
+			if ( $created_user instanceof \WP_User ) {
+				$created_user->add_role( 'customer' );
+			}
+		}
+
 		if ( '' !== $business_name ) {
 			update_user_meta( $user_id, self::META_BUSINESS_NAME, $business_name );
 		}

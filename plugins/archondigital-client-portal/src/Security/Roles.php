@@ -70,6 +70,15 @@ final class Roles {
 			}
 		}
 
+		$customer_role = get_role( 'customer' );
+		if ( null !== $customer_role ) {
+			foreach ( $client_caps as $cap => $grant ) {
+				if ( $grant && ! $customer_role->has_cap( $cap ) ) {
+					$customer_role->add_cap( $cap );
+				}
+			}
+		}
+
 		$admin_role = get_role( 'administrator' );
 		if ( null !== $admin_role ) {
 			$admin_caps = array(
@@ -89,7 +98,7 @@ final class Roles {
 	}
 
 	/**
-	 * Determine if a user is a non-admin portal client.
+	 * Determine if a user is a non-admin portal client or WooCommerce customer.
 	 *
 	 * @param int $user_id Optional user ID. Defaults to current user.
 	 */
@@ -99,15 +108,21 @@ final class Roles {
 			return false;
 		}
 
-		if ( user_can( $user, 'manage_options' ) || user_can( $user, self::CAP_ADMIN_MANAGE ) ) {
+		if (
+			user_can( $user, 'manage_options' )
+			|| user_can( $user, 'manage_woocommerce' )
+			|| user_can( $user, 'edit_posts' )
+			|| user_can( $user, self::CAP_ADMIN_MANAGE )
+		) {
 			return false;
 		}
 
-		return in_array( self::CLIENT_ROLE, (array) $user->roles, true );
+		$roles = (array) $user->roles;
+		return in_array( self::CLIENT_ROLE, $roles, true ) || in_array( 'customer', $roles, true );
 	}
 
 	/**
-	 * Redirect pure client users away from wp-admin to the frontend Client Portal.
+	 * Redirect pure client/customer users away from wp-admin to the Unified Customer Dashboard.
 	 */
 	public function restrict_client_wp_admin(): void {
 		if ( wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {

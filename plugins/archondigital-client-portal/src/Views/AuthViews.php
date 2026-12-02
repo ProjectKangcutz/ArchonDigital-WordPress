@@ -49,7 +49,7 @@ final class AuthViews {
 				</section>
 			<?php endif; ?>
 
-			<section class="ad-portal-section">
+			<section class="<?php echo esc_attr( $show_header ? 'ad-portal-section' : 'ad-portal-section ad-portal-section--embedded' ); ?>">
 				<div class="ad-container-prose">
 					<?php if ( null !== $flash ) : ?>
 						<div class="ad-portal-alert ad-portal-alert--<?php echo esc_attr( $flash['type'] ); ?>" role="status">

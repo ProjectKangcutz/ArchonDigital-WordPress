@@ -14,6 +14,7 @@ use ArchonDigital\ClientPortal\Admin\PortalAdminPage;
 use ArchonDigital\ClientPortal\Api\PortalRestController;
 use ArchonDigital\ClientPortal\Database\Migrator;
 use ArchonDigital\ClientPortal\Integration\PageIntegration;
+use ArchonDigital\ClientPortal\Integration\WooCommerceUnifiedDashboard;
 use ArchonDigital\ClientPortal\Modules\AuthModule;
 use ArchonDigital\ClientPortal\Modules\BriefModule;
 use ArchonDigital\ClientPortal\Modules\CommunicationModule;
@@ -97,6 +98,7 @@ final class Plugin {
 		$communication->register();
 
 		( new PageIntegration( $brief, $dashboard ) )->register();
+		( new WooCommerceUnifiedDashboard() )->register();
 		( new PortalRestController() )->register();
 
 		if ( is_admin() ) {

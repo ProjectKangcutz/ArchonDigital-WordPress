@@ -159,12 +159,18 @@ final class PortalRestController {
 		$messages = new MessageRepository();
 		$notifs   = new NotificationRepository();
 
+		$orders_count    = function_exists( 'wc_get_customer_order_count' ) ? (int) wc_get_customer_order_count( $user_id ) : 0;
+		$downloads       = function_exists( 'wc_get_customer_available_downloads' ) ? wc_get_customer_available_downloads( $user_id ) : array();
+		$downloads_count = is_array( $downloads ) ? count( $downloads ) : 0;
+
 		return new \WP_REST_Response(
 			array(
-				'briefs_count'        => $briefs->count_by_user( $user_id ),
-				'requests_count'      => $requests->count_by_user( $user_id ),
-				'projects_count'      => $projects->count_by_user( $user_id ),
-				'unread_messages'     => $messages->count_unread_for_client( $user_id ),
+				'orders_count'         => $orders_count,
+				'downloads_count'      => $downloads_count,
+				'briefs_count'         => $briefs->count_by_user( $user_id ),
+				'requests_count'       => $requests->count_by_user( $user_id ),
+				'projects_count'       => $projects->count_by_user( $user_id ),
+				'unread_messages'      => $messages->count_unread_for_client( $user_id ),
 				'unread_notifications' => $notifs->count_unread( $user_id ),
 			),
 			200

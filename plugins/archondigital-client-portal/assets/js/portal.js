@@ -7,7 +7,7 @@
 	'use strict';
 
 	document.addEventListener('DOMContentLoaded', function () {
-		// 1. Mobile Dashboard Sidebar Drawer Toggle
+		// 1. Mobile Dashboard Sidebar Drawer Toggle (standalone fallback & Unified My Account)
 		var menuToggle = document.querySelector('[data-ad-portal-menu-toggle]');
 		var sidebar = document.querySelector('[data-ad-portal-sidebar]');
 
@@ -15,6 +15,16 @@
 			menuToggle.addEventListener('click', function () {
 				var isOpen = sidebar.classList.toggle('is-open');
 				menuToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+			});
+		}
+
+		var wcMenuToggle = document.querySelector('[data-ad-wc-menu-toggle]');
+		var wcNav = document.querySelector('.woocommerce-account .woocommerce-MyAccount-navigation');
+
+		if (wcMenuToggle && wcNav) {
+			wcMenuToggle.addEventListener('click', function () {
+				var isOpen = wcNav.classList.toggle('is-mobile-open');
+				wcMenuToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
 			});
 		}
 

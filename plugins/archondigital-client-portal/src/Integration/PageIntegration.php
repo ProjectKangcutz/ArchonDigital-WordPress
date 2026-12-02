@@ -234,9 +234,13 @@ final class PageIntegration {
 	}
 
 	/**
-	 * Detect whether current request is specifically the Client Portal page.
+	 * Detect whether current request is the Unified Customer Dashboard or Client Portal page.
 	 */
 	private function is_portal_page_request(): bool {
+		if ( function_exists( 'is_account_page' ) && is_account_page() ) {
+			return true;
+		}
+
 		if ( is_page( 'client-portal' ) ) {
 			return true;
 		}
@@ -255,10 +259,14 @@ final class PageIntegration {
 	}
 
 	/**
-	 * Detect whether current request renders Client Brief or Client Portal pages.
+	 * Detect whether current request renders Unified Dashboard, Client Brief, or Client Portal pages.
 	 */
 	private function should_enqueue_now(): bool {
 		if ( $this->assets_needed ) {
+			return true;
+		}
+
+		if ( function_exists( 'is_account_page' ) && is_account_page() ) {
 			return true;
 		}
 

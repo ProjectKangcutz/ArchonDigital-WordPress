@@ -750,3 +750,91 @@
 	opacity: 0.85;
 	margin-bottom: 4px;
 }
+
+/* Unified Customer Dashboard Extensions */
+.ad-portal-section--embedded {
+	padding: 0;
+}
+
+.ad-unified-welcome {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 20px;
+	margin-bottom: 24px;
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+}
+
+@media (min-width: 768px) {
+	.ad-unified-welcome {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 24px;
+	}
+}
+
+.ad-unified-welcome__eyebrow {
+	display: inline-block;
+	font-family: var(--adp-font-heading);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--adp-cyan-ink);
+	margin-bottom: 4px;
+}
+
+@media (min-width: 1200px) {
+	.ad-portal-kpi-grid--5 {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+	}
+}
+
+.ad-portal-filter-row .ad-filter-btn {
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 6px 12px;
+	border-radius: 6px;
+	font-family: var(--adp-font-heading);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--adp-slate);
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	text-decoration: none;
+}
+
+.ad-portal-filter-row .ad-filter-btn.is-active {
+	background-color: var(--adp-navy);
+	border-color: var(--adp-navy);
+	color: var(--adp-white);
+}
+
+.ad-wc-extra-profile-fieldset {
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+	padding: 18px;
+	margin: 20px 0;
+	background-color: var(--adp-surface);
+}
+
+.ad-wc-extra-profile-fieldset legend {
+	font-family: var(--adp-font-heading);
+	font-weight: 700;
+	font-size: 0.9375rem;
+	color: var(--adp-navy);
+	padding: 0 8px;
+}
+
+.ad-wc-auth-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid var(--adp-border);
+}

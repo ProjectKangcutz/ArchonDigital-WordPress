@@ -80,13 +80,14 @@ $official_email = function_exists( 'ArchonDigital\\Theme\\get_official_email' )
 				<!-- wp:list {"style":{"typography":{"fontSize":"0.875rem"},"spacing":{"padding":{"left":"0"}}}} -->
 				<ul style="padding-left:0;font-size:0.875rem;list-style:none">
 					<li><a href="<?php echo esc_url( home_url( '/client-brief/' ) ); ?>"><?php echo esc_html__( 'Client Brief', 'archondigital-theme' ); ?></a></li>
-					<li><a href="<?php echo esc_url( home_url( '/client-portal/' ) ); ?>"><?php echo esc_html__( 'Client Portal', 'archondigital-theme' ); ?></a></li>
-					<?php if ( class_exists( 'WooCommerce' ) && function_exists( 'wc_get_cart_url' ) && function_exists( 'wc_get_page_permalink' ) ) : ?>
+					<?php
+					$dashboard_url = function_exists( 'ArchonDigital\\Theme\\get_my_account_url' )
+						? \ArchonDigital\Theme\get_my_account_url()
+						: ( ( class_exists( 'WooCommerce' ) && function_exists( 'wc_get_page_permalink' ) ) ? (string) wc_get_page_permalink( 'myaccount' ) : home_url( '/client-portal/' ) );
+					?>
+					<li><a href="<?php echo esc_url( $dashboard_url ); ?>"><?php echo esc_html__( 'Dashboard Klien & Akun', 'archondigital-theme' ); ?></a></li>
+					<?php if ( class_exists( 'WooCommerce' ) && function_exists( 'wc_get_cart_url' ) ) : ?>
 						<li><a href="<?php echo esc_url( wc_get_cart_url() ); ?>"><?php echo esc_html__( 'Keranjang Belanja', 'archondigital-theme' ); ?></a></li>
-						<?php $my_account_url = wc_get_page_permalink( 'myaccount' ); ?>
-						<?php if ( is_string( $my_account_url ) && '' !== $my_account_url ) : ?>
-							<li><a href="<?php echo esc_url( $my_account_url ); ?>"><?php echo esc_html__( 'Akun & Unduhan Produk', 'archondigital-theme' ); ?></a></li>
-						<?php endif; ?>
 					<?php endif; ?>
 					<li><a href="<?php echo esc_url( home_url( '/contact/' ) ); ?>"><?php echo esc_html__( 'Hubungi & Konsultasi', 'archondigital-theme' ); ?></a></li>
 				</ul>

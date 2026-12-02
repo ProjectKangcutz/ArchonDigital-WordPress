@@ -59,9 +59,6 @@ final class WooCommerceModule {
 		add_action( 'woocommerce_review_order_before_payment', array( $this, 'render_checkout_stage5_notice' ) );
 		add_filter( 'render_block_woocommerce/checkout', array( $this, 'prepend_checkout_block_stage5_notice' ), 10, 2 );
 		add_action( 'admin_notices', array( $this, 'render_payment_gateway_admin_notice' ) );
-
-		// Cross-navigation from WooCommerce My Account to Client Portal.
-		add_action( 'woocommerce_account_dashboard', array( $this, 'render_account_portal_bridge' ) );
 	}
 
 	/**

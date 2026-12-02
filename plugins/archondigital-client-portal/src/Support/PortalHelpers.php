@@ -17,11 +17,39 @@ defined( 'ABSPATH' ) || exit;
 final class PortalHelpers {
 
 	/**
-	 * Resolve the Client Portal page URL without hardcoding hostnames.
+	 * Determine whether the Unified WooCommerce My Account dashboard is available.
+	 */
+	public static function is_unified_my_account_active(): bool {
+		if ( ! class_exists( 'WooCommerce' ) || ! function_exists( 'wc_get_page_id' ) || ! function_exists( 'wc_get_page_permalink' ) || ! function_exists( 'wc_get_endpoint_url' ) ) {
+			return false;
+		}
+
+		$account_page_id = (int) wc_get_page_id( 'myaccount' );
+		if ( $account_page_id <= 0 || 'publish' !== get_post_status( $account_page_id ) ) {
+			return false;
+		}
+
+		$permalink = wc_get_page_permalink( 'myaccount' );
+		return is_string( $permalink ) && '' !== $permalink;
+	}
+
+	/**
+	 * Resolve the base WooCommerce My Account URL without hardcoding hostnames.
+	 */
+	public static function get_my_account_base_url(): string {
+		if ( self::is_unified_my_account_active() ) {
+			return (string) wc_get_page_permalink( 'myaccount' );
+		}
+
+		return self::get_legacy_portal_url();
+	}
+
+	/**
+	 * Resolve the legacy /client-portal/ page URL (used as fallback if WooCommerce is inactive).
 	 *
 	 * @param array<string, string|int> $args Optional query arguments.
 	 */
-	public static function get_portal_url( array $args = array() ): string {
+	public static function get_legacy_portal_url( array $args = array() ): string {
 		$base = self::find_page_url(
 			'client-portal',
 			array( 'archondigital_client_portal' ),
@@ -30,6 +58,80 @@ final class PortalHelpers {
 		);
 
 		return ! empty( $args ) ? add_query_arg( $args, $base ) : $base;
+	}
+
+	/**
+	 * Resolve the Unified Customer Dashboard URL (WooCommerce My Account when active, /client-portal/ fallback otherwise).
+	 * Maps legacy `tab` and `auth` parameters into unified My Account endpoints seamlessly.
+	 *
+	 * @param array<string, string|int> $args Optional query/tab arguments.
+	 */
+	public static function get_portal_url( array $args = array() ): string {
+		if ( ! self::is_unified_my_account_active() ) {
+			return self::get_legacy_portal_url( $args );
+		}
+
+		$base      = (string) wc_get_page_permalink( 'myaccount' );
+		$target    = $base;
+		$remaining = $args;
+
+		if ( isset( $remaining['auth'] ) ) {
+			$auth = sanitize_key( (string) $remaining['auth'] );
+			if ( 'login' === $auth ) {
+				unset( $remaining['auth'] );
+			}
+			return ! empty( $remaining ) ? add_query_arg( $remaining, $target ) : $target;
+		}
+
+		$tab = '';
+		if ( isset( $remaining['tab'] ) ) {
+			$tab = sanitize_key( (string) $remaining['tab'] );
+			unset( $remaining['tab'] );
+		}
+
+		switch ( $tab ) {
+			case 'orders':
+				$target = wc_get_endpoint_url( 'orders', '', $base );
+				break;
+			case 'downloads':
+				$target = wc_get_endpoint_url( 'downloads', '', $base );
+				break;
+			case 'projects':
+				$target = wc_get_endpoint_url( 'projects', '', $base );
+				break;
+			case 'briefs':
+				$target = wc_get_endpoint_url( 'client-briefs', '', $base );
+				break;
+			case 'requests':
+				$target               = wc_get_endpoint_url( 'client-briefs', '', $base );
+				$remaining['section'] = 'requests';
+				break;
+			case 'claim':
+				$target               = wc_get_endpoint_url( 'client-briefs', '', $base );
+				$remaining['section'] = 'claim';
+				break;
+			case 'messages':
+				$target               = wc_get_endpoint_url( 'messages-notifications', '', $base );
+				$remaining['section'] = 'messages';
+				break;
+			case 'notifications':
+				$target               = wc_get_endpoint_url( 'messages-notifications', '', $base );
+				$remaining['section'] = 'notifications';
+				break;
+			case 'profile':
+				$target = wc_get_endpoint_url( 'edit-account', '', $base );
+				break;
+			case 'addresses':
+				$target = wc_get_endpoint_url( 'edit-address', '', $base );
+				break;
+			case 'overview':
+			case '':
+			default:
+				$target = $base;
+				break;
+		}
+
+		return ! empty( $remaining ) ? add_query_arg( $remaining, $target ) : $target;
 	}
 
 	/**

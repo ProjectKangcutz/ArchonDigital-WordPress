@@ -360,10 +360,9 @@ function get_header_navigation_items(): array {
 		|| is_author()
 		|| ( is_date() && ! is_post_type_archive() );
 
-	$is_client_brief_active  = is_page( 'client-brief' );
-	$is_client_portal_active = is_page( 'client-portal' );
-	$is_my_account_active    = ( function_exists( 'is_account_page' ) && is_account_page() )
-		|| is_page( 'my-account' );
+	$is_client_brief_active = is_page( 'client-brief' );
+	$is_dashboard_active    = ( function_exists( 'is_account_page' ) && is_account_page() )
+		|| is_page( array( 'my-account', 'client-portal' ) );
 
 	$client_area_children = array(
 		array(
@@ -373,20 +372,14 @@ function get_header_navigation_items(): array {
 			'is_active' => $is_client_brief_active,
 		),
 		array(
-			'id'        => 'client-portal',
-			'label'     => __( 'Client Portal', 'archondigital-theme' ),
-			'url'       => resolve_page_url( 'client-portal', '/client-portal/' ),
-			'is_active' => $is_client_portal_active,
-		),
-		array(
-			'id'        => 'my-account',
-			'label'     => __( 'Akun Saya', 'archondigital-theme' ),
+			'id'        => 'client-dashboard',
+			'label'     => __( 'Dashboard Klien', 'archondigital-theme' ),
 			'url'       => get_my_account_url(),
-			'is_active' => $is_my_account_active,
+			'is_active' => $is_dashboard_active,
 		),
 	);
 
-	$is_client_area_active = $is_client_brief_active || $is_client_portal_active || $is_my_account_active;
+	$is_client_area_active = $is_client_brief_active || $is_dashboard_active;
 
 	return array(
 		array(
