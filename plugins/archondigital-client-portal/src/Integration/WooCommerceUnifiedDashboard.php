@@ -260,24 +260,12 @@ final class WooCommerceUnifiedDashboard {
 	 * @return array<string, string>
 	 */
 	public function filter_account_menu_items( array $items ): array {
-		$unread_count = 0;
-		if ( is_user_logged_in() ) {
-			$uid          = get_current_user_id();
-			$unread_msgs  = ( new MessageRepository() )->count_unread_for_client( $uid );
-			$unread_notif = ( new NotificationRepository() )->count_unread( $uid );
-			$unread_count = $unread_msgs + $unread_notif;
-		}
-
-		$messages_label = $unread_count > 0
-			? sprintf( '%s (%d)', __( 'Pesan & Notifikasi', 'archondigital-client-portal' ), $unread_count )
-			: __( 'Pesan & Notifikasi', 'archondigital-client-portal' );
-
 		$unified = array(
 			'dashboard'        => __( 'Ringkasan', 'archondigital-client-portal' ),
 			'orders'           => __( 'Pesanan & Pembayaran', 'archondigital-client-portal' ),
 			self::EP_PROJECTS  => __( 'Proyek & Progress', 'archondigital-client-portal' ),
 			self::EP_BRIEFS    => __( 'Client Brief', 'archondigital-client-portal' ),
-			self::EP_MESSAGES  => $messages_label,
+			self::EP_MESSAGES  => __( 'Pesan & Notifikasi', 'archondigital-client-portal' ),
 			'downloads'        => __( 'Download', 'archondigital-client-portal' ),
 			'edit-account'     => __( 'Profil & Pengaturan Akun', 'archondigital-client-portal' ),
 		);
@@ -414,6 +402,13 @@ final class WooCommerceUnifiedDashboard {
 	 * @param string $template_name Template relative name.
 	 */
 	public function filter_wc_account_templates( string $template, string $template_name ): string {
+		if ( 'myaccount/navigation.php' === $template_name && is_user_logged_in() ) {
+			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-navigation.php';
+			if ( file_exists( $override ) ) {
+				return $override;
+			}
+		}
+
 		if ( 'myaccount/dashboard.php' === $template_name && is_user_logged_in() ) {
 			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-overview.php';
 			if ( file_exists( $override ) ) {

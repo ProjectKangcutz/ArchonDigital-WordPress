@@ -24,7 +24,7 @@ const PAGE_OPTIONS: { id: PageId; label: string }[] = [
 export default function App() {
   const [studioMode, setStudioMode] = useState<StudioMode>('hifi');
   const [viewport, setViewport] = useState<ViewportMode>('desktop');
-  const [activePage, setActivePage] = useState<PageId>('homepage');
+  const [activePage, setActivePage] = useState<PageId>('client-dashboard');
 
   const frameWidthClass =
     viewport === 'mobile'

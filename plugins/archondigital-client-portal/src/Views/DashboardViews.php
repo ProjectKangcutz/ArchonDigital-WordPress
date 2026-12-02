@@ -203,32 +203,58 @@ final class DashboardViews {
 	 * Render Unified Overview (Ringkasan) inside WooCommerce My Account Dashboard.
 	 */
 	public function render_unified_overview( \WP_User $user ): string {
+		$user_id       = (int) $user->ID;
+		$business_name = (string) get_user_meta( $user_id, AuthModule::META_BUSINESS_NAME, true );
+		$unread_msgs   = $this->messages->count_unread_for_client( $user_id );
+		$unread_notifs = $this->notifications->count_unread( $user_id );
+		$unread_total  = $unread_msgs + $unread_notifs;
+		$initials      = $this->build_user_initials( $user->display_name );
+		$sub_identity  = '' !== trim( $business_name ) ? $business_name : $user->user_email;
+
 		ob_start();
 		?>
 		<div class="ad-portal-root ad-unified-section">
-			<div class="ad-unified-welcome">
-				<div>
-					<span class="ad-unified-welcome__eyebrow"><?php echo esc_html__( 'Dashboard Pelanggan Terpadu', 'archondigital-client-portal' ); ?></span>
-					<h2 class="ad-portal-h2" style="margin-bottom:4px;">
-						<?php
-						echo esc_html(
-							sprintf(
-								/* translators: %s: display name */
-								__( 'Halo, %s', 'archondigital-client-portal' ),
-								$user->display_name
-							)
-						);
-						?>
-					</h2>
-					<p class="ad-portal-muted" style="margin:0;">
-						<?php echo esc_html__( 'Kelola pesanan produk digital, pembayaran, unduhan, progres proyek, Client Brief, dan komunikasi tim ArchonDigital dalam satu tempat.', 'archondigital-client-portal' ); ?>
+			<header class="ad-overview-header">
+				<div class="ad-overview-header__main">
+					<span class="ad-unified-welcome__eyebrow"><?php echo esc_html__( 'Portal Pelanggan Terpadu', 'archondigital-client-portal' ); ?></span>
+					<h2 class="ad-overview-header__title"><?php echo esc_html__( 'Ringkasan', 'archondigital-client-portal' ); ?></h2>
+					<p class="ad-overview-header__subtitle">
+						<?php echo esc_html__( 'Selamat datang kembali. Berikut ringkasan akun, pesanan, proyek, dan pesan terbaru Anda.', 'archondigital-client-portal' ); ?>
 					</p>
 				</div>
-				<div class="ad-portal-actions">
-					<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( PortalHelpers::get_brief_url() ); ?>"><?php echo esc_html__( '+ Kirim Brief Baru', 'archondigital-client-portal' ); ?></a>
-					<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) ) ); ?>"><?php echo esc_html__( 'Lihat Pesanan', 'archondigital-client-portal' ); ?></a>
+
+				<div class="ad-overview-header__right">
+					<div class="ad-overview-user">
+						<div class="ad-overview-user__avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+						<div class="ad-overview-user__meta">
+							<span class="ad-overview-user__name"><?php echo esc_html( $user->display_name ); ?></span>
+							<span class="ad-overview-user__sub"><?php echo esc_html( $sub_identity ); ?></span>
+						</div>
+					</div>
+
+					<a
+						class="ad-overview-notif-btn"
+						href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) ) ); ?>"
+						aria-label="<?php echo esc_attr( sprintf( __( 'Pesan dan notifikasi belum dibaca: %d', 'archondigital-client-portal' ), $unread_total ) ); ?>"
+					>
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+							<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+						</svg>
+						<?php if ( $unread_total > 0 ) : ?>
+							<span class="ad-overview-notif-btn__count ad-tabular"><?php echo esc_html( (string) $unread_total ); ?></span>
+						<?php endif; ?>
+					</a>
+
+					<div class="ad-portal-actions">
+						<?php if ( PortalHelpers::is_unified_my_account_active() ) : ?>
+							<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) ) ); ?>"><?php echo esc_html__( 'Lihat Pesanan', 'archondigital-client-portal' ); ?></a>
+						<?php endif; ?>
+						<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( PortalHelpers::get_brief_url() ); ?>"><?php echo esc_html__( '+ Ajukan Brief Baru', 'archondigital-client-portal' ); ?></a>
+					</div>
 				</div>
-			</div>
+			</header>
+
 			<?php $this->render_unified_overview_body( $user ); ?>
 		</div>
 		<?php
@@ -236,31 +262,45 @@ final class DashboardViews {
 	}
 
 	/**
-	 * Render unified overview KPI cards and real-data summary widgets (HPOS + Portal safe).
+	 * Build 1-2 character uppercase initials from a display name.
+	 */
+	private function build_user_initials( string $name ): string {
+		$trimmed = trim( $name );
+		if ( '' === $trimmed ) {
+			return 'AD';
+		}
+
+		$parts = preg_split( '/\s+/', $trimmed );
+		if ( ! is_array( $parts ) || empty( $parts ) ) {
+			return 'AD';
+		}
+
+		$first  = mb_substr( (string) $parts[0], 0, 1 );
+		$second = count( $parts ) > 1 ? mb_substr( (string) end( $parts ), 0, 1 ) : '';
+
+		return strtoupper( $first . $second );
+	}
+
+	/**
+	 * Render unified overview KPI cards and real-data SaaS summary widgets (HPOS + Portal safe).
 	 */
 	private function render_unified_overview_body( \WP_User $user ): void {
-		$user_id        = (int) $user->ID;
-		$briefs_count   = $this->briefs->count_by_user( $user_id );
-		$requests_count = $this->requests->count_by_user( $user_id );
-		$projects_count = $this->projects->count_by_user( $user_id );
-		$unread_msgs    = $this->messages->count_unread_for_client( $user_id );
-		$unread_notifs  = $this->notifications->count_unread( $user_id );
+		$user_id       = (int) $user->ID;
+		$unread_msgs   = $this->messages->count_unread_for_client( $user_id );
+		$unread_notifs = $this->notifications->count_unread( $user_id );
 
-		$wc_active       = PortalHelpers::is_unified_my_account_active();
-		$orders_count    = ( $wc_active && function_exists( 'wc_get_customer_order_count' ) )
+		$wc_active    = PortalHelpers::is_unified_my_account_active();
+		$orders_count = ( $wc_active && function_exists( 'wc_get_customer_order_count' ) )
 			? (int) wc_get_customer_order_count( $user_id )
 			: 0;
-		$downloads       = ( $wc_active && function_exists( 'wc_get_customer_available_downloads' ) )
-			? wc_get_customer_available_downloads( $user_id )
-			: array();
-		$downloads_count = is_array( $downloads ) ? count( $downloads ) : 0;
 
-		$recent_orders = array();
+		$recent_orders        = array();
+		$pending_orders_count = 0;
 		if ( $wc_active && function_exists( 'wc_get_orders' ) ) {
 			$queried_orders = wc_get_orders(
 				array(
 					'customer_id' => $user_id,
-					'limit'       => 3,
+					'limit'       => 5,
 					'orderby'     => 'date',
 					'order'       => 'DESC',
 				)
@@ -269,14 +309,35 @@ final class DashboardViews {
 				foreach ( $queried_orders as $order ) {
 					if ( $order instanceof \WC_Order && (int) $order->get_customer_id() === $user_id ) {
 						$recent_orders[] = $order;
+						if ( in_array( $order->get_status(), array( 'pending', 'on-hold' ), true ) ) {
+							++$pending_orders_count;
+						}
 					}
 				}
 			}
 		}
 
-		$recent_briefs = array_slice( $this->briefs->get_by_user( $user_id ), 0, 3 );
-		$recent_reqs   = array_slice( $this->requests->get_by_user( $user_id ), 0, 3 );
-		$recent_prjs   = array_slice( $this->projects->get_by_user( $user_id ), 0, 3 );
+		$all_projects             = $this->projects->get_by_user( $user_id );
+		$active_projects          = array();
+		$completed_projects_count = 0;
+		$review_projects_count    = 0;
+
+		foreach ( $all_projects as $prj ) {
+			if ( 'completed' === $prj->status ) {
+				++$completed_projects_count;
+			} else {
+				$active_projects[] = $prj;
+				if ( 'review' === $prj->status ) {
+					++$review_projects_count;
+				}
+			}
+		}
+
+		$active_projects_count = count( $active_projects );
+		$featured_projects     = array_slice( ! empty( $active_projects ) ? $active_projects : $all_projects, 0, 3 );
+
+		$recent_briefs = array_slice( $this->briefs->get_by_user( $user_id ), 0, 2 );
+		$recent_reqs   = array_slice( $this->requests->get_by_user( $user_id ), 0, 2 );
 		$recent_msgs   = array_slice( $this->messages->get_recent_for_user( $user_id, 3 ), 0, 3 );
 		$recent_notifs = array_slice( $this->notifications->get_by_user( $user_id, 4 ), 0, 4 );
 
@@ -285,190 +346,454 @@ final class DashboardViews {
 		$project_statuses = PortalHelpers::get_project_statuses();
 		$services         = PortalHelpers::get_service_types();
 
-		$shop_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : home_url( '/products/' );
+		$shop_url    = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : home_url( '/products/' );
+		$orders_url  = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
+		$projects_url = PortalHelpers::get_portal_url( array( 'tab' => 'projects' ) );
+		$messages_url = PortalHelpers::get_portal_url( array( 'tab' => 'messages' ) );
+		$briefs_url   = PortalHelpers::get_portal_url( array( 'tab' => 'briefs' ) );
+
+		// Build compact chronological activity feed from notifications, recent orders, and project updates.
+		$activities = array();
+
+		foreach ( $recent_notifs as $notif ) {
+			$ts     = strtotime( (string) $notif->created_at . ' UTC' );
+			$target = array( 'tab' => (string) ( $notif->target_tab ?: 'overview' ) );
+			if ( 'messages' === $target['tab'] && ! empty( $notif->context_type ) && (int) $notif->context_id > 0 ) {
+				$target['context_type'] = (string) $notif->context_type;
+				$target['context_id']   = (int) $notif->context_id;
+			}
+			$activities[] = array(
+				'timestamp'  => false !== $ts ? $ts : 0,
+				'date_label' => PortalHelpers::format_date( (string) $notif->created_at ),
+				'category'   => __( 'Notifikasi', 'archondigital-client-portal' ),
+				'tone'       => 0 === (int) $notif->is_read ? 'info' : 'neutral',
+				'title'      => (string) $notif->title,
+				'detail'     => wp_trim_words( (string) $notif->message, 14 ),
+				'url'        => PortalHelpers::get_portal_url( $target ),
+			);
+		}
+
+		foreach ( array_slice( $recent_orders, 0, 2 ) as $order ) {
+			$date_obj     = $order->get_date_paid() ?: $order->get_date_created();
+			$ts           = $date_obj instanceof \WC_DateTime ? $date_obj->getTimestamp() : 0;
+			$status_slug  = $order->get_status();
+			$status_label = function_exists( 'wc_get_order_status_name' ) ? wc_get_order_status_name( $status_slug ) : $status_slug;
+			$is_paid      = $order->is_paid();
+
+			$activities[] = array(
+				'timestamp'  => $ts,
+				'date_label' => $date_obj instanceof \WC_DateTime ? $date_obj->date_i18n( 'd M Y, H:i' ) : '—',
+				'category'   => $is_paid ? __( 'Pembayaran', 'archondigital-client-portal' ) : __( 'Pesanan', 'archondigital-client-portal' ),
+				'tone'       => $is_paid ? 'success' : 'warning',
+				'title'      => sprintf( __( 'Pesanan #%s — %s', 'archondigital-client-portal' ), $order->get_order_number(), $status_label ),
+				'detail'     => wp_strip_all_tags( $order->get_formatted_order_total() ),
+				'url'        => $order->get_view_order_url(),
+			);
+		}
+
+		foreach ( array_slice( $all_projects, 0, 2 ) as $prj ) {
+			$updates = $this->projects->get_updates( (int) $prj->id );
+			if ( empty( $updates ) ) {
+				continue;
+			}
+			$latest_upd = $updates[0];
+			$ts         = strtotime( (string) $latest_upd->created_at . ' UTC' );
+			$activities[] = array(
+				'timestamp'  => false !== $ts ? $ts : 0,
+				'date_label' => PortalHelpers::format_date( (string) $latest_upd->created_at ),
+				'category'   => __( 'Proyek', 'archondigital-client-portal' ),
+				'tone'       => 'completed' === $latest_upd->status ? 'success' : 'info',
+				'title'      => sprintf( __( '%1$s (%2$d%%)', 'archondigital-client-portal' ), $prj->name, (int) $latest_upd->progress ),
+				'detail'     => wp_trim_words( (string) $latest_upd->note, 14 ),
+				'url'        => $projects_url . '#project-' . (int) $prj->id,
+			);
+		}
+
+		usort(
+			$activities,
+			static function ( array $a, array $b ): int {
+				return (int) $b['timestamp'] <=> (int) $a['timestamp'];
+			}
+		);
+		$activities = array_slice( $activities, 0, 4 );
+
+		$user_initials = $this->build_user_initials( $user->display_name );
 		?>
-		<div class="ad-portal-kpi-grid <?php echo $wc_active ? 'ad-portal-kpi-grid--5' : ''; ?>">
-			<?php if ( $wc_active ) : ?>
-				<div class="ad-portal-card ad-portal-kpi">
-					<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Pesanan Toko', 'archondigital-client-portal' ); ?></span>
-					<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) $orders_count ); ?></strong>
-					<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) ) ); ?>"><?php echo esc_html__( 'Lihat pesanan →', 'archondigital-client-portal' ); ?></a>
+		<!-- 4 Compact Summary KPI Cards -->
+		<section class="ad-portal-kpi-grid" aria-label="<?php echo esc_attr__( 'Ringkasan Statistik Akun', 'archondigital-client-portal' ); ?>">
+			<article class="ad-portal-card ad-portal-kpi">
+				<div class="ad-portal-kpi__head">
+					<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Total Pesanan', 'archondigital-client-portal' ); ?></span>
+					<span class="ad-portal-kpi__icon ad-portal-kpi__icon--navy" aria-hidden="true">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+					</span>
 				</div>
-			<?php endif; ?>
-
-			<div class="ad-portal-card ad-portal-kpi">
-				<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Proyek Saya', 'archondigital-client-portal' ); ?></span>
-				<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) $projects_count ); ?></strong>
-				<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'projects' ) ) ); ?>"><?php echo esc_html__( 'Pantau progress →', 'archondigital-client-portal' ); ?></a>
-			</div>
-
-			<div class="ad-portal-card ad-portal-kpi">
-				<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Client Brief & Layanan', 'archondigital-client-portal' ); ?></span>
-				<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) ( $briefs_count + $requests_count ) ); ?></strong>
-				<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs' ) ) ); ?>"><?php echo esc_html__( 'Kelola brief →', 'archondigital-client-portal' ); ?></a>
-			</div>
-
-			<div class="ad-portal-card ad-portal-kpi">
-				<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Pesan & Notifikasi Baru', 'archondigital-client-portal' ); ?></span>
-				<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) ( $unread_msgs + $unread_notifs ) ); ?></strong>
-				<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) ) ); ?>"><?php echo esc_html__( 'Buka kotak masuk →', 'archondigital-client-portal' ); ?></a>
-			</div>
-
-			<?php if ( $wc_active ) : ?>
-				<div class="ad-portal-card ad-portal-kpi">
-					<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Unduhan Tersedia', 'archondigital-client-portal' ); ?></span>
-					<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) $downloads_count ); ?></strong>
-					<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'downloads' ) ) ); ?>"><?php echo esc_html__( 'Akses download →', 'archondigital-client-portal' ); ?></a>
+				<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) $orders_count ); ?></strong>
+				<div class="ad-portal-kpi__foot">
+					<span class="ad-portal-kpi__hint">
+						<?php
+						echo esc_html(
+							$pending_orders_count > 0
+								? sprintf( __( '%d menunggu pembayaran', 'archondigital-client-portal' ), $pending_orders_count )
+								: __( 'Seluruh transaksi toko', 'archondigital-client-portal' )
+						);
+						?>
+					</span>
+					<a href="<?php echo esc_url( $orders_url ); ?>"><?php echo esc_html__( 'Lihat', 'archondigital-client-portal' ); ?></a>
 				</div>
-			<?php endif; ?>
-		</div>
+			</article>
 
-		<?php if ( $wc_active ) : ?>
-			<div class="ad-portal-grid-2" style="margin-top:24px;">
-				<div class="ad-portal-card ad-portal-card--padded">
-					<div class="ad-portal-card-head">
-						<h2 class="ad-portal-h3"><?php echo esc_html__( 'Pesanan & Pembayaran Terbaru', 'archondigital-client-portal' ); ?></h2>
-						<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) ) ); ?>"><?php echo esc_html__( 'Semua Pesanan', 'archondigital-client-portal' ); ?></a>
+			<article class="ad-portal-card ad-portal-kpi">
+				<div class="ad-portal-kpi__head">
+					<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Proyek Aktif', 'archondigital-client-portal' ); ?></span>
+					<span class="ad-portal-kpi__icon ad-portal-kpi__icon--cyan" aria-hidden="true">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+					</span>
+				</div>
+				<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) $active_projects_count ); ?></strong>
+				<div class="ad-portal-kpi__foot">
+					<span class="ad-portal-kpi__hint">
+						<?php
+						echo esc_html(
+							$review_projects_count > 0
+								? sprintf( __( '%d dalam tahap review', 'archondigital-client-portal' ), $review_projects_count )
+								: __( 'Sedang dikerjakan', 'archondigital-client-portal' )
+						);
+						?>
+					</span>
+					<a href="<?php echo esc_url( $projects_url ); ?>"><?php echo esc_html__( 'Pantau', 'archondigital-client-portal' ); ?></a>
+				</div>
+			</article>
+
+			<article class="ad-portal-card ad-portal-kpi">
+				<div class="ad-portal-kpi__head">
+					<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Pesan Belum Dibaca', 'archondigital-client-portal' ); ?></span>
+					<span class="ad-portal-kpi__icon ad-portal-kpi__icon--cyan" aria-hidden="true">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+					</span>
+				</div>
+				<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) $unread_msgs ); ?></strong>
+				<div class="ad-portal-kpi__foot">
+					<span class="ad-portal-kpi__hint">
+						<?php
+						echo esc_html(
+							$unread_notifs > 0
+								? sprintf( __( '+ %d notifikasi baru', 'archondigital-client-portal' ), $unread_notifs )
+								: __( 'Kotak masuk tim', 'archondigital-client-portal' )
+						);
+						?>
+					</span>
+					<a href="<?php echo esc_url( $messages_url ); ?>"><?php echo esc_html__( 'Buka', 'archondigital-client-portal' ); ?></a>
+				</div>
+			</article>
+
+			<article class="ad-portal-card ad-portal-kpi">
+				<div class="ad-portal-kpi__head">
+					<span class="ad-portal-kpi__label"><?php echo esc_html__( 'Proyek Selesai', 'archondigital-client-portal' ); ?></span>
+					<span class="ad-portal-kpi__icon ad-portal-kpi__icon--success" aria-hidden="true">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+					</span>
+				</div>
+				<strong class="ad-portal-kpi__value ad-tabular"><?php echo esc_html( (string) $completed_projects_count ); ?></strong>
+				<div class="ad-portal-kpi__foot">
+					<span class="ad-portal-kpi__hint"><?php echo esc_html__( 'Riwayat selesai', 'archondigital-client-portal' ); ?></span>
+					<a href="<?php echo esc_url( $projects_url ); ?>"><?php echo esc_html__( 'Riwayat', 'archondigital-client-portal' ); ?></a>
+				</div>
+			</article>
+		</section>
+
+		<!-- Balanced Two-Column Overview Grid -->
+		<div class="ad-overview-columns">
+			<!-- Left Column (7/12): Recent Order + Active Projects -->
+			<div class="ad-overview-col ad-overview-col--primary">
+				<?php if ( $wc_active ) : ?>
+					<section class="ad-portal-card ad-overview-panel" aria-labelledby="ad-overview-orders-heading">
+						<div class="ad-overview-panel__head">
+							<h3 id="ad-overview-orders-heading" class="ad-portal-h3" style="margin:0;"><?php echo esc_html__( 'Pesanan Terbaru', 'archondigital-client-portal' ); ?></h3>
+							<a class="ad-overview-link" href="<?php echo esc_url( $orders_url ); ?>"><?php echo esc_html__( 'Semua Pesanan', 'archondigital-client-portal' ); ?></a>
+						</div>
+
+						<?php if ( empty( $recent_orders ) ) : ?>
+							<div class="ad-overview-panel__body">
+								<p class="ad-portal-empty" style="margin-bottom:14px;"><?php echo esc_html__( 'Belum ada transaksi atau pesanan produk digital pada akun Anda.', 'archondigital-client-portal' ); ?></p>
+								<div class="ad-portal-actions">
+									<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( $shop_url ); ?>"><?php echo esc_html__( 'Jelajahi Toko Produk', 'archondigital-client-portal' ); ?></a>
+								</div>
+							</div>
+						<?php else : ?>
+							<?php
+							$latest_order      = $recent_orders[0];
+							$latest_status     = $latest_order->get_status();
+							$latest_label      = function_exists( 'wc_get_order_status_name' ) ? wc_get_order_status_name( $latest_status ) : $latest_status;
+							$latest_badge      = self::get_wc_order_badge_class( $latest_status );
+							$latest_date       = $latest_order->get_date_created();
+							$latest_item_title = $this->summarize_order_items( $latest_order );
+							$other_orders      = array_slice( $recent_orders, 1, 2 );
+							?>
+							<!-- Featured Latest Order -->
+							<div class="ad-overview-featured-order">
+								<div class="ad-overview-featured-order__meta">
+									<div class="ad-overview-featured-order__top">
+										<span class="ad-mono-meta ad-tabular">#<?php echo esc_html( $latest_order->get_order_number() ); ?></span>
+										<span class="ad-portal-badge <?php echo esc_attr( $latest_badge ); ?>"><?php echo esc_html( $latest_label ); ?></span>
+									</div>
+									<p class="ad-overview-featured-order__product"><?php echo esc_html( $latest_item_title ); ?></p>
+									<p class="ad-portal-muted ad-tabular" style="margin:0;">
+										<?php if ( $latest_date instanceof \WC_DateTime ) : ?>
+											<?php echo esc_html( $latest_date->date_i18n( 'd M Y' ) ); ?> ·
+										<?php endif; ?>
+										<strong class="ad-overview-featured-order__total"><?php echo wp_kses_post( $latest_order->get_formatted_order_total() ); ?></strong>
+										<?php if ( '' !== trim( (string) $latest_order->get_payment_method_title() ) ) : ?>
+											· <?php echo esc_html( $latest_order->get_payment_method_title() ); ?>
+										<?php endif; ?>
+									</p>
+								</div>
+								<div class="ad-portal-actions">
+									<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( $latest_order->get_view_order_url() ); ?>"><?php echo esc_html__( 'Lihat Pesanan', 'archondigital-client-portal' ); ?></a>
+								</div>
+							</div>
+
+							<?php if ( ! empty( $other_orders ) ) : ?>
+								<div class="ad-overview-table-wrap">
+									<table class="ad-overview-table">
+										<thead>
+											<tr>
+												<th scope="col"><?php echo esc_html__( 'No. Pesanan', 'archondigital-client-portal' ); ?></th>
+												<th scope="col"><?php echo esc_html__( 'Tanggal', 'archondigital-client-portal' ); ?></th>
+												<th scope="col"><?php echo esc_html__( 'Layanan / Produk', 'archondigital-client-portal' ); ?></th>
+												<th scope="col"><?php echo esc_html__( 'Total', 'archondigital-client-portal' ); ?></th>
+												<th scope="col"><?php echo esc_html__( 'Status', 'archondigital-client-portal' ); ?></th>
+												<th scope="col" class="ad-text-right"><?php echo esc_html__( 'Aksi', 'archondigital-client-portal' ); ?></th>
+											</tr>
+										</thead>
+										<tbody>
+											<?php foreach ( $other_orders as $order ) : ?>
+												<?php
+												$status_slug  = $order->get_status();
+												$status_label = function_exists( 'wc_get_order_status_name' ) ? wc_get_order_status_name( $status_slug ) : $status_slug;
+												$badge_class  = self::get_wc_order_badge_class( $status_slug );
+												$date_created = $order->get_date_created();
+												?>
+												<tr>
+													<td class="ad-mono-meta ad-tabular">#<?php echo esc_html( $order->get_order_number() ); ?></td>
+													<td class="ad-portal-muted ad-tabular"><?php echo esc_html( $date_created instanceof \WC_DateTime ? $date_created->date_i18n( 'd M Y' ) : '—' ); ?></td>
+													<td><?php echo esc_html( $this->summarize_order_items( $order ) ); ?></td>
+													<td class="ad-tabular"><strong><?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></strong></td>
+													<td><span class="ad-portal-badge <?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $status_label ); ?></span></td>
+													<td class="ad-text-right">
+														<a class="ad-overview-link" href="<?php echo esc_url( $order->get_view_order_url() ); ?>"><?php echo esc_html__( 'Lihat Pesanan', 'archondigital-client-portal' ); ?></a>
+													</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
+							<?php endif; ?>
+						<?php endif; ?>
+					</section>
+				<?php endif; ?>
+
+				<!-- Active Projects (up to 3 cards) -->
+				<section class="ad-overview-block" aria-labelledby="ad-overview-projects-heading">
+					<div class="ad-overview-block__head">
+						<h3 id="ad-overview-projects-heading" class="ad-portal-h3" style="margin:0;"><?php echo esc_html__( 'Proyek Aktif', 'archondigital-client-portal' ); ?></h3>
+						<a class="ad-overview-link" href="<?php echo esc_url( $projects_url ); ?>"><?php echo esc_html__( 'Lihat Semua Proyek', 'archondigital-client-portal' ); ?></a>
 					</div>
-					<?php if ( empty( $recent_orders ) ) : ?>
-						<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada transaksi atau pesanan produk digital pada akun Anda.', 'archondigital-client-portal' ); ?></p>
-						<div class="ad-portal-actions">
-							<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( $shop_url ); ?>"><?php echo esc_html__( 'Jelajahi Toko Produk', 'archondigital-client-portal' ); ?></a>
+
+					<?php if ( empty( $featured_projects ) ) : ?>
+						<div class="ad-portal-card ad-portal-card--padded">
+							<p class="ad-portal-empty" style="margin:0;"><?php echo esc_html__( 'Belum ada proyek berjalan pada akun Anda. Proyek muncul setelah permintaan layanan disetujui admin.', 'archondigital-client-portal' ); ?></p>
 						</div>
 					<?php else : ?>
-						<ul class="ad-portal-list">
-							<?php foreach ( $recent_orders as $order ) : ?>
+						<div class="ad-overview-projects-grid">
+							<?php foreach ( $featured_projects as $prj ) : ?>
 								<?php
-								$status_slug  = $order->get_status();
-								$status_label = function_exists( 'wc_get_order_status_name' ) ? wc_get_order_status_name( $status_slug ) : $status_slug;
-								$badge_class  = self::get_wc_order_badge_class( $status_slug );
-								$date_created = $order->get_date_created();
+								$pct       = max( 0, min( 100, (int) $prj->progress ) );
+								$bar_class = 'completed' === $prj->status ? 'is-completed' : ( 'review' === $prj->status ? 'is-review' : '' );
 								?>
-								<li>
-									<div class="ad-portal-card-head" style="margin-bottom:4px;">
-										<a href="<?php echo esc_url( $order->get_view_order_url() ); ?>" class="ad-mono-meta">
-											#<?php echo esc_html( $order->get_order_number() ); ?>
-										</a>
-										<span class="ad-portal-badge <?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $status_label ); ?></span>
+								<article class="ad-portal-card ad-overview-project-card">
+									<div class="ad-overview-project-card__top">
+										<div class="ad-overview-project-card__badges">
+											<span class="ad-portal-badge <?php echo esc_attr( PortalHelpers::get_status_badge_class( $prj->status ) ); ?>">
+												<?php echo esc_html( $project_statuses[ $prj->status ] ?? $prj->status ); ?>
+											</span>
+											<span class="ad-mono-meta"><?php echo esc_html( $prj->project_code ); ?></span>
+										</div>
+										<h4 class="ad-overview-project-card__title"><?php echo esc_html( $prj->name ); ?></h4>
 									</div>
-									<div class="ad-portal-muted">
-										<?php echo wp_kses_post( $order->get_formatted_order_total() ); ?>
-										<?php if ( $date_created instanceof \WC_DateTime ) : ?>
-											· <?php echo esc_html( $date_created->date_i18n( 'd M Y, H:i' ) ); ?>
-										<?php endif; ?>
-										<?php if ( '' !== trim( (string) $order->get_payment_method_title() ) ) : ?>
-											· <?php echo esc_html( $order->get_payment_method_title() ); ?>
-										<?php endif; ?>
+
+									<div class="ad-overview-project-card__progress">
+										<div class="ad-overview-project-card__progress-row">
+											<span class="ad-portal-muted"><?php echo esc_html__( 'Progress pengerjaan', 'archondigital-client-portal' ); ?></span>
+											<strong class="ad-tabular"><?php echo esc_html( (string) $pct ); ?>%</strong>
+										</div>
+										<div class="ad-portal-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( (string) $pct ); ?>" aria-valuemin="0" aria-valuemax="100">
+											<div class="ad-portal-progress__bar <?php echo esc_attr( $bar_class ); ?>" style="width:<?php echo esc_attr( (string) $pct ); ?>%;"></div>
+										</div>
 									</div>
+
+									<footer class="ad-overview-project-card__foot">
+										<span class="ad-portal-muted ad-tabular"><?php echo esc_html( sprintf( __( 'Diperbarui %s', 'archondigital-client-portal' ), PortalHelpers::format_date( $prj->updated_at, false ) ) ); ?></span>
+										<a class="ad-overview-link" href="<?php echo esc_url( $projects_url . '#project-' . (int) $prj->id ); ?>"><?php echo esc_html__( 'Lihat Proyek →', 'archondigital-client-portal' ); ?></a>
+									</footer>
+								</article>
+							<?php endforeach; ?>
+						</div>
+					<?php endif; ?>
+				</section>
+			</div>
+
+			<!-- Right Column (5/12): Recent Activity + Recent Messages + Recent Client Briefs -->
+			<div class="ad-overview-col ad-overview-col--secondary">
+				<!-- Chronological Recent Activity -->
+				<section class="ad-portal-card ad-overview-panel" aria-labelledby="ad-overview-activity-heading">
+					<div class="ad-overview-panel__head">
+						<h3 id="ad-overview-activity-heading" class="ad-portal-h3" style="margin:0;"><?php echo esc_html__( 'Aktivitas Terbaru', 'archondigital-client-portal' ); ?></h3>
+						<a class="ad-overview-link" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) ) ); ?>"><?php echo esc_html__( 'Semua Notifikasi', 'archondigital-client-portal' ); ?></a>
+					</div>
+
+					<?php if ( empty( $activities ) ) : ?>
+						<div class="ad-overview-panel__body">
+							<p class="ad-portal-empty" style="margin:0;"><?php echo esc_html__( 'Belum ada aktivitas pesanan, pembayaran, atau pembaruan proyek.', 'archondigital-client-portal' ); ?></p>
+						</div>
+					<?php else : ?>
+						<ul class="ad-overview-feed">
+							<?php foreach ( $activities as $act ) : ?>
+								<li class="ad-overview-feed__item">
+									<div class="ad-overview-feed__top">
+										<span class="ad-overview-feed__cat ad-overview-feed__cat--<?php echo esc_attr( $act['tone'] ); ?>"><?php echo esc_html( $act['category'] ); ?></span>
+										<span class="ad-portal-muted ad-tabular"><?php echo esc_html( $act['date_label'] ); ?></span>
+									</div>
+									<a class="ad-overview-feed__title" href="<?php echo esc_url( $act['url'] ); ?>"><?php echo esc_html( $act['title'] ); ?></a>
+									<?php if ( '' !== trim( (string) $act['detail'] ) ) : ?>
+										<p class="ad-overview-feed__desc"><?php echo esc_html( $act['detail'] ); ?></p>
+									<?php endif; ?>
 								</li>
 							<?php endforeach; ?>
 						</ul>
 					<?php endif; ?>
-				</div>
+				</section>
 
-				<div class="ad-portal-card ad-portal-card--padded">
-					<div class="ad-portal-card-head">
-						<h2 class="ad-portal-h3"><?php echo esc_html__( 'Proyek & Progress Terbaru', 'archondigital-client-portal' ); ?></h2>
-						<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'projects' ) ) ); ?>"><?php echo esc_html__( 'Semua Proyek', 'archondigital-client-portal' ); ?></a>
+				<!-- Recent Messages -->
+				<section class="ad-portal-card ad-overview-panel" aria-labelledby="ad-overview-messages-heading">
+					<div class="ad-overview-panel__head">
+						<h3 id="ad-overview-messages-heading" class="ad-portal-h3" style="margin:0;"><?php echo esc_html__( 'Pesan Terbaru', 'archondigital-client-portal' ); ?></h3>
+						<a class="ad-overview-link" href="<?php echo esc_url( $messages_url ); ?>"><?php echo esc_html__( 'Lihat Semua Pesan', 'archondigital-client-portal' ); ?></a>
 					</div>
-					<?php if ( empty( $recent_prjs ) ) : ?>
-						<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada proyek berjalan pada akun Anda. Proyek muncul setelah permintaan layanan disetujui admin.', 'archondigital-client-portal' ); ?></p>
+
+					<?php if ( empty( $recent_msgs ) ) : ?>
+						<div class="ad-overview-panel__body">
+							<p class="ad-portal-empty" style="margin:0;"><?php echo esc_html__( 'Belum ada riwayat pesan pada akun Anda.', 'archondigital-client-portal' ); ?></p>
+						</div>
 					<?php else : ?>
-						<ul class="ad-portal-list">
-							<?php foreach ( $recent_prjs as $prj ) : ?>
-								<li>
-									<div class="ad-portal-card-head" style="margin-bottom:6px;">
-										<div>
-											<span class="ad-mono-meta"><?php echo esc_html( $prj->project_code ); ?></span>
-											<strong> — <?php echo esc_html( $prj->name ); ?></strong>
+						<ul class="ad-overview-msg-list">
+							<?php foreach ( $recent_msgs as $msg ) : ?>
+								<?php
+								$is_admin_sender = 'admin' === $msg->sender_role;
+								$is_unread       = $is_admin_sender && 0 === (int) $msg->is_read_by_client;
+								$sender_label    = $is_admin_sender ? __( 'Tim ArchonDigital', 'archondigital-client-portal' ) : __( 'Anda', 'archondigital-client-portal' );
+								$sender_initials = $is_admin_sender ? 'AD' : $user_initials;
+								$thread_url      = PortalHelpers::get_portal_url(
+									array(
+										'tab'          => 'messages',
+										'context_type' => (string) $msg->context_type,
+										'context_id'   => (int) $msg->context_id,
+									)
+								);
+								?>
+								<li class="ad-overview-msg-item <?php echo $is_unread ? 'is-unread' : ''; ?>">
+									<div class="ad-overview-msg-item__avatar <?php echo $is_admin_sender ? 'is-team' : ''; ?>" aria-hidden="true">
+										<?php echo esc_html( $sender_initials ); ?>
+									</div>
+									<div class="ad-overview-msg-item__body">
+										<div class="ad-overview-msg-item__top">
+											<a class="ad-overview-msg-item__sender" href="<?php echo esc_url( $thread_url ); ?>"><?php echo esc_html( $sender_label ); ?></a>
+											<span class="ad-portal-muted ad-tabular"><?php echo esc_html( PortalHelpers::format_date( (string) $msg->created_at ) ); ?></span>
 										</div>
-										<span class="ad-portal-badge <?php echo esc_attr( PortalHelpers::get_status_badge_class( $prj->status ) ); ?>">
-											<?php echo esc_html( $project_statuses[ $prj->status ] ?? $prj->status ); ?>
+										<p class="ad-overview-msg-item__preview"><?php echo esc_html( wp_trim_words( (string) $msg->body, 14 ) ); ?></p>
+									</div>
+									<?php if ( $is_unread ) : ?>
+										<span class="ad-overview-msg-item__unread" title="<?php echo esc_attr__( 'Belum dibaca', 'archondigital-client-portal' ); ?>">
+											<?php echo esc_html__( 'Baru', 'archondigital-client-portal' ); ?>
+										</span>
+									<?php endif; ?>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+				</section>
+
+				<!-- Recent Client Briefs -->
+				<section class="ad-portal-card ad-overview-panel" aria-labelledby="ad-overview-briefs-heading">
+					<div class="ad-overview-panel__head">
+						<h3 id="ad-overview-briefs-heading" class="ad-portal-h3" style="margin:0;"><?php echo esc_html__( 'Client Brief Terbaru', 'archondigital-client-portal' ); ?></h3>
+						<a class="ad-overview-link" href="<?php echo esc_url( $briefs_url ); ?>"><?php echo esc_html__( 'Semua Brief', 'archondigital-client-portal' ); ?></a>
+					</div>
+
+					<?php if ( empty( $recent_briefs ) && empty( $recent_reqs ) ) : ?>
+						<div class="ad-overview-panel__body">
+							<p class="ad-portal-empty" style="margin-bottom:14px;"><?php echo esc_html__( 'Belum ada Client Brief atau permintaan layanan yang terhubung dengan akun ini.', 'archondigital-client-portal' ); ?></p>
+							<div class="ad-portal-actions">
+								<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( PortalHelpers::get_brief_url() ); ?>"><?php echo esc_html__( 'Kirim Client Brief', 'archondigital-client-portal' ); ?></a>
+								<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'claim' ) ) ); ?>"><?php echo esc_html__( 'Klaim Brief Tamu', 'archondigital-client-portal' ); ?></a>
+							</div>
+						</div>
+					<?php else : ?>
+						<ul class="ad-overview-feed">
+							<?php foreach ( $recent_briefs as $brief ) : ?>
+								<li class="ad-overview-feed__item">
+									<div class="ad-overview-feed__top">
+										<span class="ad-mono-meta"><?php echo esc_html( $brief->reference_code ); ?></span>
+										<span class="ad-portal-badge <?php echo esc_attr( PortalHelpers::get_status_badge_class( $brief->status ) ); ?>">
+											<?php echo esc_html( $brief_statuses[ $brief->status ] ?? $brief->status ); ?>
 										</span>
 									</div>
-									<div class="ad-portal-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( (string) (int) $prj->progress ); ?>" aria-valuemin="0" aria-valuemax="100">
-										<div class="ad-portal-progress__bar" style="width:<?php echo esc_attr( (string) max( 0, min( 100, (int) $prj->progress ) ) ); ?>%;"></div>
+									<a class="ad-overview-feed__title" href="<?php echo esc_url( $briefs_url ); ?>"><?php echo esc_html( $services[ $brief->service_type ] ?? $brief->service_type ); ?></a>
+									<p class="ad-portal-muted ad-tabular" style="margin:2px 0 0;"><?php echo esc_html( sprintf( __( 'Dikirim %s', 'archondigital-client-portal' ), PortalHelpers::format_date( (string) $brief->created_at, false ) ) ); ?></p>
+								</li>
+							<?php endforeach; ?>
+							<?php foreach ( $recent_reqs as $req ) : ?>
+								<li class="ad-overview-feed__item">
+									<div class="ad-overview-feed__top">
+										<span class="ad-mono-meta"><?php echo esc_html( $req->reference_code ); ?></span>
+										<span class="ad-portal-badge <?php echo esc_attr( PortalHelpers::get_status_badge_class( $req->status ) ); ?>">
+											<?php echo esc_html( $req_statuses[ $req->status ] ?? $req->status ); ?>
+										</span>
 									</div>
-									<span class="ad-portal-muted ad-tabular"><?php echo esc_html( sprintf( __( 'Progres pengerjaan: %d%%', 'archondigital-client-portal' ), (int) $prj->progress ) ); ?></span>
+									<a class="ad-overview-feed__title" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'requests' ) ) ); ?>"><?php echo esc_html( $req->title ); ?></a>
+									<p class="ad-portal-muted ad-tabular" style="margin:2px 0 0;"><?php echo esc_html( sprintf( __( 'Dikirim %s', 'archondigital-client-portal' ), PortalHelpers::format_date( (string) $req->created_at, false ) ) ); ?></p>
 								</li>
 							<?php endforeach; ?>
 						</ul>
 					<?php endif; ?>
-				</div>
+				</section>
 			</div>
-		<?php endif; ?>
-
-		<div class="ad-portal-grid-2" style="margin-top:24px;">
-			<div class="ad-portal-card ad-portal-card--padded">
-				<div class="ad-portal-card-head">
-					<h2 class="ad-portal-h3"><?php echo esc_html__( 'Client Brief & Permintaan Terbaru', 'archondigital-client-portal' ); ?></h2>
-					<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs' ) ) ); ?>"><?php echo esc_html__( 'Kelola Brief', 'archondigital-client-portal' ); ?></a>
-				</div>
-				<?php if ( empty( $recent_briefs ) && empty( $recent_reqs ) ) : ?>
-					<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada Client Brief atau permintaan layanan yang terhubung dengan akun ini.', 'archondigital-client-portal' ); ?></p>
-					<div class="ad-portal-actions">
-						<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( PortalHelpers::get_brief_url() ); ?>"><?php echo esc_html__( 'Kirim Client Brief', 'archondigital-client-portal' ); ?></a>
-						<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'claim' ) ) ); ?>"><?php echo esc_html__( 'Klaim Brief Tamu', 'archondigital-client-portal' ); ?></a>
-					</div>
-				<?php else : ?>
-					<ul class="ad-portal-list">
-						<?php foreach ( $recent_briefs as $brief ) : ?>
-							<li>
-								<span class="ad-mono-meta"><?php echo esc_html( $brief->reference_code ); ?></span> —
-								<?php echo esc_html( $services[ $brief->service_type ] ?? $brief->service_type ); ?>
-								<span class="ad-portal-badge <?php echo esc_attr( PortalHelpers::get_status_badge_class( $brief->status ) ); ?>"><?php echo esc_html( $brief_statuses[ $brief->status ] ?? $brief->status ); ?></span>
-							</li>
-						<?php endforeach; ?>
-						<?php foreach ( $recent_reqs as $req ) : ?>
-							<li>
-								<span class="ad-mono-meta"><?php echo esc_html( $req->reference_code ); ?></span> —
-								<?php echo esc_html( $req->title ); ?>
-								<span class="ad-portal-badge <?php echo esc_attr( PortalHelpers::get_status_badge_class( $req->status ) ); ?>"><?php echo esc_html( $req_statuses[ $req->status ] ?? $req->status ); ?></span>
-							</li>
-						<?php endforeach; ?>
-					</ul>
-				<?php endif; ?>
-			</div>
-
-			<div class="ad-portal-card ad-portal-card--padded">
-				<div class="ad-portal-card-head">
-					<h2 class="ad-portal-h3"><?php echo esc_html__( 'Notifikasi & Pesan Terbaru', 'archondigital-client-portal' ); ?></h2>
-					<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) ) ); ?>"><?php echo esc_html__( 'Lihat Semua', 'archondigital-client-portal' ); ?></a>
-				</div>
-				<?php if ( empty( $recent_notifs ) && empty( $recent_msgs ) ) : ?>
-					<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada notifikasi maupun riwayat percakapan pada akun Anda.', 'archondigital-client-portal' ); ?></p>
-				<?php else : ?>
-					<ul class="ad-portal-list">
-						<?php foreach ( $recent_notifs as $notif ) : ?>
-							<li>
-								<strong><?php echo esc_html( $notif->title ); ?></strong>
-								<span class="ad-portal-muted"> · <?php echo esc_html( PortalHelpers::format_date( $notif->created_at ) ); ?></span>
-							</li>
-						<?php endforeach; ?>
-						<?php foreach ( $recent_msgs as $msg ) : ?>
-							<li>
-								<strong><?php echo esc_html( 'admin' === $msg->sender_role ? __( 'Admin', 'archondigital-client-portal' ) : __( 'Anda', 'archondigital-client-portal' ) ); ?>:</strong>
-								<?php echo esc_html( wp_trim_words( $msg->body, 12 ) ); ?>
-							</li>
-						<?php endforeach; ?>
-					</ul>
-				<?php endif; ?>
-			</div>
-		</div>
-
-		<div class="ad-portal-card ad-portal-card--padded" style="margin-top:24px;">
-			<div class="ad-portal-card-head">
-				<h2 class="ad-portal-h3"><?php echo esc_html__( 'Ringkasan Profil & Akun', 'archondigital-client-portal' ); ?></h2>
-				<a href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'profile' ) ) ); ?>"><?php echo esc_html__( 'Kelola Profil & Alamat', 'archondigital-client-portal' ); ?></a>
-			</div>
-			<dl class="ad-portal-dl">
-				<div><dt><?php echo esc_html__( 'Nama', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( $user->display_name ); ?></dd></div>
-				<div><dt><?php echo esc_html__( 'Email', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( $user->user_email ); ?></dd></div>
-				<div><dt><?php echo esc_html__( 'Bisnis', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( (string) get_user_meta( $user_id, AuthModule::META_BUSINESS_NAME, true ) ?: '—' ); ?></dd></div>
-				<div><dt><?php echo esc_html__( 'Kontak', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( (string) get_user_meta( $user_id, AuthModule::META_PHONE, true ) ?: '—' ); ?></dd></div>
-			</dl>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Summarize WooCommerce order items into a compact human-readable label.
+	 */
+	private function summarize_order_items( \WC_Order $order ): string {
+		$names = array();
+		foreach ( $order->get_items() as $item ) {
+			$name = trim( (string) $item->get_name() );
+			if ( '' !== $name ) {
+				$names[] = $name;
+			}
+		}
+
+		if ( empty( $names ) ) {
+			return sprintf( __( 'Pesanan #%s', 'archondigital-client-portal' ), $order->get_order_number() );
+		}
+
+		$primary = $names[0];
+		$extra   = count( $names ) - 1;
+
+		return $extra > 0
+			? sprintf( __( '%1$s (+%2$d lainnya)', 'archondigital-client-portal' ), $primary, $extra )
+			: $primary;
 	}
 
 	/**
@@ -1035,7 +1360,7 @@ final class DashboardViews {
 				<div style="display:flex;flex-direction:column;gap:20px;">
 					<?php foreach ( $items as $prj ) : ?>
 						<?php $updates = $this->projects->get_updates( (int) $prj->id ); ?>
-						<article class="ad-portal-subcard">
+						<article id="project-<?php echo esc_attr( (string) (int) $prj->id ); ?>" class="ad-portal-subcard">
 							<div class="ad-portal-card-head">
 								<div>
 									<span class="ad-mono-meta"><?php echo esc_html( $prj->project_code ); ?></span>

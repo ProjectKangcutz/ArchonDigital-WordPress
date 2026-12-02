@@ -376,20 +376,54 @@
 }
 
 .ad-portal-kpi {
-	padding: 18px 20px;
+	padding: 20px;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	gap: 8px;
+	gap: 10px;
 	min-width: 0;
+	border-radius: 12px;
+	box-shadow: 0 1px 2px rgba(16, 36, 59, 0.03);
+}
+
+.ad-portal-kpi__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
 }
 
 .ad-portal-kpi__label {
 	font-size: 0.8125rem;
 	font-weight: 600;
-	line-height: 1.4;
+	line-height: 1.35;
 	color: var(--adp-slate);
 	overflow-wrap: break-word;
+}
+
+.ad-portal-kpi__icon {
+	width: 36px;
+	height: 36px;
+	border-radius: 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.ad-portal-kpi__icon--navy {
+	background-color: #eaf1ff;
+	color: var(--adp-navy);
+}
+
+.ad-portal-kpi__icon--cyan {
+	background-color: #cef8ff;
+	color: #00363c;
+}
+
+.ad-portal-kpi__icon--success {
+	background-color: #dcfce7;
+	color: #166534;
 }
 
 .ad-portal-kpi__value {
@@ -398,15 +432,36 @@
 	font-weight: 800;
 	color: var(--adp-navy);
 	line-height: 1.15;
+	margin: 2px 0;
+}
+
+.ad-portal-kpi__foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: auto;
+}
+
+.ad-portal-kpi__hint {
+	font-size: 0.75rem;
+	line-height: 1.4;
+	color: var(--adp-muted);
+	min-width: 0;
 }
 
 .ad-portal-kpi a {
-	font-size: 0.8125rem;
-	font-weight: 600;
-	color: var(--adp-cyan-ink);
+	font-family: var(--adp-font-heading);
+	font-size: 0.75rem;
+	font-weight: 700;
+	color: var(--adp-navy);
 	text-decoration: none;
-	margin-top: auto;
-	padding-top: 2px;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.ad-portal-kpi a:hover {
+	text-decoration: underline;
 }
 
 /* Forms & Controls (44px desktop, 48px mobile, 16px mobile font-size) */
@@ -876,3 +931,557 @@
 	padding-top: 16px;
 	border-top: 1px solid var(--adp-border);
 }
+
+/* Polished SaaS Overview (Ringkasan) Architecture */
+.ad-overview-header {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 20px;
+	margin-bottom: 24px;
+	background-color: var(--adp-white);
+	border: 1px solid var(--adp-border);
+	border-radius: 12px;
+	min-width: 0;
+}
+
+.ad-overview-header__main {
+	min-width: 0;
+}
+
+.ad-overview-header__title {
+	font-family: var(--adp-font-heading);
+	font-size: clamp(1.375rem, 2.1vw, 1.75rem);
+	font-weight: 800;
+	line-height: 1.2;
+	margin: 2px 0 6px;
+	color: var(--adp-navy);
+}
+
+.ad-overview-header__subtitle {
+	margin: 0;
+	font-size: 0.9375rem;
+	line-height: 1.55;
+	color: var(--adp-slate);
+}
+
+.ad-overview-header__right {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+
+.ad-overview-user {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 12px 6px 6px;
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	border-radius: 8px;
+	min-width: 0;
+}
+
+.ad-overview-user__avatar {
+	width: 34px;
+	height: 34px;
+	border-radius: 999px;
+	background-color: var(--adp-navy);
+	color: var(--adp-white);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-family: var(--adp-font-heading);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	flex-shrink: 0;
+}
+
+.ad-overview-user__meta {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.ad-overview-user__name {
+	font-family: var(--adp-font-heading);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--adp-navy);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ad-overview-user__sub {
+	font-size: 0.75rem;
+	color: var(--adp-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ad-overview-notif-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 44px;
+	height: 44px;
+	padding: 0 12px;
+	border-radius: 8px;
+	background-color: var(--adp-white);
+	border: 1px solid var(--adp-border);
+	color: var(--adp-navy);
+	text-decoration: none;
+	transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.ad-overview-notif-btn:hover {
+	background-color: var(--adp-surface);
+	border-color: var(--adp-border-strong);
+}
+
+.ad-overview-notif-btn__count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background-color: var(--adp-cyan);
+	color: #001f23;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+@media (min-width: 768px) {
+	.ad-overview-header {
+		padding: 24px;
+	}
+}
+
+@media (min-width: 1120px) {
+	.ad-overview-header {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+	}
+
+	.ad-overview-header__main {
+		flex: 1 1 320px;
+	}
+
+	.ad-overview-header__right {
+		justify-content: flex-end;
+		flex-shrink: 0;
+	}
+}
+
+.ad-overview-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 24px;
+	margin-top: 24px;
+	align-items: start;
+}
+
+@media (min-width: 1024px) {
+	.ad-overview-columns {
+		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+	}
+}
+
+.ad-overview-col {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+	min-width: 0;
+}
+
+.ad-overview-panel {
+	border-radius: 12px;
+	overflow: hidden;
+	box-shadow: 0 1px 2px rgba(16, 36, 59, 0.03);
+}
+
+.ad-overview-panel__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px 20px;
+	border-bottom: 1px solid var(--adp-border);
+	background-color: var(--adp-white);
+}
+
+.ad-overview-panel__body {
+	padding: 20px;
+}
+
+.ad-overview-link {
+	font-family: var(--adp-font-heading);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--adp-navy);
+	text-decoration: none;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.ad-overview-link:hover {
+	text-decoration: underline;
+}
+
+.ad-overview-featured-order {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 20px;
+	background-color: #f9fbfd;
+	border-bottom: 1px solid var(--adp-border);
+}
+
+@media (min-width: 640px) {
+	.ad-overview-featured-order {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 20px;
+	}
+}
+
+.ad-overview-featured-order__meta {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ad-overview-featured-order__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+
+.ad-overview-featured-order__product {
+	margin: 0 0 4px;
+	font-family: var(--adp-font-heading);
+	font-size: 1rem;
+	font-weight: 700;
+	color: var(--adp-navy);
+	overflow-wrap: break-word;
+}
+
+.ad-overview-featured-order__total {
+	color: var(--adp-navy);
+}
+
+.ad-overview-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.ad-overview-table {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: left;
+}
+
+.ad-overview-table thead {
+	background-color: var(--adp-surface);
+	border-bottom: 1px solid var(--adp-border);
+}
+
+.ad-overview-table th {
+	padding: 11px 16px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--adp-muted);
+	white-space: nowrap;
+}
+
+.ad-overview-table td {
+	padding: 13px 16px;
+	font-size: 0.875rem;
+	color: var(--adp-navy);
+	border-bottom: 1px solid var(--adp-border);
+	vertical-align: middle;
+}
+
+.ad-overview-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.ad-overview-table tbody tr:hover {
+	background-color: var(--adp-surface);
+}
+
+.ad-text-right {
+	text-align: right;
+}
+
+.ad-overview-block {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-width: 0;
+}
+
+.ad-overview-block__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.ad-overview-projects-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+}
+
+@media (min-width: 640px) {
+	.ad-overview-projects-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.ad-overview-project-card {
+	border-radius: 12px;
+	padding: 18px 20px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 14px;
+	min-width: 0;
+}
+
+.ad-overview-project-card__badges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.ad-overview-project-card__title {
+	margin: 0;
+	font-family: var(--adp-font-heading);
+	font-size: 0.9375rem;
+	font-weight: 700;
+	line-height: 1.35;
+	color: var(--adp-navy);
+	overflow-wrap: break-word;
+}
+
+.ad-overview-project-card__progress-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 0.8125rem;
+	margin-bottom: 6px;
+}
+
+.ad-portal-progress__bar.is-completed {
+	background: #16a36a;
+}
+
+.ad-portal-progress__bar.is-review {
+	background: var(--adp-navy);
+}
+
+.ad-overview-project-card__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding-top: 12px;
+	border-top: 1px solid var(--adp-border);
+}
+
+.ad-overview-feed,
+.ad-overview-msg-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.ad-overview-feed__item {
+	padding: 14px 20px;
+	border-bottom: 1px solid var(--adp-border);
+	transition: background-color 150ms ease;
+}
+
+.ad-overview-feed__item:last-child {
+	border-bottom: 0;
+}
+
+.ad-overview-feed__item:hover {
+	background-color: var(--adp-surface);
+}
+
+.ad-overview-feed__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 4px;
+}
+
+.ad-overview-feed__cat {
+	font-family: var(--adp-font-heading);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+.ad-overview-feed__cat--info {
+	color: var(--adp-cyan-ink);
+}
+
+.ad-overview-feed__cat--success {
+	color: #166534;
+}
+
+.ad-overview-feed__cat--warning {
+	color: #92400e;
+}
+
+.ad-overview-feed__cat--neutral {
+	color: var(--adp-slate);
+}
+
+.ad-overview-feed__title {
+	display: block;
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 700;
+	color: var(--adp-navy);
+	text-decoration: none;
+	line-height: 1.4;
+}
+
+.ad-overview-feed__title:hover {
+	text-decoration: underline;
+}
+
+.ad-overview-feed__desc {
+	margin: 3px 0 0;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	color: var(--adp-slate);
+}
+
+.ad-overview-msg-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 14px 20px;
+	border-bottom: 1px solid var(--adp-border);
+	transition: background-color 150ms ease;
+}
+
+.ad-overview-msg-item:last-child {
+	border-bottom: 0;
+}
+
+.ad-overview-msg-item:hover {
+	background-color: var(--adp-surface);
+}
+
+.ad-overview-msg-item.is-unread {
+	background-color: #f7fdff;
+}
+
+.ad-overview-msg-item__avatar {
+	width: 34px;
+	height: 34px;
+	border-radius: 999px;
+	background-color: var(--adp-surface);
+	border: 1px solid var(--adp-border);
+	color: var(--adp-navy);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-family: var(--adp-font-heading);
+	font-size: 0.75rem;
+	font-weight: 700;
+	flex-shrink: 0;
+}
+
+.ad-overview-msg-item__avatar.is-team {
+	background-color: #eaf1ff;
+	border-color: #c7d9f6;
+}
+
+.ad-overview-msg-item__body {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ad-overview-msg-item__top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.ad-overview-msg-item__sender {
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 700;
+	color: var(--adp-navy);
+	text-decoration: none;
+}
+
+.ad-overview-msg-item__sender:hover {
+	text-decoration: underline;
+}
+
+.ad-overview-msg-item__preview {
+	margin: 3px 0 0;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: var(--adp-slate);
+	overflow-wrap: break-word;
+}
+
+.ad-overview-msg-item__unread {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 7px;
+	border-radius: 4px;
+	background-color: #cef8ff;
+	color: #00363c;
+	font-family: var(--adp-font-heading);
+	font-size: 0.6875rem;
+	font-weight: 700;
+	flex-shrink: 0;
+	margin-top: 2px;
+}
+
+@media (max-width: 767px) {
+	.ad-overview-notif-btn {
+		min-height: 48px;
+		min-width: 48px;
+	}
+
+	.ad-overview-header__right {
+		width: 100%;
+	}
+
+	.ad-overview-user {
+		flex: 1 1 200px;
+	}
+}
+
