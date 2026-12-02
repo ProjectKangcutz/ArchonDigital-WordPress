@@ -653,58 +653,45 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
             <>
               {/* OVERVIEW / RINGKASAN TAB */}
               {activeTab === 'summary' && (
-                <div className="space-y-7">
-                  {/* Page Header & Quick Actions */}
-                  <section className="bg-white border border-[#E5EAF0] rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-                    <div className="flex items-start sm:items-center gap-4">
-                      <div
-                        className="w-12 h-12 rounded-full bg-[#10243B] text-white flex items-center justify-center text-base font-bold shrink-0"
-                        style={{ fontFamily: 'var(--font-heading)' }}
-                      >
-                        {userInitials}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#516071]">
-                          {profileName} · {profileBusiness} (Contoh Data Demo)
-                        </p>
-                        <h1 className="text-2xl sm:text-[28px] font-bold text-[#10243B] tracking-tight leading-tight mt-0.5">
-                          Ringkasan
-                        </h1>
-                        <p className="text-sm text-[#516071] mt-1">
-                          Selamat datang kembali. Pantau pesanan, progres proyek website, dan pesan terbaru Anda dalam satu tempat.
-                        </p>
-                      </div>
+                <div className="space-y-6">
+                  {/* A. Compact Page Header */}
+                  <section className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1">
+                    <div className="min-w-0">
+                      <h1 className="text-2xl font-bold text-[#10243B] tracking-tight leading-tight">Ringkasan</h1>
+                      <p className="text-sm text-[#516071] mt-1">
+                        Selamat datang kembali, <span className="font-medium text-[#172B40]">{profileName}</span>. Pantau pesanan, progres proyek, dan pesan terbaru Anda.
+                      </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleSelectTab('orders')}
-                        className={`inline-flex items-center justify-center px-4 py-2.5 ${
-                          isMobile ? 'min-h-[48px]' : 'min-h-[44px]'
-                        } rounded-md bg-white text-[#10243B] border border-[#CBD5E1] text-sm font-semibold hover:bg-[#F5F7FA] transition-colors cursor-pointer`}
+                        className={`inline-flex items-center justify-center px-3.5 py-2 ${
+                          isMobile ? 'min-h-[48px]' : 'min-h-[40px]'
+                        } rounded-md bg-white text-[#10243B] border border-[#CBD5E1] text-xs font-semibold hover:bg-[#F5F7FA] transition-colors cursor-pointer`}
                       >
                         Lihat Pesanan
                       </button>
                       <button
                         type="button"
                         onClick={() => onNavigateSite('client-brief')}
-                        className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 ${
-                          isMobile ? 'min-h-[48px]' : 'min-h-[44px]'
-                        } rounded-md bg-[#10243B] text-white text-sm font-semibold hover:bg-[#1E3149] transition-colors cursor-pointer`}
+                        className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 ${
+                          isMobile ? 'min-h-[48px]' : 'min-h-[40px]'
+                        } rounded-md bg-[#10243B] text-white text-xs font-semibold hover:bg-[#1E3149] transition-colors cursor-pointer`}
                       >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="w-3.5 h-3.5" />
                         <span>Ajukan Brief Baru</span>
                       </button>
                     </div>
                   </section>
 
-                  {/* 4 Compact KPI Cards */}
+                  {/* B. Four Equal-Height Summary Cards */}
                   <section
                     aria-label="Ringkasan Metrik"
                     className={`grid ${
                       isMobile ? 'grid-cols-1' : viewport === 'tablet' ? 'grid-cols-2' : 'grid-cols-4'
-                    } gap-5`}
+                    } gap-5 items-stretch`}
                   >
                     {[
                       {
@@ -737,8 +724,8 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                       {
                         label: 'Proyek Selesai',
                         value: completedProjectsCount,
-                        hint: 'Siap & telah diserahterimakan',
-                        actionLabel: 'Detail',
+                        hint: 'Telah diserahterimakan',
+                        actionLabel: 'Riwayat',
                         targetTab: 'projects' as DashboardTab,
                         icon: CheckCircle2,
                         iconBg: 'bg-[#DCFCE7] text-[#14532D]',
@@ -748,17 +735,17 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                       return (
                         <article
                           key={kpi.label}
-                          className="bg-white border border-[#E5EAF0] rounded-xl p-5 flex flex-col justify-between gap-4"
+                          className="bg-white border border-[#E5EAF0] rounded-xl p-5 flex flex-col justify-between gap-3 h-full"
                         >
                           <div className="flex items-center justify-between gap-3">
                             <span className="text-xs font-semibold text-[#516071]">{kpi.label}</span>
-                            <span className={`w-9 h-9 rounded-md inline-flex items-center justify-center ${kpi.iconBg}`}>
+                            <span className={`w-9 h-9 rounded-md inline-flex items-center justify-center shrink-0 ${kpi.iconBg}`}>
                               <Icon className="w-[18px] h-[18px]" />
                             </span>
                           </div>
                           <div>
                             <p
-                              className="text-[28px] leading-9 font-bold text-[#10243B] tabular-nums"
+                              className="text-[28px] leading-8 font-bold text-[#10243B] tabular-nums"
                               style={{ fontFamily: 'var(--font-heading)' }}
                             >
                               {kpi.value}
@@ -779,14 +766,14 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                     })}
                   </section>
 
-                  {/* 2-Column Main Grid */}
-                  <div className={`grid ${isDesktop ? 'grid-cols-12' : 'grid-cols-1'} gap-7 items-start`}>
-                    {/* Left Column (7 cols): Recent Orders + Active Projects */}
-                    <div className={`${isDesktop ? 'col-span-7' : ''} space-y-7`}>
-                      {/* Recent Order Highlight + Compact Orders Table */}
+                  {/* C. Balanced Two-Column Overview Grid */}
+                  <div className={`grid ${isDesktop ? 'grid-cols-12' : 'grid-cols-1'} gap-6 items-start`}>
+                    {/* Left Column (7 cols): Recent Order + Active Projects (up to 2) */}
+                    <div className={`${isDesktop ? 'col-span-7' : ''} space-y-6`}>
+                      {/* Recent Order Card */}
                       <section className="bg-white border border-[#E5EAF0] rounded-xl overflow-hidden">
-                        <div className="px-6 py-4 border-b border-[#E5EAF0] flex items-center justify-between gap-3">
-                          <h2 className="text-lg font-semibold text-[#10243B]">Pesanan Terbaru</h2>
+                        <div className="px-5 py-4 border-b border-[#E5EAF0] flex items-center justify-between gap-3">
+                          <h2 className="text-base font-bold text-[#10243B]">Pesanan Terbaru</h2>
                           <button
                             type="button"
                             onClick={() => handleSelectTab('orders')}
@@ -796,8 +783,8 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                           </button>
                         </div>
 
-                        {/* Latest Order Prominent Strip */}
-                        <div className="px-6 py-4 bg-[#F5F7FA] border-b border-[#E5EAF0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        {/* Latest Order Highlight */}
+                        <div className="px-5 py-4 bg-[#F5F7FA] border-b border-[#E5EAF0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div className="space-y-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-bold text-[#10243B] tabular-nums">{latestOrder.id}</span>
@@ -810,16 +797,16 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                                 {latestOrder.status}
                               </span>
                             </div>
-                            <p className="text-sm font-medium text-[#172B40] truncate">{latestOrder.service}</p>
+                            <p className="text-sm font-semibold text-[#172B40] truncate">{latestOrder.service}</p>
                             <p className="text-xs text-[#516071]">
-                              Total tagihan: <strong className="text-[#10243B] tabular-nums">{latestOrder.total}</strong>
+                              Total: <strong className="text-[#10243B] tabular-nums">{latestOrder.total}</strong> · {latestOrder.paymentMethod}
                             </p>
                           </div>
 
                           <button
                             type="button"
                             onClick={() => handleSelectTab('orders')}
-                            className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 ${
+                            className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 ${
                               isMobile ? 'min-h-[48px]' : 'min-h-[40px]'
                             } rounded-md bg-[#10243B] text-white text-xs font-semibold hover:bg-[#1E3149] whitespace-nowrap shrink-0 cursor-pointer`}
                           >
@@ -828,45 +815,45 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                           </button>
                         </div>
 
-                        {/* Recent 3 Orders Table */}
+                        {/* Compact Recent Orders Table */}
                         <div className="overflow-x-auto">
                           <table className="w-full text-left border-collapse text-sm">
                             <thead className="bg-white border-b border-[#E5EAF0]">
                               <tr className="text-xs text-[#516071]">
-                                <th scope="col" className="py-3 px-5 font-semibold">
+                                <th scope="col" className="py-2.5 px-5 font-semibold">
                                   Order
                                 </th>
-                                <th scope="col" className="py-3 px-4 font-semibold">
+                                <th scope="col" className="py-2.5 px-4 font-semibold">
                                   Tanggal
                                 </th>
-                                <th scope="col" className="py-3 px-4 font-semibold">
+                                <th scope="col" className="py-2.5 px-4 font-semibold">
                                   Layanan
                                 </th>
-                                <th scope="col" className="py-3 px-4 font-semibold">
+                                <th scope="col" className="py-2.5 px-4 font-semibold">
                                   Total
                                 </th>
-                                <th scope="col" className="py-3 px-4 font-semibold">
+                                <th scope="col" className="py-2.5 px-4 font-semibold">
                                   Status
                                 </th>
-                                <th scope="col" className="py-3 px-5 text-right font-semibold">
+                                <th scope="col" className="py-2.5 px-5 text-right font-semibold">
                                   Aksi
                                 </th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E5EAF0]">
-                              {DEMO_ORDERS.slice(0, 3).map((ord) => (
+                              {DEMO_ORDERS.slice(1, 3).map((ord) => (
                                 <tr key={ord.id} className="hover:bg-[#F5F7FA] transition-colors">
-                                  <td className="py-3.5 px-5 font-semibold text-[#10243B] tabular-nums whitespace-nowrap">
+                                  <td className="py-3 px-5 font-semibold text-[#10243B] tabular-nums whitespace-nowrap">
                                     {ord.id}
                                   </td>
-                                  <td className="py-3.5 px-4 text-xs text-[#516071] tabular-nums whitespace-nowrap">
+                                  <td className="py-3 px-4 text-xs text-[#516071] tabular-nums whitespace-nowrap">
                                     {ord.date}
                                   </td>
-                                  <td className="py-3.5 px-4 text-[#172B40] font-medium">{ord.service}</td>
-                                  <td className="py-3.5 px-4 font-semibold text-[#10243B] tabular-nums whitespace-nowrap">
+                                  <td className="py-3 px-4 text-[#172B40] font-medium">{ord.service}</td>
+                                  <td className="py-3 px-4 font-semibold text-[#10243B] tabular-nums whitespace-nowrap">
                                     {ord.total}
                                   </td>
-                                  <td className="py-3.5 px-4">
+                                  <td className="py-3 px-4">
                                     <span
                                       className={`inline-block text-xs font-semibold px-2 py-0.5 rounded border whitespace-nowrap ${getOrderBadgeStyle(
                                         ord.status
@@ -875,13 +862,13 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                                       {ord.status}
                                     </span>
                                   </td>
-                                  <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                                  <td className="py-3 px-5 text-right whitespace-nowrap">
                                     <button
                                       type="button"
                                       onClick={() => handleSelectTab('orders')}
                                       className="text-xs font-semibold text-[#10243B] hover:text-[#0A7E8C] hover:underline cursor-pointer"
                                     >
-                                      Lihat Pesanan
+                                      Lihat
                                     </button>
                                   </td>
                                 </tr>
@@ -891,10 +878,10 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                         </div>
                       </section>
 
-                      {/* Active Projects (up to 3 cards) */}
+                      {/* D. Active Projects (up to 2 compact cards matching Projects & Progress) */}
                       <section className="space-y-4">
                         <div className="flex items-center justify-between gap-3">
-                          <h2 className="text-lg font-semibold text-[#10243B]">Proyek Aktif</h2>
+                          <h2 className="text-base font-bold text-[#10243B]">Proyek Aktif</h2>
                           <button
                             type="button"
                             onClick={() => handleSelectTab('projects')}
@@ -905,15 +892,14 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                         </div>
 
                         <div className={`grid ${isMobile ? 'grid-cols-1' : 'grid-cols-2'} gap-5 items-stretch`}>
-                          {DEMO_PROJECTS.slice(0, 3).map((proj, index) => (
+                          {DEMO_PROJECTS.slice(0, 2).map((proj) => (
                             <article
                               key={proj.id}
-                              className={`bg-white border border-[#E5EAF0] rounded-xl p-5 flex flex-col justify-between gap-4 ${
-                                !isMobile && index === 2 ? 'col-span-2' : ''
-                              }`}
+                              className="bg-white border border-[#E5EAF0] rounded-xl p-5 flex flex-col justify-between gap-4 h-full"
                             >
                               <div className="space-y-3">
                                 <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-mono text-[#64748B] tabular-nums">{proj.code}</span>
                                   <span
                                     className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded border ${getProjectBadgeStyle(
                                       proj.status
@@ -921,10 +907,9 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                                   >
                                     {proj.status}
                                   </span>
-                                  <span className="text-xs font-mono text-[#64748B] tabular-nums">{proj.code}</span>
                                 </div>
 
-                                <h3 className="text-sm font-bold text-[#10243B] leading-snug">{proj.name}</h3>
+                                <h3 className="text-base font-bold text-[#10243B] leading-snug">{proj.name}</h3>
 
                                 <div>
                                   <div className="flex items-center justify-between text-xs mb-1.5">
@@ -945,11 +930,11 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                               </div>
 
                               <div className="pt-3 border-t border-[#E5EAF0] flex items-center justify-between gap-3">
-                                <span className="text-xs text-[#64748B] tabular-nums">Update: {proj.updatedAt}</span>
+                                <span className="text-xs text-[#64748B] tabular-nums">Diperbarui {proj.updatedAt}</span>
                                 <button
                                   type="button"
                                   onClick={() => handleSelectTab('projects')}
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#10243B] hover:text-[#0A7E8C] hover:underline cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#10243B] hover:text-[#0A7E8C] hover:underline cursor-pointer shrink-0"
                                 >
                                   <span>Lihat Proyek</span>
                                   <ArrowRight className="w-3.5 h-3.5" />
@@ -961,12 +946,12 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                       </section>
                     </div>
 
-                    {/* Right Column (5 cols): Recent Activity + Recent Messages */}
+                    {/* Right Column (5 cols): Recent Activity Timeline + Recent Messages */}
                     <div className={`${isDesktop ? 'col-span-5' : ''} space-y-6`}>
-                      {/* Recent Activity */}
+                      {/* Recent Activity Timeline */}
                       <section className="bg-white border border-[#E5EAF0] rounded-xl overflow-hidden">
                         <div className="px-5 py-4 border-b border-[#E5EAF0] flex items-center justify-between gap-2">
-                          <h2 className="text-base font-semibold text-[#10243B]">Aktivitas Terbaru</h2>
+                          <h2 className="text-base font-bold text-[#10243B]">Aktivitas Terbaru</h2>
                           <button
                             type="button"
                             onClick={() => {
@@ -979,13 +964,13 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                           </button>
                         </div>
 
-                        <ul className="divide-y divide-[#E5EAF0]">
+                        <ol className="divide-y divide-[#E5EAF0]">
                           {DEMO_ACTIVITIES.map((act) => (
                             <li key={act.id}>
                               <button
                                 type="button"
                                 onClick={() => handleSelectTab(act.targetTab)}
-                                className={`w-full text-left px-5 py-4 flex items-start gap-3 transition-colors hover:bg-[#F5F7FA] cursor-pointer ${
+                                className={`w-full text-left px-5 py-3.5 flex items-start gap-3 transition-colors hover:bg-[#F5F7FA] cursor-pointer ${
                                   act.unread ? 'bg-[#EAF1FF]/35' : ''
                                 }`}
                               >
@@ -1011,18 +996,18 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                                     <span className="text-xs font-semibold text-[#10243B]">{act.category}</span>
                                     <span className="text-xs text-[#64748B] tabular-nums shrink-0">{act.time}</span>
                                   </div>
-                                  <p className="text-xs text-[#516071] mt-1 leading-relaxed">{act.title}</p>
+                                  <p className="text-xs text-[#516071] mt-0.5 leading-relaxed">{act.title}</p>
                                 </div>
                               </button>
                             </li>
                           ))}
-                        </ul>
+                        </ol>
                       </section>
 
                       {/* Recent Messages */}
                       <section className="bg-white border border-[#E5EAF0] rounded-xl overflow-hidden">
                         <div className="px-5 py-4 border-b border-[#E5EAF0] flex items-center justify-between gap-2">
-                          <h2 className="text-base font-semibold text-[#10243B]">Pesan Terbaru</h2>
+                          <h2 className="text-base font-bold text-[#10243B]">Pesan Terbaru</h2>
                           <button
                             type="button"
                             onClick={() => {
@@ -1044,10 +1029,10 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                                   setCommFilter('messages');
                                   handleSelectTab('messages');
                                 }}
-                                className="w-full text-left px-5 py-4 flex items-start gap-3 hover:bg-[#F5F7FA] transition-colors cursor-pointer"
+                                className="w-full text-left px-5 py-3.5 flex items-start gap-3 hover:bg-[#F5F7FA] transition-colors cursor-pointer"
                               >
                                 <div
-                                  className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                                     msg.fromTeam
                                       ? 'bg-[#EAF1FF] text-[#071C33]'
                                       : 'bg-[#F5F7FA] border border-[#E5EAF0] text-[#10243B]'
@@ -1061,7 +1046,7 @@ export function ClientDashboardView({ viewport, onNavigateSite }: ClientDashboar
                                     <span className="text-sm font-semibold text-[#10243B] truncate">{msg.sender}</span>
                                     <span className="text-xs text-[#64748B] tabular-nums shrink-0">{msg.time}</span>
                                   </div>
-                                  <p className="text-xs text-[#516071] truncate mt-1">{msg.text}</p>
+                                  <p className="text-xs text-[#516071] truncate mt-0.5">{msg.text}</p>
                                 </div>
                                 {msg.unread && (
                                   <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#CEF8FF] text-[#00363C] shrink-0">
