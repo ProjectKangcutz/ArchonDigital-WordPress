@@ -2614,12 +2614,12 @@ body.woocommerce-checkout .wp-site-blocks > main,
 	box-sizing: border-box;
 }
 
-.woocommerce-account .woocommerce-MyAccount-content:not(:has(.ad-overview-shell, .ad-orders-shell, .ad-order-detail-shell, .ad-projects-shell, .ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell)) {
+.woocommerce-account .woocommerce-MyAccount-content:not(:has(.ad-overview-shell, .ad-orders-shell, .ad-order-detail-shell, .ad-projects-shell, .ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell)) {
 	width: auto !important;
 	margin: 20px 16px 32px !important;
 }
 
-.woocommerce-account .woocommerce-MyAccount-content:has(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell) > .ad-portal-root:not(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell) > .ad-portal-alert {
+.woocommerce-account .woocommerce-MyAccount-content:has(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell) > .ad-portal-root:not(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell) > .ad-portal-alert {
 	margin: 16px 16px 0;
 }
 
@@ -2636,11 +2636,11 @@ body.woocommerce-checkout .wp-site-blocks > main,
 }
 
 @media (min-width: 768px) {
-	.woocommerce-account .woocommerce-MyAccount-content:not(:has(.ad-overview-shell, .ad-orders-shell, .ad-order-detail-shell, .ad-projects-shell, .ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell)) {
+	.woocommerce-account .woocommerce-MyAccount-content:not(:has(.ad-overview-shell, .ad-orders-shell, .ad-order-detail-shell, .ad-projects-shell, .ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell)) {
 		margin: 24px !important;
 	}
 
-	.woocommerce-account .woocommerce-MyAccount-content:has(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell) > .ad-portal-root:not(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell) > .ad-portal-alert {
+	.woocommerce-account .woocommerce-MyAccount-content:has(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell) > .ad-portal-root:not(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell) > .ad-portal-alert {
 		margin: 20px 24px 0;
 	}
 
@@ -2655,11 +2655,11 @@ body.woocommerce-checkout .wp-site-blocks > main,
 }
 
 @media (min-width: 1024px) {
-	.woocommerce-account .woocommerce-MyAccount-content:not(:has(.ad-overview-shell, .ad-orders-shell, .ad-order-detail-shell, .ad-projects-shell, .ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell)) {
+	.woocommerce-account .woocommerce-MyAccount-content:not(:has(.ad-overview-shell, .ad-orders-shell, .ad-order-detail-shell, .ad-projects-shell, .ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell)) {
 		margin: 28px 32px 40px !important;
 	}
 
-	.woocommerce-account .woocommerce-MyAccount-content:has(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell) > .ad-portal-root:not(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell) > .ad-portal-alert {
+	.woocommerce-account .woocommerce-MyAccount-content:has(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell) > .ad-portal-root:not(.ad-briefs-shell, .ad-messages-shell, .ad-downloads-shell, .ad-account-shell) > .ad-portal-alert {
 		margin: 20px 32px 0;
 	}
 

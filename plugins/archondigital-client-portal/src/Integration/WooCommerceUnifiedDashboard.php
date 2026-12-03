@@ -77,11 +77,7 @@ final class WooCommerceUnifiedDashboard {
 		// Midtrans payment details helper (Orders uses wc-dashboard-orders.php; Downloads uses wc-dashboard-downloads.php).
 		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'render_order_payment_meta' ), 15, 1 );
 
-		// Unified Profile & Pengaturan Akun (edit-account + edit-address integration).
-		add_action( 'woocommerce_before_edit_account_form', array( $this, 'render_profile_subnav' ) );
-		add_action( 'woocommerce_before_edit_account_address_form', array( $this, 'render_addresses_subnav' ) );
-		add_action( 'woocommerce_edit_account_form', array( $this, 'render_extra_profile_fields' ) );
-		add_action( 'woocommerce_after_edit_account_form', array( $this, 'render_addresses_shortcut_card' ) );
+		// Profile & Pengaturan Akun validation and atomic portal metadata saving (edit-account & edit-address use unified templates).
 		add_action( 'woocommerce_save_account_details_errors', array( $this, 'validate_extra_profile_fields' ), 10, 2 );
 		add_action( 'woocommerce_save_account_details', array( $this, 'save_extra_profile_fields' ), 10, 1 );
 	}
@@ -462,6 +458,27 @@ final class WooCommerceUnifiedDashboard {
 
 		if ( 'myaccount/downloads.php' === $template_name && is_user_logged_in() ) {
 			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-downloads.php';
+			if ( file_exists( $override ) ) {
+				return $override;
+			}
+		}
+
+		if ( 'myaccount/form-edit-account.php' === $template_name && is_user_logged_in() ) {
+			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-edit-account.php';
+			if ( file_exists( $override ) ) {
+				return $override;
+			}
+		}
+
+		if ( 'myaccount/my-address.php' === $template_name && is_user_logged_in() ) {
+			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-my-address.php';
+			if ( file_exists( $override ) ) {
+				return $override;
+			}
+		}
+
+		if ( 'myaccount/form-edit-address.php' === $template_name && is_user_logged_in() ) {
+			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-edit-address.php';
 			if ( file_exists( $override ) ) {
 				return $override;
 			}

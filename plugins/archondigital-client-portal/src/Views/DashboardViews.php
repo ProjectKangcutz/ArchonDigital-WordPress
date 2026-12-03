@@ -3400,6 +3400,677 @@ final class DashboardViews {
 	}
 
 	/**
+	 * Render Page 9: Unified Profil & Pengaturan Akun (`edit-account` endpoint) aligned with Stitch reference.
+	 * Preserves WooCommerce `save_account_details` form contract, validation hooks, nonces, and password rules.
+	 */
+	public function render_unified_edit_account( \WP_User $user ): string {
+		$user_id = (int) $user->ID;
+		if ( $user_id <= 0 || get_current_user_id() !== $user_id ) {
+			return '';
+		}
+
+		$business_name = (string) get_user_meta( $user_id, AuthModule::META_BUSINESS_NAME, true );
+		$phone         = (string) get_user_meta( $user_id, AuthModule::META_PHONE, true );
+		$contact_note  = (string) get_user_meta( $user_id, AuthModule::META_CONTACT_NOTE, true );
+		$registered    = PortalHelpers::format_date( $user->user_registered, false );
+
+		$billing_address_html  = function_exists( 'wc_get_account_formatted_address' ) ? (string) wc_get_account_formatted_address( 'billing' ) : '';
+		$shipping_enabled      = function_exists( 'wc_ship_to_billing_address_only' ) && function_exists( 'wc_shipping_enabled' )
+			&& ! wc_ship_to_billing_address_only()
+			&& wc_shipping_enabled();
+		$shipping_address_html = ( $shipping_enabled && function_exists( 'wc_get_account_formatted_address' ) )
+			? (string) wc_get_account_formatted_address( 'shipping' )
+			: '';
+
+		$edit_billing_url  = function_exists( 'wc_get_endpoint_url' )
+			? (string) wc_get_endpoint_url( 'edit-address', 'billing' )
+			: PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
+		$edit_shipping_url = function_exists( 'wc_get_endpoint_url' )
+			? (string) wc_get_endpoint_url( 'edit-address', 'shipping' )
+			: PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
+
+		$billing_phone = '';
+		$billing_email = '';
+		if ( class_exists( 'WC_Customer' ) ) {
+			try {
+				$customer      = new \WC_Customer( $user_id );
+				$billing_phone = trim( (string) $customer->get_billing_phone() );
+				$billing_email = trim( (string) $customer->get_billing_email() );
+			} catch ( \Throwable $e ) {
+				$billing_phone = '';
+				$billing_email = '';
+			}
+		}
+
+		ob_start();
+		?>
+		<div class="ad-portal-root ad-unified-section ad-account-shell">
+			<?php $this->render_account_topbar( $user, 'profile' ); ?>
+
+			<div class="ad-account-workspace">
+				<?php $this->render_account_page_header( 'profile' ); ?>
+
+				<!-- Read-Only Account Summary (Strictly safe account identifiers, zero internal IDs or roles) -->
+				<section class="ad-account-card ad-account-card--padded" aria-labelledby="ad-account-info-heading">
+					<div class="ad-account-card__head">
+						<div>
+							<h2 id="ad-account-info-heading" class="ad-account-card__title"><?php echo esc_html__( 'Informasi Akun', 'archondigital-client-portal' ); ?></h2>
+							<p class="ad-account-card__sub"><?php echo esc_html__( 'Ringkasan identitas akun terdaftar pada Client Portal ArchonDigital.', 'archondigital-client-portal' ); ?></p>
+						</div>
+					</div>
+					<dl class="ad-account-readonly-grid">
+						<div class="ad-account-readonly-item">
+							<dt><?php echo esc_html__( 'Username', 'archondigital-client-portal' ); ?></dt>
+							<dd><?php echo esc_html( $user->user_login ); ?></dd>
+						</div>
+						<div class="ad-account-readonly-item">
+							<dt><?php echo esc_html__( 'Email Akun', 'archondigital-client-portal' ); ?></dt>
+							<dd><?php echo esc_html( $user->user_email ); ?></dd>
+						</div>
+						<div class="ad-account-readonly-item">
+							<dt><?php echo esc_html__( 'Tanggal Registrasi Akun', 'archondigital-client-portal' ); ?></dt>
+							<dd class="ad-tabular"><?php echo esc_html( $registered ); ?></dd>
+						</div>
+					</dl>
+				</section>
+
+				<?php do_action( 'woocommerce_before_edit_account_form' ); ?>
+
+				<form class="woocommerce-EditAccountForm edit-account ad-account-form" action="" method="post" <?php do_action( 'woocommerce_edit_account_form_tag' ); ?>>
+					<?php do_action( 'woocommerce_edit_account_form_start' ); ?>
+
+					<!-- Card 1: Personal & Business Information -->
+					<section class="ad-account-card ad-account-card--padded" aria-labelledby="ad-account-personal-heading">
+						<div class="ad-account-card__head">
+							<div>
+								<h2 id="ad-account-personal-heading" class="ad-account-card__title"><?php echo esc_html__( 'Informasi Pribadi & Bisnis', 'archondigital-client-portal' ); ?></h2>
+								<p class="ad-account-card__sub"><?php echo esc_html__( 'Data ini digunakan untuk profil akun, komunikasi proyek, dan catatan layanan Anda.', 'archondigital-client-portal' ); ?></p>
+							</div>
+						</div>
+
+						<div class="ad-account-field-grid">
+							<div class="ad-account-field">
+								<label for="account_first_name" class="ad-account-label">
+									<?php echo esc_html__( 'Nama Depan', 'archondigital-client-portal' ); ?>
+									<span class="ad-account-required" aria-hidden="true">*</span>
+								</label>
+								<input
+									type="text"
+									class="woocommerce-Input woocommerce-Input--text input-text ad-account-input"
+									name="account_first_name"
+									id="account_first_name"
+									autocomplete="given-name"
+									required
+									value="<?php echo esc_attr( $user->first_name ); ?>"
+								/>
+							</div>
+
+							<div class="ad-account-field">
+								<label for="account_last_name" class="ad-account-label">
+									<?php echo esc_html__( 'Nama Belakang', 'archondigital-client-portal' ); ?>
+									<span class="ad-account-required" aria-hidden="true">*</span>
+								</label>
+								<input
+									type="text"
+									class="woocommerce-Input woocommerce-Input--text input-text ad-account-input"
+									name="account_last_name"
+									id="account_last_name"
+									autocomplete="family-name"
+									required
+									value="<?php echo esc_attr( $user->last_name ); ?>"
+								/>
+							</div>
+
+							<div class="ad-account-field">
+								<label for="account_display_name" class="ad-account-label">
+									<?php echo esc_html__( 'Nama Tampilan', 'archondigital-client-portal' ); ?>
+									<span class="ad-account-required" aria-hidden="true">*</span>
+								</label>
+								<input
+									type="text"
+									class="woocommerce-Input woocommerce-Input--text input-text ad-account-input"
+									name="account_display_name"
+									id="account_display_name"
+									required
+									value="<?php echo esc_attr( $user->display_name ); ?>"
+								/>
+								<span class="ad-account-hint"><?php echo esc_html__( 'Nama yang tampil pada dashboard dan korespondensi proyek.', 'archondigital-client-portal' ); ?></span>
+							</div>
+
+							<div class="ad-account-field">
+								<label for="account_email" class="ad-account-label">
+									<?php echo esc_html__( 'Email Akun', 'archondigital-client-portal' ); ?>
+									<span class="ad-account-required" aria-hidden="true">*</span>
+								</label>
+								<input
+									type="email"
+									class="woocommerce-Input woocommerce-Input--email input-text ad-account-input"
+									name="account_email"
+									id="account_email"
+									autocomplete="email"
+									required
+									value="<?php echo esc_attr( $user->user_email ); ?>"
+								/>
+							</div>
+
+							<div class="ad-account-field">
+								<label for="ad_phone" class="ad-account-label"><?php echo esc_html__( 'Nomor WhatsApp', 'archondigital-client-portal' ); ?></label>
+								<input
+									type="tel"
+									class="woocommerce-Input woocommerce-Input--text input-text ad-account-input ad-tabular"
+									name="ad_phone"
+									id="ad_phone"
+									maxlength="25"
+									autocomplete="tel"
+									placeholder="<?php echo esc_attr__( '+62 812-...', 'archondigital-client-portal' ); ?>"
+									value="<?php echo esc_attr( $phone ); ?>"
+								/>
+							</div>
+
+							<div class="ad-account-field">
+								<label for="ad_business_name" class="ad-account-label"><?php echo esc_html__( 'Nama Perusahaan / Bisnis', 'archondigital-client-portal' ); ?></label>
+								<input
+									type="text"
+									class="woocommerce-Input woocommerce-Input--text input-text ad-account-input"
+									name="ad_business_name"
+									id="ad_business_name"
+									maxlength="190"
+									autocomplete="organization"
+									placeholder="<?php echo esc_attr__( 'Nama perusahaan atau brand Anda', 'archondigital-client-portal' ); ?>"
+									value="<?php echo esc_attr( $business_name ); ?>"
+								/>
+							</div>
+						</div>
+					</section>
+
+					<!-- Card 2: Password Change (WooCommerce Native Fields & Validation) -->
+					<section class="ad-account-card ad-account-card--padded" aria-labelledby="ad-account-password-heading">
+						<div class="ad-account-card__head">
+							<div>
+								<h2 id="ad-account-password-heading" class="ad-account-card__title"><?php echo esc_html__( 'Ubah Kata Sandi', 'archondigital-client-portal' ); ?></h2>
+								<p class="ad-account-card__sub"><?php echo esc_html__( 'Kosongkan ketiga kolom di bawah ini jika Anda tidak ingin mengubah kata sandi saat ini.', 'archondigital-client-portal' ); ?></p>
+							</div>
+						</div>
+
+						<div class="ad-account-field-grid ad-account-field-grid--3">
+							<div class="ad-account-field">
+								<label for="password_current" class="ad-account-label"><?php echo esc_html__( 'Kata Sandi Saat Ini', 'archondigital-client-portal' ); ?></label>
+								<input
+									type="password"
+									class="woocommerce-Input woocommerce-Input--password input-text ad-account-input"
+									name="password_current"
+									id="password_current"
+									autocomplete="current-password"
+									placeholder="••••••••"
+								/>
+							</div>
+
+							<div class="ad-account-field">
+								<label for="password_1" class="ad-account-label"><?php echo esc_html__( 'Kata Sandi Baru', 'archondigital-client-portal' ); ?></label>
+								<input
+									type="password"
+									class="woocommerce-Input woocommerce-Input--password input-text ad-account-input"
+									name="password_1"
+									id="password_1"
+									autocomplete="new-password"
+									placeholder="<?php echo esc_attr__( 'Masukkan kata sandi baru', 'archondigital-client-portal' ); ?>"
+								/>
+							</div>
+
+							<div class="ad-account-field">
+								<label for="password_2" class="ad-account-label"><?php echo esc_html__( 'Konfirmasi Kata Sandi', 'archondigital-client-portal' ); ?></label>
+								<input
+									type="password"
+									class="woocommerce-Input woocommerce-Input--password input-text ad-account-input"
+									name="password_2"
+									id="password_2"
+									autocomplete="new-password"
+									placeholder="<?php echo esc_attr__( 'Ulangi kata sandi baru', 'archondigital-client-portal' ); ?>"
+								/>
+							</div>
+						</div>
+					</section>
+
+					<!-- Card 3: Additional Customer Notes -->
+					<section class="ad-account-card ad-account-card--padded" aria-labelledby="ad-account-notes-heading">
+						<div class="ad-account-card__head">
+							<div>
+								<h2 id="ad-account-notes-heading" class="ad-account-card__title"><?php echo esc_html__( 'Catatan Tambahan Pelanggan', 'archondigital-client-portal' ); ?></h2>
+								<p class="ad-account-card__sub"><?php echo esc_html__( 'Preferensi komunikasi, email finance untuk faktur, atau instruksi khusus proyek.', 'archondigital-client-portal' ); ?></p>
+							</div>
+						</div>
+
+						<div class="ad-account-field">
+							<label for="ad_contact_note" class="screen-reader-text"><?php echo esc_html__( 'Catatan Tambahan Pelanggan', 'archondigital-client-portal' ); ?></label>
+							<textarea
+								id="ad_contact_note"
+								name="ad_contact_note"
+								rows="3"
+								maxlength="500"
+								class="woocommerce-Input input-text ad-account-textarea"
+								placeholder="<?php echo esc_attr__( 'Preferensi komunikasi atau catatan faktur...', 'archondigital-client-portal' ); ?>"
+							><?php echo esc_textarea( $contact_note ); ?></textarea>
+						</div>
+					</section>
+
+					<?php do_action( 'woocommerce_edit_account_form' ); ?>
+
+					<div class="ad-account-form-actions">
+						<?php wp_nonce_field( 'save_account_details', 'save-account-details-nonce' ); ?>
+						<input type="hidden" name="action" value="save_account_details" />
+						<button
+							type="submit"
+							class="ad-overview-btn-primary ad-account-submit-btn"
+							name="save_account_details"
+							value="<?php echo esc_attr__( 'Simpan Perubahan', 'archondigital-client-portal' ); ?>"
+						>
+							<?php echo esc_html__( 'Simpan Perubahan', 'archondigital-client-portal' ); ?>
+						</button>
+					</div>
+
+					<?php do_action( 'woocommerce_edit_account_form_end' ); ?>
+				</form>
+
+				<?php do_action( 'woocommerce_after_edit_account_form' ); ?>
+
+				<!-- Card 4: WooCommerce Billing & Shipping Addresses Summary & Direct Edit Links -->
+				<section class="ad-account-card ad-account-card--padded" aria-labelledby="ad-account-address-preview-heading">
+					<div class="ad-account-card__head ad-account-card__head--split">
+						<div>
+							<h2 id="ad-account-address-preview-heading" class="ad-account-card__title"><?php echo esc_html__( 'Alamat Penagihan & Pengiriman', 'archondigital-client-portal' ); ?></h2>
+							<p class="ad-account-card__sub"><?php echo esc_html__( 'Alamat resmi WooCommerce Anda untuk penagihan, faktur pajak, dan pengiriman layanan.', 'archondigital-client-portal' ); ?></p>
+						</div>
+						<a class="ad-overview-btn-secondary" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) ) ); ?>">
+							<?php echo esc_html__( 'Kelola Alamat', 'archondigital-client-portal' ); ?>
+						</a>
+					</div>
+
+					<div class="ad-account-address-grid">
+						<article class="ad-account-address-box">
+							<div class="ad-account-address-box__head">
+								<h3 class="ad-account-address-box__title"><?php echo esc_html__( 'Alamat Penagihan', 'archondigital-client-portal' ); ?></h3>
+								<a class="ad-account-address-edit-link" href="<?php echo esc_url( $edit_billing_url ); ?>">
+									<?php echo esc_html( '' !== trim( $billing_address_html ) ? __( 'Edit Alamat Penagihan', 'archondigital-client-portal' ) : __( 'Tambah Alamat Penagihan', 'archondigital-client-portal' ) ); ?>
+								</a>
+							</div>
+							<div class="ad-account-address-box__body">
+								<?php if ( '' !== trim( $billing_address_html ) ) : ?>
+									<address class="ad-account-address-lines"><?php echo wp_kses_post( $billing_address_html ); ?></address>
+									<?php if ( '' !== $billing_email || '' !== $billing_phone ) : ?>
+										<div class="ad-account-address-meta">
+											<?php if ( '' !== $billing_email ) : ?>
+												<span><?php echo esc_html( $billing_email ); ?></span>
+											<?php endif; ?>
+											<?php if ( '' !== $billing_phone ) : ?>
+												<span class="ad-tabular"><?php echo esc_html( $billing_phone ); ?></span>
+											<?php endif; ?>
+										</div>
+									<?php endif; ?>
+								<?php else : ?>
+									<p class="ad-account-address-empty"><?php echo esc_html__( 'Anda belum mengatur alamat penagihan WooCommerce.', 'archondigital-client-portal' ); ?></p>
+								<?php endif; ?>
+							</div>
+						</article>
+
+						<article class="ad-account-address-box">
+							<div class="ad-account-address-box__head">
+								<h3 class="ad-account-address-box__title"><?php echo esc_html__( 'Alamat Pengiriman', 'archondigital-client-portal' ); ?></h3>
+								<?php if ( $shipping_enabled ) : ?>
+									<a class="ad-account-address-edit-link" href="<?php echo esc_url( $edit_shipping_url ); ?>">
+										<?php echo esc_html( '' !== trim( $shipping_address_html ) ? __( 'Edit Alamat Pengiriman', 'archondigital-client-portal' ) : __( 'Tambah Alamat Pengiriman', 'archondigital-client-portal' ) ); ?>
+									</a>
+								<?php endif; ?>
+							</div>
+							<div class="ad-account-address-box__body">
+								<?php if ( ! $shipping_enabled ) : ?>
+									<p class="ad-account-address-empty"><?php echo esc_html__( 'Sama dengan alamat penagihan.', 'archondigital-client-portal' ); ?></p>
+								<?php elseif ( '' !== trim( $shipping_address_html ) ) : ?>
+									<address class="ad-account-address-lines"><?php echo wp_kses_post( $shipping_address_html ); ?></address>
+								<?php else : ?>
+									<p class="ad-account-address-empty"><?php echo esc_html__( 'Belum diatur secara terpisah (mengikuti alamat penagihan saat checkout).', 'archondigital-client-portal' ); ?></p>
+								<?php endif; ?>
+							</div>
+						</article>
+					</div>
+				</section>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render Page 9 sub-view: WooCommerce Billing & Shipping Addresses overview (`edit-address` endpoint).
+	 *
+	 * @param array<string, string>|null $wc_addresses Addresses array passed by WooCommerce `myaccount/my-address.php`.
+	 */
+	public function render_unified_addresses( \WP_User $user, ?array $wc_addresses = null ): string {
+		$user_id = (int) $user->ID;
+		if ( $user_id <= 0 || get_current_user_id() !== $user_id ) {
+			return '';
+		}
+
+		$shipping_enabled = function_exists( 'wc_ship_to_billing_address_only' ) && function_exists( 'wc_shipping_enabled' )
+			&& ! wc_ship_to_billing_address_only()
+			&& wc_shipping_enabled();
+
+		if ( is_array( $wc_addresses ) && ! empty( $wc_addresses ) ) {
+			$addresses = $wc_addresses;
+		} elseif ( $shipping_enabled ) {
+			$addresses = apply_filters(
+				'woocommerce_my_account_get_addresses',
+				array(
+					'billing'  => __( 'Alamat Penagihan', 'archondigital-client-portal' ),
+					'shipping' => __( 'Alamat Pengiriman', 'archondigital-client-portal' ),
+				),
+				$user_id
+			);
+		} else {
+			$addresses = apply_filters(
+				'woocommerce_my_account_get_addresses',
+				array(
+					'billing' => __( 'Alamat Penagihan', 'archondigital-client-portal' ),
+				),
+				$user_id
+			);
+		}
+
+		$billing_phone = '';
+		$billing_email = '';
+		if ( class_exists( 'WC_Customer' ) ) {
+			try {
+				$customer      = new \WC_Customer( $user_id );
+				$billing_phone = trim( (string) $customer->get_billing_phone() );
+				$billing_email = trim( (string) $customer->get_billing_email() );
+			} catch ( \Throwable $e ) {
+				$billing_phone = '';
+				$billing_email = '';
+			}
+		}
+
+		ob_start();
+		?>
+		<div class="ad-portal-root ad-unified-section ad-account-shell">
+			<?php $this->render_account_topbar( $user, 'addresses' ); ?>
+
+			<div class="ad-account-workspace">
+				<?php $this->render_account_page_header( 'addresses' ); ?>
+
+				<?php do_action( 'woocommerce_before_edit_account_address_form' ); ?>
+
+				<div class="ad-account-address-grid">
+					<?php foreach ( $addresses as $name => $address_title ) : ?>
+						<?php
+						$address_key    = sanitize_key( (string) $name );
+						$formatted_addr = function_exists( 'wc_get_account_formatted_address' ) ? (string) wc_get_account_formatted_address( $address_key ) : '';
+						$edit_url       = function_exists( 'wc_get_endpoint_url' )
+							? (string) wc_get_endpoint_url( 'edit-address', $address_key )
+							: PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
+						$has_address    = '' !== trim( $formatted_addr );
+						$card_heading   = 'billing' === $address_key
+							? __( 'Alamat Penagihan', 'archondigital-client-portal' )
+							: ( 'shipping' === $address_key ? __( 'Alamat Pengiriman', 'archondigital-client-portal' ) : (string) $address_title );
+						?>
+						<section class="ad-account-card ad-account-card--padded woocommerce-Address" aria-labelledby="ad-addr-title-<?php echo esc_attr( $address_key ); ?>">
+							<header class="ad-account-card__head ad-account-card__head--split woocommerce-Address-title title">
+								<div>
+									<h2 id="ad-addr-title-<?php echo esc_attr( $address_key ); ?>" class="ad-account-card__title">
+										<?php echo esc_html( $card_heading ); ?>
+									</h2>
+									<p class="ad-account-card__sub">
+										<?php
+										echo esc_html(
+											'billing' === $address_key
+												? __( 'Digunakan pada faktur pesanan dan pembayaran checkout.', 'archondigital-client-portal' )
+												: __( 'Digunakan apabila pesanan memerlukan tujuan pengiriman terpisah.', 'archondigital-client-portal' )
+										);
+										?>
+									</p>
+								</div>
+								<a class="ad-overview-btn-secondary edit" href="<?php echo esc_url( $edit_url ); ?>">
+									<?php echo esc_html( $has_address ? __( 'Edit Alamat', 'archondigital-client-portal' ) : __( 'Tambah Alamat', 'archondigital-client-portal' ) ); ?>
+								</a>
+							</header>
+
+							<div class="ad-account-address-box__body">
+								<?php if ( $has_address ) : ?>
+									<address class="ad-account-address-lines"><?php echo wp_kses_post( $formatted_addr ); ?></address>
+									<?php if ( 'billing' === $address_key && ( '' !== $billing_email || '' !== $billing_phone ) ) : ?>
+										<div class="ad-account-address-meta">
+											<?php if ( '' !== $billing_email ) : ?>
+												<span><?php echo esc_html( $billing_email ); ?></span>
+											<?php endif; ?>
+											<?php if ( '' !== $billing_phone ) : ?>
+												<span class="ad-tabular"><?php echo esc_html( $billing_phone ); ?></span>
+											<?php endif; ?>
+										</div>
+									<?php endif; ?>
+								<?php else : ?>
+									<p class="ad-account-address-empty">
+										<?php echo esc_html__( 'Anda belum menyimpan alamat ini.', 'archondigital-client-portal' ); ?>
+									</p>
+								<?php endif; ?>
+							</div>
+							<?php do_action( 'woocommerce_my_account_after_my_address', $address_key ); ?>
+						</section>
+					<?php endforeach; ?>
+				</div>
+
+				<?php do_action( 'woocommerce_after_edit_account_address_form' ); ?>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render Page 9 sub-view: WooCommerce Edit Address form (`edit-address/{billing|shipping}` endpoint).
+	 * Preserves WooCommerce `woocommerce_form_field()`, country/state JS hooks, and `edit_address` nonce.
+	 *
+	 * @param string               $load_address   'billing' | 'shipping'.
+	 * @param array<string, mixed> $address_fields Address fields prepared by WooCommerce.
+	 * @param string               $page_title     Optional page title from WooCommerce.
+	 */
+	public function render_unified_edit_address(
+		\WP_User $user,
+		string $load_address,
+		array $address_fields,
+		string $page_title = ''
+	): string {
+		$user_id = (int) $user->ID;
+		if ( $user_id <= 0 || get_current_user_id() !== $user_id ) {
+			return '';
+		}
+
+		$clean_type = sanitize_key( $load_address );
+		if ( ! in_array( $clean_type, array( 'billing', 'shipping' ), true ) || empty( $address_fields ) ) {
+			return $this->render_unified_addresses( $user );
+		}
+
+		$addresses_url = PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
+		$heading_label = 'billing' === $clean_type
+			? __( 'Edit Alamat Penagihan', 'archondigital-client-portal' )
+			: __( 'Edit Alamat Pengiriman', 'archondigital-client-portal' );
+		$sub_label     = 'billing' === $clean_type
+			? __( 'Lengkapi data penagihan WooCommerce Anda. Perubahan ini akan langsung digunakan pada checkout berikutnya.', 'archondigital-client-portal' )
+			: __( 'Lengkapi data alamat pengiriman WooCommerce Anda.', 'archondigital-client-portal' );
+
+		ob_start();
+		?>
+		<div class="ad-portal-root ad-unified-section ad-account-shell">
+			<?php $this->render_account_topbar( $user, 'edit-address', $heading_label ); ?>
+
+			<div class="ad-account-workspace">
+				<?php $this->render_account_page_header( 'addresses' ); ?>
+
+				<?php do_action( 'woocommerce_before_edit_account_address_form' ); ?>
+
+				<section class="ad-account-card ad-account-card--padded" aria-labelledby="ad-edit-address-heading">
+					<div class="ad-account-card__head ad-account-card__head--split">
+						<div>
+							<h2 id="ad-edit-address-heading" class="ad-account-card__title"><?php echo esc_html( '' !== trim( $page_title ) ? $page_title : $heading_label ); ?></h2>
+							<p class="ad-account-card__sub"><?php echo esc_html( $sub_label ); ?></p>
+						</div>
+						<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $addresses_url ); ?>">
+							<?php echo esc_html__( '← Kembali ke Daftar Alamat', 'archondigital-client-portal' ); ?>
+						</a>
+					</div>
+
+					<form method="post" class="ad-account-wc-address-form" novalidate>
+						<div class="woocommerce-address-fields">
+							<?php do_action( "woocommerce_before_edit_address_form_{$clean_type}" ); ?>
+
+							<div class="woocommerce-address-fields__field-wrapper">
+								<?php
+								foreach ( $address_fields as $key => $field ) {
+									if ( function_exists( 'woocommerce_form_field' ) ) {
+										$default_val = is_array( $field ) && isset( $field['value'] ) ? $field['value'] : '';
+										$current_val = function_exists( 'wc_get_post_data_by_key' )
+											? wc_get_post_data_by_key( $key, $default_val )
+											: $default_val;
+										woocommerce_form_field( $key, $field, $current_val );
+									}
+								}
+								?>
+							</div>
+
+							<?php do_action( "woocommerce_after_edit_address_form_{$clean_type}" ); ?>
+
+							<div class="ad-account-form-actions ad-account-form-actions--between">
+								<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $addresses_url ); ?>">
+									<?php echo esc_html__( 'Batal', 'archondigital-client-portal' ); ?>
+								</a>
+								<button
+									type="submit"
+									class="button ad-overview-btn-primary ad-account-submit-btn"
+									name="save_address"
+									value="<?php echo esc_attr__( 'Simpan Alamat', 'archondigital-client-portal' ); ?>"
+								>
+									<?php echo esc_html__( 'Simpan Alamat', 'archondigital-client-portal' ); ?>
+								</button>
+								<?php wp_nonce_field( 'woocommerce-edit_address', 'woocommerce-edit-address-nonce' ); ?>
+								<input type="hidden" name="action" value="edit_address" />
+							</div>
+						</div>
+					</form>
+				</section>
+
+				<?php do_action( 'woocommerce_after_edit_account_address_form' ); ?>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render shared Stitch topbar for Page 9 (`edit-account` & `edit-address`).
+	 */
+	private function render_account_topbar( \WP_User $user, string $mode, string $sub_label = '' ): void {
+		$user_id      = (int) $user->ID;
+		$unread_total = $this->messages->count_unread_for_client( $user_id ) + $this->notifications->count_unread( $user_id );
+		$initials     = $this->build_user_initials( $user->display_name );
+		$notifs_url   = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
+		$profile_url  = PortalHelpers::get_portal_url( array( 'tab' => 'profile' ) );
+		$address_url  = PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
+		?>
+		<header class="ad-overview-topbar">
+			<div class="ad-order-topbar-left">
+				<?php if ( 'edit-address' === $mode ) : ?>
+					<a class="ad-order-back-link" href="<?php echo esc_url( $address_url ); ?>">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<line x1="19" y1="12" x2="5" y2="12"></line>
+							<polyline points="12 19 5 12 12 5"></polyline>
+						</svg>
+						<span><?php echo esc_html__( 'Kembali ke Daftar Alamat', 'archondigital-client-portal' ); ?></span>
+					</a>
+					<span class="ad-order-topbar-sep" aria-hidden="true"></span>
+				<?php endif; ?>
+
+				<nav class="ad-overview-breadcrumb <?php echo 'edit-address' === $mode ? 'ad-order-detail-breadcrumb' : ''; ?>" aria-label="<?php echo esc_attr__( 'Breadcrumb', 'archondigital-client-portal' ); ?>">
+					<span class="ad-overview-breadcrumb__root"><?php echo esc_html__( 'Portal Pelanggan', 'archondigital-client-portal' ); ?></span>
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<polyline points="9 18 15 12 9 6"></polyline>
+					</svg>
+					<?php if ( 'profile' === $mode ) : ?>
+						<span class="ad-overview-breadcrumb__current"><?php echo esc_html__( 'Profil & Pengaturan Akun', 'archondigital-client-portal' ); ?></span>
+					<?php elseif ( 'addresses' === $mode ) : ?>
+						<a class="ad-overview-breadcrumb__link" href="<?php echo esc_url( $profile_url ); ?>"><?php echo esc_html__( 'Profil & Pengaturan Akun', 'archondigital-client-portal' ); ?></a>
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="9 18 15 12 9 6"></polyline>
+						</svg>
+						<span class="ad-overview-breadcrumb__current"><?php echo esc_html__( 'Alamat', 'archondigital-client-portal' ); ?></span>
+					<?php else : ?>
+						<a class="ad-overview-breadcrumb__link" href="<?php echo esc_url( $profile_url ); ?>"><?php echo esc_html__( 'Profil & Pengaturan Akun', 'archondigital-client-portal' ); ?></a>
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="9 18 15 12 9 6"></polyline>
+						</svg>
+						<span class="ad-overview-breadcrumb__current"><?php echo esc_html( '' !== $sub_label ? $sub_label : __( 'Edit Alamat', 'archondigital-client-portal' ) ); ?></span>
+					<?php endif; ?>
+				</nav>
+			</div>
+
+			<div class="ad-overview-topbar__right">
+				<a
+					class="ad-overview-bell"
+					href="<?php echo esc_url( $notifs_url ); ?>"
+					aria-label="<?php echo esc_attr( sprintf( __( 'Notifikasi belum dibaca: %d', 'archondigital-client-portal' ), $unread_total ) ); ?>"
+				>
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+						<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+					</svg>
+					<?php if ( $unread_total > 0 ) : ?>
+						<span class="ad-overview-bell__dot" aria-hidden="true"></span>
+					<?php endif; ?>
+				</a>
+
+				<div class="ad-overview-topbar__divider" aria-hidden="true"></div>
+
+				<div class="ad-overview-topbar__user">
+					<div class="ad-overview-topbar__avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+					<span class="ad-overview-topbar__email"><?php echo esc_html( $user->user_email ); ?></span>
+				</div>
+			</div>
+		</header>
+		<?php
+	}
+
+	/**
+	 * Render Page 9 page header + segmented sub-navigation (`Profil & Kata Sandi` | `Alamat Penagihan & Pengiriman`).
+	 */
+	private function render_account_page_header( string $active ): void {
+		$profile_url = PortalHelpers::get_portal_url( array( 'tab' => 'profile' ) );
+		$address_url = PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
+		?>
+		<header class="ad-account-header-row">
+			<div class="ad-account-header__text">
+				<h1 class="ad-account-header__title"><?php echo esc_html__( 'Profil & Pengaturan Akun', 'archondigital-client-portal' ); ?></h1>
+				<p class="ad-account-header__desc">
+					<?php echo esc_html__( 'Kelola informasi pribadi, kata sandi, alamat penagihan WooCommerce, dan data bisnis Anda dalam satu tempat.', 'archondigital-client-portal' ); ?>
+				</p>
+			</div>
+
+			<nav class="ad-projects-filters" aria-label="<?php echo esc_attr__( 'Sub-menu Pengaturan Akun', 'archondigital-client-portal' ); ?>">
+				<a
+					class="ad-projects-filter-tab <?php echo 'profile' === $active ? 'is-active' : ''; ?>"
+					href="<?php echo esc_url( $profile_url ); ?>"
+					<?php echo 'profile' === $active ? 'aria-current="page"' : ''; ?>
+				>
+					<?php echo esc_html__( 'Profil & Kata Sandi', 'archondigital-client-portal' ); ?>
+				</a>
+				<a
+					class="ad-projects-filter-tab <?php echo 'addresses' === $active ? 'is-active' : ''; ?>"
+					href="<?php echo esc_url( $address_url ); ?>"
+					<?php echo 'addresses' === $active ? 'aria-current="page"' : ''; ?>
+				>
+					<?php echo esc_html__( 'Alamat Penagihan & Pengiriman', 'archondigital-client-portal' ); ?>
+				</a>
+			</nav>
+		</header>
+		<?php
+	}
+
+	/**
 	 * Map WooCommerce order status slug to Portal status badge modifier.
 	 */
 	public static function get_wc_order_badge_class( string $status_slug ): string {
@@ -6064,7 +6735,7 @@ final class DashboardViews {
 				<h2 class="ad-portal-h2"><?php echo esc_html__( 'Informasi Akun & Kata Sandi', 'archondigital-client-portal' ); ?></h2>
 				<dl class="ad-portal-dl" style="margin-bottom:24px;">
 					<div><dt><?php echo esc_html__( 'Username', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( $user->user_login ); ?></dd></div>
-					<div><dt><?php echo esc_html__( 'Peran Portal', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( current_user_can( Roles::CAP_ADMIN_MANAGE ) ? __( 'Administrator', 'archondigital-client-portal' ) : __( 'ArchonDigital Client', 'archondigital-client-portal' ) ); ?></dd></div>
+					<div><dt><?php echo esc_html__( 'Email Akun', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( $user->user_email ); ?></dd></div>
 					<div><dt><?php echo esc_html__( 'Terdaftar Sejak', 'archondigital-client-portal' ); ?></dt><dd><?php echo esc_html( PortalHelpers::format_date( $user->user_registered ) ); ?></dd></div>
 				</dl>
 
