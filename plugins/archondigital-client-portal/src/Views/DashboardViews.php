@@ -2519,13 +2519,84 @@ final class DashboardViews {
 	}
 
 	/**
-	 * Render Proyek & Progress section inside My Account (`projects` endpoint).
+	 * Render Unified Customer Dashboard Proyek & Progress section (`projects` endpoint).
 	 */
 	public function render_projects_section( \WP_User $user ): string {
+		$user_id       = (int) $user->ID;
+		$unread_total  = $this->messages->count_unread_for_client( $user_id ) + $this->notifications->count_unread( $user_id );
+		$initials      = $this->build_user_initials( $user->display_name );
+		$notifs_url    = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
+		$projects_base = PortalHelpers::get_portal_url( array( 'tab' => 'projects' ) );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only GET project detail selection.
+		$selected_project_id = isset( $_GET['project_id'] ) ? absint( wp_unslash( (string) $_GET['project_id'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Preserves filter tab when returning from detail.
+		$raw_status          = isset( $_GET['ad_prj_status'] ) ? sanitize_key( wp_unslash( (string) $_GET['ad_prj_status'] ) ) : 'all';
+		$back_url            = $this->build_projects_filter_url( $projects_base, array( 'ad_prj_status' => $raw_status ) );
+
 		ob_start();
 		?>
-		<div class="ad-portal-root ad-unified-section">
-			<?php $this->render_projects_tab( (int) $user->ID ); ?>
+		<div class="ad-portal-root ad-unified-section ad-projects-shell">
+			<header class="ad-overview-topbar">
+				<?php if ( $selected_project_id > 0 ) : ?>
+					<div class="ad-order-topbar-left">
+						<a class="ad-order-back-link" href="<?php echo esc_url( $back_url ); ?>">
+							<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<line x1="19" y1="12" x2="5" y2="12"></line>
+								<polyline points="12 19 5 12 12 5"></polyline>
+							</svg>
+							<span><?php echo esc_html__( 'Kembali ke Proyek & Progress', 'archondigital-client-portal' ); ?></span>
+						</a>
+
+						<span class="ad-order-topbar-sep" aria-hidden="true"></span>
+
+						<nav class="ad-overview-breadcrumb ad-order-detail-breadcrumb" aria-label="<?php echo esc_attr__( 'Breadcrumb', 'archondigital-client-portal' ); ?>">
+							<a class="ad-overview-breadcrumb__link" href="<?php echo esc_url( $projects_base ); ?>">
+								<?php echo esc_html__( 'Proyek & Progress', 'archondigital-client-portal' ); ?>
+							</a>
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<polyline points="9 18 15 12 9 6"></polyline>
+							</svg>
+							<span class="ad-overview-breadcrumb__current"><?php echo esc_html__( 'Detail Proyek', 'archondigital-client-portal' ); ?></span>
+						</nav>
+					</div>
+				<?php else : ?>
+					<nav class="ad-overview-breadcrumb" aria-label="<?php echo esc_attr__( 'Breadcrumb', 'archondigital-client-portal' ); ?>">
+						<span class="ad-overview-breadcrumb__root"><?php echo esc_html__( 'Portal Pelanggan', 'archondigital-client-portal' ); ?></span>
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="9 18 15 12 9 6"></polyline>
+						</svg>
+						<span class="ad-overview-breadcrumb__current"><?php echo esc_html__( 'Proyek & Progress', 'archondigital-client-portal' ); ?></span>
+					</nav>
+				<?php endif; ?>
+
+				<div class="ad-overview-topbar__right">
+					<a
+						class="ad-overview-bell"
+						href="<?php echo esc_url( $notifs_url ); ?>"
+						aria-label="<?php echo esc_attr( sprintf( __( 'Notifikasi belum dibaca: %d', 'archondigital-client-portal' ), $unread_total ) ); ?>"
+					>
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+							<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+						</svg>
+						<?php if ( $unread_total > 0 ) : ?>
+							<span class="ad-overview-bell__dot" aria-hidden="true"></span>
+						<?php endif; ?>
+					</a>
+
+					<div class="ad-overview-topbar__divider" aria-hidden="true"></div>
+
+					<div class="ad-overview-topbar__user">
+						<div class="ad-overview-topbar__avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+						<span class="ad-overview-topbar__email"><?php echo esc_html( $user->user_email ); ?></span>
+					</div>
+				</div>
+			</header>
+
+			<div class="ad-projects-workspace">
+				<?php $this->render_projects_tab( $user_id ); ?>
+			</div>
 		</div>
 		<?php
 		return (string) ob_get_clean();
@@ -3012,68 +3083,625 @@ final class DashboardViews {
 	}
 
 	/**
-	 * Projects tab: read-only progress, dates, status, update log.
+	 * Build filtered & paginated URL for Projects & Progress endpoint.
+	 *
+	 * @param string                    $base_url Projects endpoint base URL.
+	 * @param array<string, string|int> $params   Filter/page/detail query params.
+	 */
+	private function build_projects_filter_url( string $base_url, array $params ): string {
+		$query_args = array();
+
+		if ( isset( $params['ad_prj_status'] ) && '' !== (string) $params['ad_prj_status'] && 'all' !== (string) $params['ad_prj_status'] ) {
+			$query_args['ad_prj_status'] = sanitize_key( (string) $params['ad_prj_status'] );
+		}
+		if ( isset( $params['ad_prj_paged'] ) && (int) $params['ad_prj_paged'] > 1 ) {
+			$query_args['ad_prj_paged'] = (int) $params['ad_prj_paged'];
+		}
+		if ( isset( $params['project_id'] ) && (int) $params['project_id'] > 0 ) {
+			$query_args['project_id'] = (int) $params['project_id'];
+		}
+
+		return empty( $query_args ) ? $base_url : add_query_arg( $query_args, $base_url );
+	}
+
+	/**
+	 * Map Client Portal project status slug to Stitch-aligned badge, label, progress bar class, and bucket.
+	 *
+	 * @return array{class: string, label: string, bar: string, bucket: string}
+	 */
+	private function get_project_display_style( string $status ): array {
+		$labels = PortalHelpers::get_project_statuses();
+
+		if ( 'completed' === $status ) {
+			return array(
+				'class'  => 'ad-ov-badge--success',
+				'label'  => __( 'Selesai', 'archondigital-client-portal' ),
+				'bar'    => 'is-completed',
+				'bucket' => 'completed',
+			);
+		}
+
+		if ( 'on_hold' === $status ) {
+			return array(
+				'class'  => 'ad-ov-badge--warning',
+				'label'  => __( 'Ditunda', 'archondigital-client-portal' ),
+				'bar'    => 'is-review',
+				'bucket' => 'on_hold',
+			);
+		}
+
+		if ( 'review' === $status || 'revision' === $status ) {
+			return array(
+				'class'  => 'ad-ov-badge--warning',
+				'label'  => 'revision' === $status
+					? __( 'Revisi', 'archondigital-client-portal' )
+					: __( 'Review', 'archondigital-client-portal' ),
+				'bar'    => 'is-review',
+				'bucket' => 'in_progress',
+			);
+		}
+
+		if ( 'planning' === $status ) {
+			return array(
+				'class'  => 'ad-ov-badge--info',
+				'label'  => __( 'Perencanaan', 'archondigital-client-portal' ),
+				'bar'    => 'is-active',
+				'bucket' => 'in_progress',
+			);
+		}
+
+		if ( 'in_progress' === $status ) {
+			return array(
+				'class'  => 'ad-ov-badge--info',
+				'label'  => __( 'Sedang Dikerjakan', 'archondigital-client-portal' ),
+				'bar'    => 'is-active',
+				'bucket' => 'in_progress',
+			);
+		}
+
+		return array(
+			'class'  => 'ad-ov-badge--neutral',
+			'label'  => $labels[ $status ] ?? $status,
+			'bar'    => 'is-active',
+			'bucket' => 'in_progress',
+		);
+	}
+
+	/**
+	 * Projects tab: Stitch-aligned Projects & Progress grid, status filters, optional pagination,
+	 * empty state, and ownership-verified detail view (`?project_id=`).
 	 */
 	private function render_projects_tab( int $user_id ): void {
-		$items    = $this->projects->get_by_user( $user_id );
-		$statuses = PortalHelpers::get_project_statuses();
+		$projects_base = PortalHelpers::get_portal_url( array( 'tab' => 'projects' ) );
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filter, pagination, and detail state.
+		$selected_project_id = isset( $_GET['project_id'] ) ? absint( wp_unslash( (string) $_GET['project_id'] ) ) : 0;
+		$active_filter       = isset( $_GET['ad_prj_status'] ) ? sanitize_key( wp_unslash( (string) $_GET['ad_prj_status'] ) ) : 'all';
+		$requested_page      = isset( $_GET['ad_prj_paged'] ) ? max( 1, absint( wp_unslash( (string) $_GET['ad_prj_paged'] ) ) ) : 1;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$allowed_filters = array( 'all', 'in_progress', 'completed', 'on_hold' );
+		if ( ! in_array( $active_filter, $allowed_filters, true ) ) {
+			$active_filter = 'all';
+		}
+
+		if ( $selected_project_id > 0 ) {
+			$this->render_single_project_detail( $user_id, $selected_project_id, $projects_base, $active_filter );
+			return;
+		}
+
+		$all_projects = $this->projects->get_by_user( $user_id );
+		$total_count  = count( $all_projects );
+
+		$in_progress_items = array();
+		$on_hold_items     = array();
+		$completed_items   = array();
+
+		foreach ( $all_projects as $prj ) {
+			$style = $this->get_project_display_style( (string) $prj->status );
+			if ( 'completed' === $style['bucket'] ) {
+				$completed_items[] = $prj;
+			} elseif ( 'on_hold' === $style['bucket'] ) {
+				$on_hold_items[] = $prj;
+			} else {
+				$in_progress_items[] = $prj;
+			}
+		}
+
+		$counts = array(
+			'all'         => $total_count,
+			'in_progress' => count( $in_progress_items ),
+			'completed'   => count( $completed_items ),
+			'on_hold'     => count( $on_hold_items ),
+		);
+
+		if ( 'in_progress' === $active_filter ) {
+			$filtered_projects = $in_progress_items;
+		} elseif ( 'completed' === $active_filter ) {
+			$filtered_projects = $completed_items;
+		} elseif ( 'on_hold' === $active_filter ) {
+			$filtered_projects = $on_hold_items;
+		} else {
+			$filtered_projects = $all_projects;
+		}
+
+		$per_page       = 12;
+		$total_filtered = count( $filtered_projects );
+		$needs_paging   = $total_filtered > $per_page;
+		$total_pages    = $needs_paging ? (int) ceil( $total_filtered / $per_page ) : 1;
+		$safe_page      = min( $requested_page, $total_pages );
+		$offset         = ( $safe_page - 1 ) * $per_page;
+		$paged_projects = $needs_paging ? array_slice( $filtered_projects, $offset, $per_page ) : $filtered_projects;
+		$range_start    = $total_filtered > 0 ? $offset + 1 : 0;
+		$range_end      = $total_filtered > 0 ? min( $total_filtered, $offset + count( $paged_projects ) ) : 0;
+
+		$filter_tabs = array(
+			'all'         => sprintf( __( 'Semua (%d)', 'archondigital-client-portal' ), $counts['all'] ),
+			'in_progress' => sprintf( __( 'Sedang Berjalan (%d)', 'archondigital-client-portal' ), $counts['in_progress'] ),
+			'completed'   => sprintf( __( 'Selesai (%d)', 'archondigital-client-portal' ), $counts['completed'] ),
+			'on_hold'     => sprintf( __( 'Ditunda (%d)', 'archondigital-client-portal' ), $counts['on_hold'] ),
+		);
 		?>
-		<div class="ad-portal-card ad-portal-card--padded">
-			<h2 class="ad-portal-h2"><?php echo esc_html__( 'Proyek & Progress Anda', 'archondigital-client-portal' ); ?></h2>
-			<?php if ( empty( $items ) ) : ?>
-				<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada proyek aktif atau selesai pada akun Anda. Proyek akan muncul setelah permintaan layanan disetujui dan dikonversi menjadi proyek oleh admin.', 'archondigital-client-portal' ); ?></p>
-			<?php else : ?>
-				<div style="display:flex;flex-direction:column;gap:20px;">
-					<?php foreach ( $items as $prj ) : ?>
-						<?php $updates = $this->projects->get_updates( (int) $prj->id ); ?>
-						<article id="project-<?php echo esc_attr( (string) (int) $prj->id ); ?>" class="ad-portal-subcard">
-							<div class="ad-portal-card-head">
-								<div>
-									<span class="ad-mono-meta"><?php echo esc_html( $prj->project_code ); ?></span>
-									<h3 class="ad-portal-h3" style="margin-top:4px;"><?php echo esc_html( $prj->name ); ?></h3>
-								</div>
-								<span class="ad-portal-badge <?php echo esc_attr( PortalHelpers::get_status_badge_class( $prj->status ) ); ?>">
-									<?php echo esc_html( $statuses[ $prj->status ] ?? $prj->status ); ?>
-								</span>
-							</div>
+		<header class="ad-projects-header-row">
+			<div class="ad-projects-header__text">
+				<h1 class="ad-projects-header__title"><?php echo esc_html__( 'Proyek & Progress', 'archondigital-client-portal' ); ?></h1>
+				<p class="ad-projects-header__desc">
+					<?php echo esc_html__( 'Pantau tahapan pengerjaan website, milestone, dan aktivitas terbaru dari tim ArchonDigital.', 'archondigital-client-portal' ); ?>
+				</p>
+			</div>
 
-							<p><?php echo esc_html( $prj->description ); ?></p>
+			<?php if ( $total_count > 0 ) : ?>
+				<nav class="ad-projects-filters" aria-label="<?php echo esc_attr__( 'Filter status proyek', 'archondigital-client-portal' ); ?>">
+					<?php foreach ( $filter_tabs as $filter_key => $filter_label ) : ?>
+						<?php
+						$is_active  = ( $active_filter === $filter_key );
+						$filter_url = $this->build_projects_filter_url(
+							$projects_base,
+							array( 'ad_prj_status' => $filter_key )
+						);
+						?>
+						<a
+							class="ad-projects-filter-tab <?php echo $is_active ? 'is-active' : ''; ?>"
+							href="<?php echo esc_url( $filter_url ); ?>"
+							<?php echo $is_active ? 'aria-current="true"' : ''; ?>
+						>
+							<?php echo esc_html( $filter_label ); ?>
+						</a>
+					<?php endforeach; ?>
+				</nav>
+			<?php endif; ?>
+		</header>
 
-							<div class="ad-portal-meta-row">
-								<span><strong><?php echo esc_html__( 'Mulai:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( PortalHelpers::format_date( $prj->start_date, false ) ); ?></span>
-								<span><strong><?php echo esc_html__( 'Target Selesai:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( PortalHelpers::format_date( $prj->target_date, false ) ); ?></span>
-								<span class="ad-tabular"><strong><?php echo esc_html__( 'Progres:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( (string) (int) $prj->progress ); ?>%</span>
-							</div>
+		<?php if ( 0 === $total_count ) : ?>
+			<section class="ad-projects-empty-card" aria-label="<?php echo esc_attr__( 'Belum Ada Proyek', 'archondigital-client-portal' ); ?>">
+				<div class="ad-orders-empty__icon" aria-hidden="true">
+					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+				</div>
+				<h2 class="ad-orders-empty__title"><?php echo esc_html__( 'Belum Ada Proyek', 'archondigital-client-portal' ); ?></h2>
+				<p class="ad-orders-empty__desc">
+					<?php echo esc_html__( 'Belum ada proyek aktif atau selesai pada akun Anda. Proyek akan tampil di sini setelah Client Brief atau permintaan layanan Anda disetujui dan dimulai oleh tim ArchonDigital.', 'archondigital-client-portal' ); ?>
+				</p>
+				<a class="ad-overview-btn-primary" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs' ) ) ); ?>">
+					<?php echo esc_html__( '+ Ajukan Brief Baru', 'archondigital-client-portal' ); ?>
+				</a>
+			</section>
+		<?php elseif ( empty( $paged_projects ) ) : ?>
+			<section class="ad-projects-empty-card" aria-label="<?php echo esc_attr__( 'Tidak Ada Proyek yang Cocok', 'archondigital-client-portal' ); ?>">
+				<div class="ad-orders-empty__icon" aria-hidden="true">
+					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+				</div>
+				<h2 class="ad-orders-empty__title"><?php echo esc_html__( 'Tidak Ada Proyek pada Status Ini', 'archondigital-client-portal' ); ?></h2>
+				<p class="ad-orders-empty__desc">
+					<?php echo esc_html__( 'Tidak ditemukan proyek yang sesuai dengan filter status yang sedang dipilih.', 'archondigital-client-portal' ); ?>
+				</p>
+				<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $projects_base ); ?>">
+					<?php echo esc_html__( 'Tampilkan Semua Proyek', 'archondigital-client-portal' ); ?>
+				</a>
+			</section>
+		<?php elseif ( 'all' === $active_filter && ! $needs_paging ) : ?>
+			<?php if ( ! empty( $in_progress_items ) ) : ?>
+				<section class="ad-projects-section-group" aria-labelledby="ad-projects-active-heading">
+					<h2 id="ad-projects-active-heading" class="ad-projects-section-title"><?php echo esc_html__( 'Proyek Aktif', 'archondigital-client-portal' ); ?></h2>
+					<div class="ad-projects-grid">
+						<?php foreach ( $in_progress_items as $prj ) : ?>
+							<?php $this->render_project_card( $prj, $projects_base, $active_filter ); ?>
+						<?php endforeach; ?>
+					</div>
+				</section>
+			<?php endif; ?>
 
-							<div class="ad-portal-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( (string) (int) $prj->progress ); ?>" aria-valuemin="0" aria-valuemax="100">
-								<div class="ad-portal-progress__bar" style="width:<?php echo esc_attr( (string) max( 0, min( 100, (int) $prj->progress ) ) ); ?>%;"></div>
-							</div>
+			<?php if ( ! empty( $on_hold_items ) ) : ?>
+				<section class="ad-projects-section-group" aria-labelledby="ad-projects-hold-heading">
+					<h2 id="ad-projects-hold-heading" class="ad-projects-section-title"><?php echo esc_html__( 'Proyek Ditunda', 'archondigital-client-portal' ); ?></h2>
+					<div class="ad-projects-grid">
+						<?php foreach ( $on_hold_items as $prj ) : ?>
+							<?php $this->render_project_card( $prj, $projects_base, $active_filter ); ?>
+						<?php endforeach; ?>
+					</div>
+				</section>
+			<?php endif; ?>
 
-							<?php if ( '' !== trim( (string) $prj->staging_url ) ) : ?>
-								<p style="margin-top:10px;"><a href="<?php echo esc_url( $prj->staging_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'Buka Tautan Staging / Pratinjau ↗', 'archondigital-client-portal' ); ?></a></p>
-							<?php endif; ?>
-
-							<?php if ( ! empty( $updates ) ) : ?>
-								<div style="margin-top:16px;">
-									<h4 class="ad-portal-h4"><?php echo esc_html__( 'Catatan Pembaruan Proyek', 'archondigital-client-portal' ); ?></h4>
-									<ul class="ad-portal-list">
-										<?php foreach ( $updates as $upd ) : ?>
-											<li>
-												<span class="ad-portal-muted"><?php echo esc_html( PortalHelpers::format_date( $upd->created_at ) ); ?> · <?php echo esc_html( ( $statuses[ $upd->status ] ?? $upd->status ) . ' (' . (int) $upd->progress . '%)' ); ?></span>
-												<div><?php echo esc_html( $upd->note ); ?></div>
-											</li>
-										<?php endforeach; ?>
-									</ul>
-								</div>
-							<?php endif; ?>
-
-							<div class="ad-portal-actions" style="margin-top:14px;">
-								<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'messages', 'context_type' => 'project', 'context_id' => (int) $prj->id ) ) ); ?>"><?php echo esc_html__( 'Diskusikan Proyek', 'archondigital-client-portal' ); ?></a>
-							</div>
-						</article>
+			<?php if ( ! empty( $completed_items ) ) : ?>
+				<section class="ad-projects-section-group" aria-labelledby="ad-projects-completed-heading">
+					<h2 id="ad-projects-completed-heading" class="ad-projects-section-title"><?php echo esc_html__( 'Proyek Selesai', 'archondigital-client-portal' ); ?></h2>
+					<div class="ad-projects-grid">
+						<?php foreach ( $completed_items as $prj ) : ?>
+							<?php $this->render_project_card( $prj, $projects_base, $active_filter ); ?>
+						<?php endforeach; ?>
+					</div>
+				</section>
+			<?php endif; ?>
+		<?php else : ?>
+			<section class="ad-projects-section-group" aria-label="<?php echo esc_attr__( 'Daftar Proyek', 'archondigital-client-portal' ); ?>">
+				<div class="ad-projects-grid">
+					<?php foreach ( $paged_projects as $prj ) : ?>
+						<?php $this->render_project_card( $prj, $projects_base, $active_filter ); ?>
 					<?php endforeach; ?>
 				</div>
+			</section>
+
+			<?php if ( $needs_paging ) : ?>
+				<footer class="ad-projects-pagination-card" aria-label="<?php echo esc_attr__( 'Navigasi halaman proyek', 'archondigital-client-portal' ); ?>">
+					<p class="ad-orders-pagination__info ad-tabular">
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: 1: first item, 2: last item, 3: total items */
+								__( 'Menampilkan %1$d–%2$d dari %3$d proyek', 'archondigital-client-portal' ),
+								$range_start,
+								$range_end,
+								$total_filtered
+							)
+						);
+						?>
+					</p>
+					<div class="ad-orders-pagination__controls">
+						<?php if ( $safe_page > 1 ) : ?>
+							<a
+								class="ad-orders-page-btn"
+								href="<?php echo esc_url( $this->build_projects_filter_url( $projects_base, array( 'ad_prj_status' => $active_filter, 'ad_prj_paged' => $safe_page - 1 ) ) ); ?>"
+							>
+								<?php echo esc_html__( 'Sebelumnya', 'archondigital-client-portal' ); ?>
+							</a>
+						<?php else : ?>
+							<span class="ad-orders-page-btn is-disabled" aria-disabled="true"><?php echo esc_html__( 'Sebelumnya', 'archondigital-client-portal' ); ?></span>
+						<?php endif; ?>
+
+						<?php for ( $p = 1; $p <= $total_pages; $p++ ) : ?>
+							<?php if ( $p === $safe_page ) : ?>
+								<span class="ad-orders-page-num is-active ad-tabular" aria-current="page"><?php echo esc_html( (string) $p ); ?></span>
+							<?php else : ?>
+								<a
+									class="ad-orders-page-num ad-tabular"
+									href="<?php echo esc_url( $this->build_projects_filter_url( $projects_base, array( 'ad_prj_status' => $active_filter, 'ad_prj_paged' => $p ) ) ); ?>"
+								>
+									<?php echo esc_html( (string) $p ); ?>
+								</a>
+							<?php endif; ?>
+						<?php endfor; ?>
+
+						<?php if ( $safe_page < $total_pages ) : ?>
+							<a
+								class="ad-orders-page-btn"
+								href="<?php echo esc_url( $this->build_projects_filter_url( $projects_base, array( 'ad_prj_status' => $active_filter, 'ad_prj_paged' => $safe_page + 1 ) ) ); ?>"
+							>
+								<?php echo esc_html__( 'Berikutnya', 'archondigital-client-portal' ); ?>
+							</a>
+						<?php else : ?>
+							<span class="ad-orders-page-btn is-disabled" aria-disabled="true"><?php echo esc_html__( 'Berikutnya', 'archondigital-client-portal' ); ?></span>
+						<?php endif; ?>
+					</div>
+				</footer>
 			<?php endif; ?>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Render a single Stitch-aligned project card from actual Client Portal project data.
+	 */
+	private function render_project_card( object $prj, string $projects_base, string $active_filter ): void {
+		$project_id   = (int) $prj->id;
+		$project_code = trim( (string) ( $prj->project_code ?? '' ) );
+		$status_slug  = (string) ( $prj->status ?? 'planning' );
+		$style        = $this->get_project_display_style( $status_slug );
+		$pct          = max( 0, min( 100, (int) $prj->progress ) );
+		$start_label  = PortalHelpers::format_date( $prj->start_date ?? null, false );
+		$target_label = PortalHelpers::format_date( $prj->target_date ?? null, false );
+		$updated_lbl  = PortalHelpers::format_date( $prj->updated_at ?? null, false );
+		$desc_raw     = trim( (string) ( $prj->description ?? '' ) );
+		$updates      = $this->projects->get_updates( $project_id );
+		$latest_note  = ( ! empty( $updates ) && '' !== trim( (string) $updates[0]->note ) )
+			? trim( (string) $updates[0]->note )
+			: '';
+		$detail_url   = $this->build_projects_filter_url(
+			$projects_base,
+			array(
+				'ad_prj_status' => $active_filter,
+				'project_id'    => $project_id,
+			)
+		);
+		$is_completed = ( 'completed' === $style['bucket'] );
+		?>
+		<article id="project-<?php echo esc_attr( (string) $project_id ); ?>" class="ad-project-card">
+			<div class="ad-project-card__top">
+				<header class="ad-project-card__head">
+					<div class="ad-project-card__titles">
+						<?php if ( '' !== $project_code ) : ?>
+							<span class="ad-project-card__code ad-tabular"><?php echo esc_html( $project_code ); ?></span>
+						<?php endif; ?>
+						<h3 class="ad-project-card__title"><?php echo esc_html( (string) $prj->name ); ?></h3>
+					</div>
+					<span class="ad-ov-badge <?php echo esc_attr( $style['class'] ); ?> ad-project-card__badge">
+						<?php echo esc_html( $style['label'] ); ?>
+					</span>
+				</header>
+
+				<?php if ( '—' !== $start_label || '—' !== $target_label ) : ?>
+					<div class="ad-project-card__dates ad-tabular">
+						<?php if ( '—' !== $start_label ) : ?>
+							<span class="ad-project-card__date-item">
+								<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+								<span><?php echo esc_html( sprintf( __( 'Mulai: %s', 'archondigital-client-portal' ), $start_label ) ); ?></span>
+							</span>
+						<?php endif; ?>
+						<?php if ( '—' !== $target_label ) : ?>
+							<span class="ad-project-card__date-item">
+								<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+								<span><?php echo esc_html( sprintf( __( 'Target: %s', 'archondigital-client-portal' ), $target_label ) ); ?></span>
+							</span>
+						<?php endif; ?>
+					</div>
+				<?php endif; ?>
+
+				<div class="ad-project-card__progress">
+					<div class="ad-project-card__progress-row">
+						<span class="ad-project-card__progress-label"><?php echo esc_html__( 'Progress Pengerjaan', 'archondigital-client-portal' ); ?></span>
+						<strong class="ad-project-card__progress-val ad-tabular <?php echo $is_completed ? 'is-completed' : ''; ?>">
+							<?php echo esc_html( (string) $pct ); ?>%
+						</strong>
+					</div>
+					<div
+						class="ad-overview-progress"
+						role="progressbar"
+						aria-label="<?php echo esc_attr( sprintf( __( 'Progress %s', 'archondigital-client-portal' ), (string) $prj->name ) ); ?>"
+						aria-valuenow="<?php echo esc_attr( (string) $pct ); ?>"
+						aria-valuemin="0"
+						aria-valuemax="100"
+					>
+						<div class="ad-overview-progress__bar <?php echo esc_attr( $style['bar'] ); ?>" style="width:<?php echo esc_attr( (string) $pct ); ?>%;"></div>
+					</div>
+				</div>
+
+				<?php if ( '' !== $desc_raw ) : ?>
+					<p class="ad-project-card__summary">
+						<?php echo esc_html( wp_trim_words( $desc_raw, 22 ) ); ?>
+					</p>
+				<?php endif; ?>
+
+				<?php if ( '' !== $latest_note ) : ?>
+					<p class="ad-project-card__activity">
+						<?php echo esc_html( sprintf( __( 'Aktivitas terbaru: %s', 'archondigital-client-portal' ), wp_trim_words( $latest_note, 16 ) ) ); ?>
+					</p>
+				<?php endif; ?>
+			</div>
+
+			<footer class="ad-project-card__foot">
+				<span class="ad-project-card__updated ad-tabular">
+					<?php
+					if ( $is_completed && '—' !== $updated_lbl ) {
+						echo esc_html( sprintf( __( 'Selesai: %s', 'archondigital-client-portal' ), $updated_lbl ) );
+					} elseif ( '—' !== $updated_lbl ) {
+						echo esc_html( sprintf( __( 'Diperbarui: %s', 'archondigital-client-portal' ), $updated_lbl ) );
+					} else {
+						echo esc_html__( 'Menunggu pembaruan', 'archondigital-client-portal' );
+					}
+					?>
+				</span>
+				<a
+					class="<?php echo $is_completed ? 'ad-project-card__cta-secondary' : 'ad-project-card__cta-primary'; ?>"
+					href="<?php echo esc_url( $detail_url ); ?>"
+				>
+					<span><?php echo esc_html__( 'Lihat Detail', 'archondigital-client-portal' ); ?></span>
+					<?php if ( ! $is_completed ) : ?>
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<line x1="5" y1="12" x2="19" y2="12"></line>
+							<polyline points="12 5 19 12 12 19"></polyline>
+						</svg>
+					<?php endif; ?>
+				</a>
+			</footer>
+		</article>
+		<?php
+	}
+
+	/**
+	 * Render ownership-verified project detail view (`?project_id=<id>`) on the `projects` endpoint.
+	 */
+	private function render_single_project_detail( int $user_id, int $project_id, string $projects_base, string $active_filter ): void {
+		$prj      = $this->projects->find_for_user( $project_id, $user_id );
+		$back_url = $this->build_projects_filter_url( $projects_base, array( 'ad_prj_status' => $active_filter ) );
+
+		if ( null === $prj ) {
+			?>
+			<section class="ad-projects-empty-card" aria-label="<?php echo esc_attr__( 'Proyek Tidak Ditemukan', 'archondigital-client-portal' ); ?>">
+				<div class="ad-orders-empty__icon" aria-hidden="true">
+					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+				</div>
+				<h1 class="ad-orders-empty__title"><?php echo esc_html__( 'Proyek Tidak Ditemukan', 'archondigital-client-portal' ); ?></h1>
+				<p class="ad-orders-empty__desc">
+					<?php echo esc_html__( 'Proyek yang Anda minta tidak tersedia atau tidak termasuk dalam akun pelanggan Anda.', 'archondigital-client-portal' ); ?>
+				</p>
+				<a class="ad-overview-btn-primary" href="<?php echo esc_url( $back_url ); ?>">
+					<?php echo esc_html__( 'Kembali ke Proyek & Progress', 'archondigital-client-portal' ); ?>
+				</a>
+			</section>
+			<?php
+			return;
+		}
+
+		$style        = $this->get_project_display_style( (string) $prj->status );
+		$pct          = max( 0, min( 100, (int) $prj->progress ) );
+		$project_code = trim( (string) ( $prj->project_code ?? '' ) );
+		$desc_raw     = trim( (string) ( $prj->description ?? '' ) );
+		$start_label  = PortalHelpers::format_date( $prj->start_date ?? null, false );
+		$target_label = PortalHelpers::format_date( $prj->target_date ?? null, false );
+		$updated_lbl  = PortalHelpers::format_date( $prj->updated_at ?? null, true );
+		$staging_url  = PortalHelpers::sanitize_http_url( (string) ( $prj->staging_url ?? '' ) );
+		$updates      = $this->projects->get_updates( (int) $prj->id );
+		$discuss_url  = PortalHelpers::get_portal_url(
+			array(
+				'tab'          => 'messages',
+				'context_type' => 'project',
+				'context_id'   => (int) $prj->id,
+			)
+		);
+		$statuses     = PortalHelpers::get_project_statuses();
+		?>
+		<!-- Project Header Banner -->
+		<section class="ad-order-card ad-order-header" aria-labelledby="ad-project-detail-heading">
+			<div class="ad-order-header__main">
+				<?php if ( '' !== $project_code ) : ?>
+					<p class="ad-order-header__eyebrow ad-tabular"><?php echo esc_html( $project_code ); ?></p>
+				<?php endif; ?>
+				<div class="ad-order-header__title-row">
+					<h1 id="ad-project-detail-heading" class="ad-order-header__title"><?php echo esc_html( (string) $prj->name ); ?></h1>
+					<span class="ad-ov-badge <?php echo esc_attr( $style['class'] ); ?>">
+						<?php echo esc_html( $style['label'] ); ?>
+					</span>
+				</div>
+				<p class="ad-order-header__meta ad-tabular">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %s: last updated timestamp */
+							__( 'Terakhir diperbarui: %s', 'archondigital-client-portal' ),
+							$updated_lbl
+						)
+					);
+					?>
+				</p>
+			</div>
+
+			<div class="ad-order-header__actions">
+				<?php if ( '' !== $staging_url ) : ?>
+					<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $staging_url ); ?>" target="_blank" rel="noopener noreferrer">
+						<span><?php echo esc_html__( 'Buka Staging', 'archondigital-client-portal' ); ?></span>
+						<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+					</a>
+				<?php endif; ?>
+				<a class="ad-overview-btn-primary" href="<?php echo esc_url( $discuss_url ); ?>">
+					<?php echo esc_html__( 'Diskusikan Proyek', 'archondigital-client-portal' ); ?>
+				</a>
+			</div>
+		</section>
+
+		<div class="ad-order-detail-grid">
+			<div class="ad-order-detail-col ad-order-detail-col--primary">
+				<!-- Progress & Description -->
+				<section class="ad-order-card ad-project-detail-overview" aria-labelledby="ad-project-progress-heading">
+					<div class="ad-order-card__head">
+						<h2 id="ad-project-progress-heading" class="ad-order-card__title"><?php echo esc_html__( 'Progress & Deskripsi Proyek', 'archondigital-client-portal' ); ?></h2>
+					</div>
+					<div class="ad-project-detail-overview__body">
+						<div class="ad-project-card__progress">
+							<div class="ad-project-card__progress-row">
+								<span class="ad-project-card__progress-label"><?php echo esc_html__( 'Progress Pengerjaan', 'archondigital-client-portal' ); ?></span>
+								<strong class="ad-project-card__progress-val ad-tabular <?php echo 'completed' === $style['bucket'] ? 'is-completed' : ''; ?>">
+									<?php echo esc_html( (string) $pct ); ?>%
+								</strong>
+							</div>
+							<div
+								class="ad-overview-progress"
+								role="progressbar"
+								aria-valuenow="<?php echo esc_attr( (string) $pct ); ?>"
+								aria-valuemin="0"
+								aria-valuemax="100"
+							>
+								<div class="ad-overview-progress__bar <?php echo esc_attr( $style['bar'] ); ?>" style="width:<?php echo esc_attr( (string) $pct ); ?>%;"></div>
+							</div>
+						</div>
+
+						<?php if ( '' !== $desc_raw ) : ?>
+							<div class="ad-project-detail-desc">
+								<?php echo wp_kses_post( wpautop( esc_html( $desc_raw ) ) ); ?>
+							</div>
+						<?php endif; ?>
+					</div>
+				</section>
+
+				<!-- Chronological Project Updates -->
+				<section class="ad-order-card" aria-labelledby="ad-project-updates-heading">
+					<div class="ad-order-card__head">
+						<h2 id="ad-project-updates-heading" class="ad-order-card__title"><?php echo esc_html__( 'Catatan Pembaruan Proyek', 'archondigital-client-portal' ); ?></h2>
+					</div>
+					<?php if ( empty( $updates ) ) : ?>
+						<div class="ad-project-detail-overview__body">
+							<p class="ad-portal-muted" style="margin:0;"><?php echo esc_html__( 'Belum ada catatan pembaruan milestone yang ditambahkan untuk proyek ini.', 'archondigital-client-portal' ); ?></p>
+						</div>
+					<?php else : ?>
+						<ol class="ad-order-timeline">
+							<?php foreach ( $updates as $upd ) : ?>
+								<?php
+								$upd_style = $this->get_project_display_style( (string) $upd->status );
+								$dot_tone  = 'completed' === $upd_style['bucket'] ? 'success' : ( 'in_progress' === $upd_style['bucket'] ? 'info' : 'neutral' );
+								$upd_label = $statuses[ $upd->status ] ?? $upd_style['label'];
+								?>
+								<li class="ad-order-timeline__item">
+									<span class="ad-order-timeline__dot ad-order-timeline__dot--<?php echo esc_attr( $dot_tone ); ?>" aria-hidden="true"></span>
+									<div class="ad-order-timeline__content">
+										<div class="ad-order-timeline__top">
+											<p class="ad-order-timeline__title ad-tabular">
+												<?php echo esc_html( sprintf( '%s (%d%%)', $upd_label, max( 0, min( 100, (int) $upd->progress ) ) ) ); ?>
+											</p>
+											<span class="ad-order-timeline__time ad-tabular">
+												<?php echo esc_html( PortalHelpers::format_date( (string) $upd->created_at ) ); ?>
+											</span>
+										</div>
+										<?php if ( '' !== trim( (string) $upd->note ) ) : ?>
+											<p class="ad-order-timeline__desc"><?php echo esc_html( (string) $upd->note ); ?></p>
+										<?php endif; ?>
+									</div>
+								</li>
+							<?php endforeach; ?>
+						</ol>
+					<?php endif; ?>
+				</section>
+			</div>
+
+			<aside class="ad-order-detail-col ad-order-detail-col--secondary" aria-label="<?php echo esc_attr__( 'Ringkasan Jadwal Proyek', 'archondigital-client-portal' ); ?>">
+				<section class="ad-order-card ad-order-side-card">
+					<h2 class="ad-order-side-card__title"><?php echo esc_html__( 'Informasi Proyek', 'archondigital-client-portal' ); ?></h2>
+					<dl class="ad-order-meta-dl">
+						<?php if ( '' !== $project_code ) : ?>
+							<div class="ad-order-meta-dl__row">
+								<dt><?php echo esc_html__( 'Kode Proyek', 'archondigital-client-portal' ); ?></dt>
+								<dd class="ad-order-meta-dl__val--strong ad-tabular"><?php echo esc_html( $project_code ); ?></dd>
+							</div>
+						<?php endif; ?>
+						<div class="ad-order-meta-dl__row">
+							<dt><?php echo esc_html__( 'Status', 'archondigital-client-portal' ); ?></dt>
+							<dd><?php echo esc_html( $style['label'] ); ?></dd>
+						</div>
+						<div class="ad-order-meta-dl__row">
+							<dt><?php echo esc_html__( 'Progress', 'archondigital-client-portal' ); ?></dt>
+							<dd class="ad-order-meta-dl__val--strong ad-tabular"><?php echo esc_html( (string) $pct ); ?>%</dd>
+						</div>
+						<div class="ad-order-meta-dl__row">
+							<dt><?php echo esc_html__( 'Tanggal Mulai', 'archondigital-client-portal' ); ?></dt>
+							<dd class="ad-tabular"><?php echo esc_html( $start_label ); ?></dd>
+						</div>
+						<div class="ad-order-meta-dl__row">
+							<dt><?php echo esc_html__( 'Target Selesai', 'archondigital-client-portal' ); ?></dt>
+							<dd class="ad-tabular"><?php echo esc_html( $target_label ); ?></dd>
+						</div>
+						<div class="ad-order-meta-dl__row">
+							<dt><?php echo esc_html__( 'Pembaruan Terakhir', 'archondigital-client-portal' ); ?></dt>
+							<dd class="ad-tabular"><?php echo esc_html( $updated_lbl ); ?></dd>
+						</div>
+					</dl>
+				</section>
+			</aside>
 		</div>
 		<?php
 	}

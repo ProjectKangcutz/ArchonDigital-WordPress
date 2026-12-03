@@ -3586,6 +3586,405 @@ body.ad-client-dashboard .ad-portal-section {
 	color: #516071;
 }
 
+/* ==========================================================================
+   Projects & Progress View (projects endpoint) — Stitch Reference Aligned
+   ========================================================================== */
+
+.ad-projects-shell {
+	--adp-border: #e5eaf0;
+	--adp-surface: #f5f7fa;
+	--adp-slate: #516071;
+	--adp-muted: #516071;
+	color: #172b40;
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.ad-projects-workspace {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 20px 16px 32px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+@media (min-width: 768px) {
+	.ad-projects-workspace {
+		padding: 24px;
+		gap: 24px;
+	}
+}
+
+@media (min-width: 1024px) {
+	.ad-projects-workspace {
+		padding: 32px;
+		gap: 24px;
+	}
+}
+
+/* Header & Filter Tabs Row */
+.ad-projects-header-row {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+
+@media (min-width: 900px) {
+	.ad-projects-header-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 20px;
+	}
+}
+
+.ad-projects-header__text {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ad-projects-header__title {
+	margin: 0;
+	font-family: var(--adp-font-heading);
+	font-size: clamp(1.375rem, 2.1vw, 1.75rem);
+	font-weight: 700;
+	line-height: 1.28;
+	letter-spacing: -0.5px;
+	color: #172b40;
+}
+
+.ad-projects-header__desc {
+	margin: 4px 0 0;
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: #516071;
+}
+
+.ad-projects-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+}
+
+.ad-projects-filter-tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 38px;
+	padding: 8px 14px;
+	border-radius: 8px;
+	border: 1px solid #e5eaf0;
+	background-color: #ffffff;
+	font-family: var(--adp-font-body);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.33;
+	color: #516071;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+
+.ad-projects-filter-tab:hover:not(.is-active) {
+	background-color: #f5f7fa;
+	color: #172b40;
+}
+
+.ad-projects-filter-tab.is-active {
+	background-color: #10243b;
+	border-color: #10243b;
+	color: #ffffff;
+	font-family: var(--adp-font-heading);
+}
+
+.ad-projects-filter-tab:focus-visible {
+	outline: 2px solid #29d5e8;
+	outline-offset: 2px;
+}
+
+/* Section Groups & Two-Column Project Grid */
+.ad-projects-section-group {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+
+.ad-projects-section-title {
+	margin: 0;
+	font-family: var(--adp-font-heading);
+	font-size: 1.125rem;
+	font-weight: 600;
+	line-height: 1.44;
+	letter-spacing: -0.15px;
+	color: #172b40;
+}
+
+.ad-projects-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 20px;
+	align-items: stretch;
+	min-width: 0;
+}
+
+@media (min-width: 768px) {
+	.ad-projects-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 24px;
+	}
+}
+
+/* Stitch Project Card */
+.ad-project-card {
+	background-color: #ffffff;
+	border: 1px solid #e5eaf0;
+	border-radius: 12px;
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 20px;
+	height: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+	.ad-project-card {
+		padding: 24px;
+	}
+}
+
+.ad-project-card__top {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+
+.ad-project-card__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	min-width: 0;
+}
+
+.ad-project-card__titles {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ad-project-card__code {
+	display: block;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.33;
+	letter-spacing: 0.2px;
+	color: #516071;
+}
+
+.ad-project-card__title {
+	margin: 2px 0 0;
+	font-family: var(--adp-font-heading);
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.45;
+	color: #172b40;
+	word-break: break-word;
+}
+
+.ad-project-card__badge {
+	flex-shrink: 0;
+}
+
+.ad-project-card__dates {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	font-size: 0.8125rem;
+	line-height: 1.38;
+	color: #516071;
+}
+
+.ad-project-card__date-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.ad-project-card__progress {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.ad-project-card__progress-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 0.8125rem;
+	line-height: 1.38;
+}
+
+.ad-project-card__progress-label {
+	color: #516071;
+}
+
+.ad-project-card__progress-val {
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: #172b40;
+}
+
+.ad-project-card__progress-val.is-completed {
+	color: #003921;
+}
+
+.ad-project-card__summary,
+.ad-project-card__activity {
+	margin: 0;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: #516071;
+	word-break: break-word;
+}
+
+.ad-project-card__foot {
+	padding-top: 16px;
+	border-top: 1px solid #e5eaf0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.ad-project-card__updated {
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.33;
+	color: #516071;
+}
+
+.ad-project-card__cta-primary,
+.ad-project-card__cta-secondary {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 38px;
+	padding: 8px 14px;
+	border-radius: 8px;
+	font-family: var(--adp-font-heading);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.33;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+
+.ad-project-card__cta-primary {
+	background-color: #10243b;
+	border: 1px solid #10243b;
+	color: #ffffff;
+}
+
+.ad-project-card__cta-primary:hover {
+	background-color: #1e3149;
+	border-color: #1e3149;
+	color: #ffffff;
+}
+
+.ad-project-card__cta-secondary {
+	background-color: #ffffff;
+	border: 1px solid #e5eaf0;
+	color: #172b40;
+}
+
+.ad-project-card__cta-secondary:hover {
+	background-color: #f5f7fa;
+	color: #172b40;
+}
+
+@media (max-width: 767px) {
+	.ad-projects-filter-tab,
+	.ad-project-card__cta-primary,
+	.ad-project-card__cta-secondary {
+		min-height: 44px;
+		padding: 10px 14px;
+	}
+}
+
+/* Empty State & Optional Pagination Card */
+.ad-projects-empty-card {
+	background-color: #ffffff;
+	border: 1px solid #e5eaf0;
+	border-radius: 12px;
+	padding: 48px 24px;
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+
+.ad-projects-pagination-card {
+	background-color: #ffffff;
+	border: 1px solid #e5eaf0;
+	border-radius: 12px;
+	padding: 14px 20px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+/* Single Project Detail Card Body */
+.ad-project-detail-overview__body {
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+@media (min-width: 640px) {
+	.ad-project-detail-overview__body {
+		padding: 24px;
+	}
+}
+
+.ad-project-detail-desc {
+	font-size: 0.875rem;
+	line-height: 1.6;
+	color: #172b40;
+	word-break: break-word;
+}
+
+.ad-project-detail-desc p {
+	margin: 0;
+}
+
+.ad-project-detail-desc p + p {
+	margin-top: 10px;
+}
+
+
 
 
 
