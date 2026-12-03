@@ -74,9 +74,8 @@ final class WooCommerceUnifiedDashboard {
 		add_action( 'woocommerce_account_' . self::EP_BRIEFS . '_endpoint', array( $this, 'render_briefs_endpoint' ) );
 		add_action( 'woocommerce_account_' . self::EP_MESSAGES . '_endpoint', array( $this, 'render_messages_endpoint' ) );
 
-		// Midtrans payment details and Downloads context helpers (Orders uses wc-dashboard-orders.php).
+		// Midtrans payment details helper (Orders uses wc-dashboard-orders.php; Downloads uses wc-dashboard-downloads.php).
 		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'render_order_payment_meta' ), 15, 1 );
-		add_action( 'woocommerce_before_available_downloads', array( $this, 'render_downloads_intro' ) );
 
 		// Unified Profile & Pengaturan Akun (edit-account + edit-address integration).
 		add_action( 'woocommerce_before_edit_account_form', array( $this, 'render_profile_subnav' ) );
@@ -456,6 +455,13 @@ final class WooCommerceUnifiedDashboard {
 
 		if ( 'myaccount/view-order.php' === $template_name && is_user_logged_in() ) {
 			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-order-details.php';
+			if ( file_exists( $override ) ) {
+				return $override;
+			}
+		}
+
+		if ( 'myaccount/downloads.php' === $template_name && is_user_logged_in() ) {
+			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-downloads.php';
 			if ( file_exists( $override ) ) {
 				return $override;
 			}

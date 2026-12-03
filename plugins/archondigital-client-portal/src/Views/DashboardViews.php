@@ -2794,6 +2794,430 @@ final class DashboardViews {
 	}
 
 	/**
+	 * Render Unified Customer Dashboard Downloads section (`downloads` endpoint).
+	 * Uses WooCommerce download permissions exclusively as single source of truth.
+	 *
+	 * @param \WP_User        $user         Authenticated WordPress user.
+	 * @param array<int,mixed>|null $wc_downloads Optional preloaded WooCommerce available downloads array.
+	 */
+	public function render_unified_downloads( \WP_User $user, ?array $wc_downloads = null ): string {
+		$user_id = (int) $user->ID;
+		if ( $user_id <= 0 || get_current_user_id() !== $user_id ) {
+			return '';
+		}
+
+		$unread_total = $this->messages->count_unread_for_client( $user_id ) + $this->notifications->count_unread( $user_id );
+		$initials     = $this->build_user_initials( $user->display_name );
+		$notifs_url   = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
+		$orders_url   = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
+
+		$shop_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : '';
+		if ( '' === $shop_url || '#' === $shop_url ) {
+			$shop_url = home_url( '/shop/' );
+		}
+
+		if ( is_array( $wc_downloads ) ) {
+			$raw_downloads = $wc_downloads;
+		} elseif ( function_exists( 'wc_get_customer_available_downloads' ) ) {
+			$raw_downloads = wc_get_customer_available_downloads( $user_id );
+		} else {
+			$raw_downloads = array();
+		}
+
+		if ( ! is_array( $raw_downloads ) ) {
+			$raw_downloads = array();
+		}
+
+		$order_cache               = array();
+		$product_cache             = array();
+		$normalized_items          = array();
+		$available_downloads_count = 0;
+		$product_keys              = array();
+
+		foreach ( $raw_downloads as $dl ) {
+			if ( ! is_array( $dl ) ) {
+				continue;
+			}
+
+			$order_id = isset( $dl['order_id'] ) ? absint( $dl['order_id'] ) : 0;
+			$order    = null;
+			if ( $order_id > 0 && function_exists( 'wc_get_order' ) ) {
+				if ( ! array_key_exists( $order_id, $order_cache ) ) {
+					$fetched                  = wc_get_order( $order_id );
+					$order_cache[ $order_id ] = ( $fetched instanceof \WC_Order && ! ( $fetched instanceof \WC_Order_Refund ) ) ? $fetched : null;
+				}
+				$order = $order_cache[ $order_id ];
+
+				if ( $order instanceof \WC_Order ) {
+					if ( (int) $order->get_customer_id() !== $user_id && ! current_user_can( 'manage_woocommerce' ) ) {
+						continue;
+					}
+				}
+			}
+
+			$product_id = isset( $dl['product_id'] ) ? absint( $dl['product_id'] ) : 0;
+			$product    = null;
+			if ( $product_id > 0 && function_exists( 'wc_get_product' ) ) {
+				if ( ! array_key_exists( $product_id, $product_cache ) ) {
+					$fetched_prod                 = wc_get_product( $product_id );
+					$product_cache[ $product_id ] = $fetched_prod instanceof \WC_Product ? $fetched_prod : null;
+				}
+				$product = $product_cache[ $product_id ];
+			}
+
+			$download_url  = isset( $dl['download_url'] ) ? (string) $dl['download_url'] : '';
+			$product_name  = isset( $dl['product_name'] ) ? trim( (string) $dl['product_name'] ) : '';
+			if ( '' === $product_name && $product instanceof \WC_Product ) {
+				$product_name = trim( $product->get_name() );
+			}
+
+			$file_name = isset( $dl['download_name'] ) && '' !== trim( (string) $dl['download_name'] )
+				? trim( (string) $dl['download_name'] )
+				: ( '' !== $product_name ? $product_name : __( 'File Produk Digital', 'archondigital-client-portal' ) );
+
+			$remaining_raw = isset( $dl['downloads_remaining'] ) ? trim( (string) $dl['downloads_remaining'] ) : '';
+			$is_unlimited  = ( '' === $remaining_raw );
+			$remaining_num = $is_unlimited ? null : max( 0, (int) $remaining_raw );
+
+			$expires_raw = isset( $dl['access_expires'] ) ? trim( (string) $dl['access_expires'] ) : '';
+			$expires_ts  = ( '' !== $expires_raw && '0000-00-00' !== substr( $expires_raw, 0, 10 ) ) ? strtotime( $expires_raw ) : false;
+			$is_expired  = ( false !== $expires_ts && (int) $expires_ts < time() );
+			$is_exhausted = ( ! $is_unlimited && null !== $remaining_num && $remaining_num <= 0 );
+			$order_perm   = ( ! $order instanceof \WC_Order ) || $order->is_download_permitted();
+			$is_permitted = ( '' !== $download_url && $order_perm && ! $is_expired && ! $is_exhausted );
+
+			if ( $is_unlimited ) {
+				$quota_label = __( 'Tidak Terbatas', 'archondigital-client-portal' );
+			} elseif ( $product instanceof \WC_Product && $product->get_download_limit() > 0 && null !== $remaining_num && $remaining_num > 0 && $remaining_num <= (int) $product->get_download_limit() ) {
+				$quota_label = sprintf(
+					/* translators: 1: remaining downloads, 2: total download limit */
+					__( '%1$d dari %2$d tersisa', 'archondigital-client-portal' ),
+					$remaining_num,
+					(int) $product->get_download_limit()
+				);
+			} else {
+				$quota_label = sprintf(
+					/* translators: %d: remaining downloads */
+					__( '%d tersisa', 'archondigital-client-portal' ),
+					(int) $remaining_num
+				);
+			}
+
+			$expiry_label = false !== $expires_ts
+				? wp_date( 'd M Y', (int) $expires_ts )
+				: __( 'Tidak Ada', 'archondigital-client-portal' );
+
+			$order_ref = $order instanceof \WC_Order
+				? '#' . $order->get_order_number()
+				: ( $order_id > 0 ? '#' . $order_id : '—' );
+			$order_url = $order instanceof \WC_Order ? $order->get_view_order_url() : '';
+
+			if ( '' !== $product_name && $product_name !== $file_name ) {
+				$sub_label = $product_name;
+			} elseif ( ! $is_permitted ) {
+				$sub_label = __( 'Akses unduhan tidak aktif', 'archondigital-client-portal' );
+			} else {
+				$sub_label = __( 'Produk Digital WooCommerce', 'archondigital-client-portal' );
+			}
+
+			if ( $is_permitted ) {
+				++$available_downloads_count;
+			}
+
+			if ( $product_id > 0 ) {
+				$product_keys[ 'p_' . $product_id ] = true;
+			} elseif ( '' !== $product_name ) {
+				$product_keys[ 'n_' . strtolower( $product_name ) ] = true;
+			}
+
+			$normalized_items[] = array(
+				'file_name'    => $file_name,
+				'sub_label'    => $sub_label,
+				'order_ref'    => $order_ref,
+				'order_url'    => $order_url,
+				'quota_label'  => $quota_label,
+				'expiry_label' => $expiry_label,
+				'is_permitted' => $is_permitted,
+				'download_url' => $download_url,
+			);
+		}
+
+		$has_downloads        = ! empty( $normalized_items );
+		$total_products_count = count( $product_keys );
+
+		ob_start();
+		?>
+		<div class="ad-portal-root ad-unified-section ad-downloads-shell">
+			<header class="ad-overview-topbar">
+				<nav class="ad-overview-breadcrumb" aria-label="<?php echo esc_attr__( 'Breadcrumb', 'archondigital-client-portal' ); ?>">
+					<span class="ad-overview-breadcrumb__root"><?php echo esc_html__( 'Portal Pelanggan', 'archondigital-client-portal' ); ?></span>
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<polyline points="9 18 15 12 9 6"></polyline>
+					</svg>
+					<span class="ad-overview-breadcrumb__current"><?php echo esc_html__( 'Download', 'archondigital-client-portal' ); ?></span>
+				</nav>
+
+				<div class="ad-overview-topbar__right">
+					<a
+						class="ad-overview-bell"
+						href="<?php echo esc_url( $notifs_url ); ?>"
+						aria-label="<?php echo esc_attr( sprintf( __( 'Notifikasi belum dibaca: %d', 'archondigital-client-portal' ), $unread_total ) ); ?>"
+					>
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+							<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+						</svg>
+						<?php if ( $unread_total > 0 ) : ?>
+							<span class="ad-overview-bell__dot" aria-hidden="true"></span>
+						<?php endif; ?>
+					</a>
+
+					<div class="ad-overview-topbar__divider" aria-hidden="true"></div>
+
+					<div class="ad-overview-topbar__user">
+						<div class="ad-overview-topbar__avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+						<span class="ad-overview-topbar__email"><?php echo esc_html( $user->user_email ); ?></span>
+					</div>
+				</div>
+			</header>
+
+			<div class="ad-downloads-workspace">
+				<!-- 1. Page Header -->
+				<header class="ad-downloads-header">
+					<h1 class="ad-downloads-header__title"><?php echo esc_html__( 'Download Produk Digital', 'archondigital-client-portal' ); ?></h1>
+					<p class="ad-downloads-header__desc">
+						<?php echo esc_html__( 'Aset digital, panduan pengguna, dan berkas lisensi yang terhubung langsung dengan izin unduhan WooCommerce Anda.', 'archondigital-client-portal' ); ?>
+					</p>
+				</header>
+
+				<?php if ( $has_downloads ) : ?>
+					<!-- 2. Download Summary (strictly backed by WooCommerce customer downloads) -->
+					<section class="ad-downloads-summary-grid" aria-label="<?php echo esc_attr__( 'Ringkasan Unduhan', 'archondigital-client-portal' ); ?>">
+						<article class="ad-orders-summary-card">
+							<div class="ad-orders-summary-card__meta">
+								<p class="ad-orders-summary-card__label"><?php echo esc_html__( 'Unduhan Tersedia', 'archondigital-client-portal' ); ?></p>
+								<p class="ad-orders-summary-card__value ad-tabular">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %d: available downloadable file count */
+											__( '%d File', 'archondigital-client-portal' ),
+											$available_downloads_count
+										)
+									);
+									?>
+								</p>
+							</div>
+							<span class="ad-orders-summary-card__icon ad-orders-summary-card__icon--success" aria-hidden="true">
+								<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+									<polyline points="7 10 12 15 17 10"></polyline>
+									<line x1="12" y1="15" x2="12" y2="3"></line>
+								</svg>
+							</span>
+						</article>
+
+						<article class="ad-orders-summary-card">
+							<div class="ad-orders-summary-card__meta">
+								<p class="ad-orders-summary-card__label"><?php echo esc_html__( 'Total Produk Digital', 'archondigital-client-portal' ); ?></p>
+								<p class="ad-orders-summary-card__value ad-tabular">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %d: unique downloadable products count */
+											__( '%d Produk', 'archondigital-client-portal' ),
+											$total_products_count
+										)
+									);
+									?>
+								</p>
+							</div>
+							<span class="ad-orders-summary-card__icon ad-orders-summary-card__icon--navy" aria-hidden="true">
+								<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+									<polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+									<line x1="12" y1="22.08" x2="12" y2="12"></line>
+								</svg>
+							</span>
+						</article>
+					</section>
+				<?php endif; ?>
+
+				<?php do_action( 'woocommerce_before_account_downloads', $has_downloads ); ?>
+
+				<?php if ( ! $has_downloads ) : ?>
+					<!-- 4. Empty State -->
+					<section class="ad-downloads-card ad-downloads-empty-card" aria-label="<?php echo esc_attr__( 'Daftar Unduhan Kosong', 'archondigital-client-portal' ); ?>">
+						<div class="ad-downloads-empty">
+							<span class="ad-downloads-empty__icon" aria-hidden="true">
+								<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+									<polyline points="7 10 12 15 17 10"></polyline>
+									<line x1="12" y1="15" x2="12" y2="3"></line>
+								</svg>
+							</span>
+							<h2 class="ad-downloads-empty__title"><?php echo esc_html__( 'Belum ada file unduhan tersedia', 'archondigital-client-portal' ); ?></h2>
+							<p class="ad-downloads-empty__desc">
+								<?php echo esc_html__( 'File produk digital dan panduan akan otomatis muncul di sini setelah pesanan WooCommerce Anda berstatus selesai dan izin unduhan aktif.', 'archondigital-client-portal' ); ?>
+							</p>
+							<div class="ad-downloads-empty__actions">
+								<a class="ad-overview-btn-primary" href="<?php echo esc_url( $shop_url ); ?>">
+									<?php echo esc_html__( 'Jelajahi Produk Digital', 'archondigital-client-portal' ); ?>
+								</a>
+								<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $orders_url ); ?>">
+									<?php echo esc_html__( 'Lihat Pesanan', 'archondigital-client-portal' ); ?>
+								</a>
+							</div>
+						</div>
+					</section>
+				<?php else : ?>
+					<!-- 3. Download List -->
+					<section class="ad-downloads-card" aria-label="<?php echo esc_attr__( 'Daftar File Unduhan Pelanggan', 'archondigital-client-portal' ); ?>">
+						<!-- Desktop & Tablet Table -->
+						<div class="ad-downloads-table-wrap">
+							<table class="ad-downloads-table">
+								<thead>
+									<tr>
+										<th scope="col"><?php echo esc_html__( 'Produk / Nama File', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Referensi Pesanan', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Sisa Kuota Unduhan', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Kedaluwarsa', 'archondigital-client-portal' ); ?></th>
+										<th scope="col"><?php echo esc_html__( 'Status Akses', 'archondigital-client-portal' ); ?></th>
+										<th scope="col" class="ad-text-right"><?php echo esc_html__( 'Aksi', 'archondigital-client-portal' ); ?></th>
+									</tr>
+								</thead>
+								<tbody>
+									<?php foreach ( $normalized_items as $item ) : ?>
+										<tr class="<?php echo $item['is_permitted'] ? '' : 'is-disabled'; ?>">
+											<td>
+												<p class="ad-downloads-table__filename <?php echo $item['is_permitted'] ? '' : 'is-muted'; ?>">
+													<?php echo esc_html( $item['file_name'] ); ?>
+												</p>
+												<p class="ad-downloads-table__sub"><?php echo esc_html( $item['sub_label'] ); ?></p>
+											</td>
+											<td class="ad-downloads-table__order ad-tabular">
+												<?php if ( '' !== $item['order_url'] ) : ?>
+													<a href="<?php echo esc_url( $item['order_url'] ); ?>" class="ad-downloads-order-link <?php echo $item['is_permitted'] ? '' : 'is-muted'; ?>">
+														<?php echo esc_html( $item['order_ref'] ); ?>
+													</a>
+												<?php else : ?>
+													<span><?php echo esc_html( $item['order_ref'] ); ?></span>
+												<?php endif; ?>
+											</td>
+											<td class="ad-downloads-table__cell ad-tabular <?php echo $item['is_permitted'] ? '' : 'is-muted'; ?>">
+												<?php echo esc_html( $item['quota_label'] ); ?>
+											</td>
+											<td class="ad-downloads-table__cell ad-downloads-table__cell--muted ad-tabular">
+												<?php echo esc_html( $item['expiry_label'] ); ?>
+											</td>
+											<td>
+												<?php if ( $item['is_permitted'] ) : ?>
+													<span class="ad-downloads-badge ad-downloads-badge--available">
+														<?php echo esc_html__( 'Tersedia', 'archondigital-client-portal' ); ?>
+													</span>
+												<?php else : ?>
+													<span class="ad-downloads-badge ad-downloads-badge--unavailable">
+														<?php echo esc_html__( 'Tidak Tersedia', 'archondigital-client-portal' ); ?>
+													</span>
+												<?php endif; ?>
+											</td>
+											<td class="ad-text-right">
+												<?php if ( $item['is_permitted'] ) : ?>
+													<a class="ad-downloads-btn" href="<?php echo esc_url( $item['download_url'] ); ?>">
+														<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+															<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+															<polyline points="7 10 12 15 17 10"></polyline>
+															<line x1="12" y1="15" x2="12" y2="3"></line>
+														</svg>
+														<span><?php echo esc_html__( 'Unduh File', 'archondigital-client-portal' ); ?></span>
+													</a>
+												<?php else : ?>
+													<span class="ad-downloads-disabled-text">
+														<?php echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' ); ?>
+													</span>
+												<?php endif; ?>
+											</td>
+										</tr>
+									<?php endforeach; ?>
+								</tbody>
+							</table>
+						</div>
+
+						<!-- Mobile Stacked Cards (< 768px) -->
+						<div class="ad-downloads-mobile-list">
+							<?php foreach ( $normalized_items as $item ) : ?>
+								<article class="ad-downloads-mobile-card <?php echo $item['is_permitted'] ? '' : 'is-disabled'; ?>">
+									<div class="ad-downloads-mobile-card__top">
+										<div class="ad-downloads-mobile-card__heading">
+											<p class="ad-downloads-table__filename <?php echo $item['is_permitted'] ? '' : 'is-muted'; ?>">
+												<?php echo esc_html( $item['file_name'] ); ?>
+											</p>
+											<p class="ad-downloads-table__sub"><?php echo esc_html( $item['sub_label'] ); ?></p>
+										</div>
+										<?php if ( $item['is_permitted'] ) : ?>
+											<span class="ad-downloads-badge ad-downloads-badge--available">
+												<?php echo esc_html__( 'Tersedia', 'archondigital-client-portal' ); ?>
+											</span>
+										<?php else : ?>
+											<span class="ad-downloads-badge ad-downloads-badge--unavailable">
+												<?php echo esc_html__( 'Tidak Tersedia', 'archondigital-client-portal' ); ?>
+											</span>
+										<?php endif; ?>
+									</div>
+
+									<dl class="ad-downloads-mobile-meta">
+										<div class="ad-downloads-mobile-meta__row">
+											<dt><?php echo esc_html__( 'Referensi Pesanan', 'archondigital-client-portal' ); ?></dt>
+											<dd class="ad-tabular">
+												<?php if ( '' !== $item['order_url'] ) : ?>
+													<a href="<?php echo esc_url( $item['order_url'] ); ?>" class="ad-downloads-order-link">
+														<?php echo esc_html( $item['order_ref'] ); ?>
+													</a>
+												<?php else : ?>
+													<span><?php echo esc_html( $item['order_ref'] ); ?></span>
+												<?php endif; ?>
+											</dd>
+										</div>
+										<div class="ad-downloads-mobile-meta__row">
+											<dt><?php echo esc_html__( 'Sisa Kuota', 'archondigital-client-portal' ); ?></dt>
+											<dd class="ad-tabular"><?php echo esc_html( $item['quota_label'] ); ?></dd>
+										</div>
+										<div class="ad-downloads-mobile-meta__row">
+											<dt><?php echo esc_html__( 'Kedaluwarsa', 'archondigital-client-portal' ); ?></dt>
+											<dd class="ad-tabular"><?php echo esc_html( $item['expiry_label'] ); ?></dd>
+										</div>
+									</dl>
+
+									<div class="ad-downloads-mobile-card__foot">
+										<?php if ( $item['is_permitted'] ) : ?>
+											<a class="ad-downloads-btn ad-downloads-btn--block" href="<?php echo esc_url( $item['download_url'] ); ?>">
+												<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+													<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+													<polyline points="7 10 12 15 17 10"></polyline>
+													<line x1="12" y1="15" x2="12" y2="3"></line>
+												</svg>
+												<span><?php echo esc_html__( 'Unduh File', 'archondigital-client-portal' ); ?></span>
+											</a>
+										<?php else : ?>
+											<span class="ad-downloads-disabled-text">
+												<?php echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' ); ?>
+											</span>
+										<?php endif; ?>
+									</div>
+								</article>
+							<?php endforeach; ?>
+						</div>
+					</section>
+				<?php endif; ?>
+
+				<?php do_action( 'woocommerce_after_account_downloads', $has_downloads ); ?>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * Render payment & Midtrans transaction details inside WooCommerce view-order screen (HPOS safe).
 	 */
 	public function render_order_payment_details( \WC_Order $order ): string {
