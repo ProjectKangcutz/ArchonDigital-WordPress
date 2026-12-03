@@ -53,6 +53,7 @@ final class WooCommerceUnifiedDashboard {
 		add_action( 'woocommerce_before_account_navigation', array( $this, 'render_mobile_menu_toggle_bar' ) );
 
 		add_filter( 'woocommerce_endpoint_orders_title', array( $this, 'title_orders' ) );
+		add_filter( 'woocommerce_endpoint_view-order_title', array( $this, 'title_view_order' ) );
 		add_filter( 'woocommerce_endpoint_downloads_title', array( $this, 'title_downloads' ) );
 		add_filter( 'woocommerce_endpoint_edit-account_title', array( $this, 'title_profile' ) );
 		add_filter( 'woocommerce_endpoint_edit-address_title', array( $this, 'title_addresses' ) );
@@ -284,9 +285,20 @@ final class WooCommerceUnifiedDashboard {
 	 * @return string[]
 	 */
 	public function filter_menu_item_classes( array $classes, string $endpoint ): array {
+		if ( ! function_exists( 'is_wc_endpoint_url' ) ) {
+			return $classes;
+		}
+
+		if (
+			'orders' === $endpoint
+			&& is_wc_endpoint_url( 'view-order' )
+			&& ! in_array( 'is-active', $classes, true )
+		) {
+			$classes[] = 'is-active';
+		}
+
 		if (
 			'edit-account' === $endpoint
-			&& function_exists( 'is_wc_endpoint_url' )
 			&& is_wc_endpoint_url( 'edit-address' )
 			&& ! in_array( 'is-active', $classes, true )
 		) {
@@ -347,6 +359,26 @@ final class WooCommerceUnifiedDashboard {
 
 	public function title_orders( string $title ): string {
 		return __( 'Pesanan & Pembayaran', 'archondigital-client-portal' );
+	}
+
+	public function title_view_order( string $title ): string {
+		$order_id = absint( get_query_var( 'view-order' ) );
+		if ( $order_id > 0 && function_exists( 'wc_get_order' ) && is_user_logged_in() ) {
+			$order = wc_get_order( $order_id );
+			if (
+				$order instanceof \WC_Order
+				&& ! ( $order instanceof \WC_Order_Refund )
+				&& ( (int) $order->get_customer_id() === get_current_user_id() || current_user_can( 'manage_woocommerce' ) )
+			) {
+				return sprintf(
+					/* translators: %s: WooCommerce order number */
+					__( 'Detail Pesanan #%s', 'archondigital-client-portal' ),
+					$order->get_order_number()
+				);
+			}
+		}
+
+		return __( 'Detail Pesanan', 'archondigital-client-portal' );
 	}
 
 	public function title_downloads( string $title ): string {
@@ -417,6 +449,13 @@ final class WooCommerceUnifiedDashboard {
 
 		if ( 'myaccount/orders.php' === $template_name && is_user_logged_in() ) {
 			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-orders.php';
+			if ( file_exists( $override ) ) {
+				return $override;
+			}
+		}
+
+		if ( 'myaccount/view-order.php' === $template_name && is_user_logged_in() ) {
+			$override = ARCHONDIGITAL_PORTAL_DIR . 'templates/wc-dashboard-order-details.php';
 			if ( file_exists( $override ) ) {
 				return $override;
 			}
@@ -565,6 +604,10 @@ final class WooCommerceUnifiedDashboard {
 	 */
 	public function render_order_payment_meta( $order ): void {
 		if ( ! $order instanceof \WC_Order ) {
+			return;
+		}
+
+		if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'view-order' ) ) {
 			return;
 		}
 
