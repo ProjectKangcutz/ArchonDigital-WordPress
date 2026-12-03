@@ -3984,6 +3984,553 @@ body.ad-client-dashboard .ad-portal-section {
 	margin-top: 10px;
 }
 
+/* ==========================================================================
+   Project Details View (projects/?project_id=<id>) — Stitch Reference Aligned
+   ========================================================================== */
+
+.ad-pdetail-header {
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-header {
+		padding: 24px;
+	}
+}
+
+@media (min-width: 1024px) {
+	.ad-pdetail-header {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+	}
+}
+
+.ad-pdetail-header__main {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ad-pdetail-header__aside {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px 20px;
+	flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+	.ad-pdetail-header__aside {
+		justify-content: flex-end;
+	}
+}
+
+.ad-pdetail-header__metric {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	text-align: left;
+}
+
+@media (min-width: 1024px) {
+	.ad-pdetail-header__metric {
+		text-align: right;
+	}
+}
+
+.ad-pdetail-header__metric-label {
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.33;
+	color: #516071;
+}
+
+.ad-pdetail-header__metric-val {
+	font-family: var(--adp-font-heading);
+	font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+	font-weight: 700;
+	line-height: 1.25;
+	letter-spacing: -0.3px;
+	color: #10243b;
+}
+
+.ad-pdetail-header__metric-val.is-completed {
+	color: #003921;
+}
+
+.ad-pdetail-header__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+@media (max-width: 639px) {
+	.ad-pdetail-header__aside {
+		width: 100%;
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.ad-pdetail-header__actions {
+		width: 100%;
+	}
+
+	.ad-pdetail-header__actions > a {
+		flex: 1 1 auto;
+	}
+}
+
+/* Visual Workflow Stages Stepper Card */
+.ad-pdetail-stages-card {
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-stages-card {
+		padding: 24px;
+	}
+}
+
+.ad-pdetail-stages-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 16px;
+}
+
+.ad-pdetail-stepper {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-stepper {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1024px) {
+	.ad-pdetail-stepper {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 0;
+	}
+}
+
+.ad-pdetail-step {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.ad-pdetail-step__track {
+	display: flex;
+	align-items: center;
+	gap: 0;
+	min-width: 0;
+}
+
+.ad-pdetail-step__dot {
+	width: 24px;
+	height: 24px;
+	border-radius: 9999px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	font-family: var(--adp-font-heading);
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+	background-color: #f5f7fa;
+	border: 1px solid #cbd5e1;
+	color: #516071;
+	box-sizing: border-box;
+}
+
+.ad-pdetail-step.is-done .ad-pdetail-step__dot {
+	background-color: #16a36a;
+	border-color: #16a36a;
+	color: #ffffff;
+}
+
+.ad-pdetail-step.is-current .ad-pdetail-step__dot {
+	background-color: #29d5e8;
+	border-color: #29d5e8;
+	color: #001f23;
+}
+
+.ad-pdetail-step__line {
+	display: none;
+	height: 4px;
+	flex: 1 1 auto;
+	background-color: #e5eaf0;
+	border-radius: 9999px;
+	margin: 0 8px;
+}
+
+@media (min-width: 1024px) {
+	.ad-pdetail-step__line {
+		display: block;
+	}
+}
+
+.ad-pdetail-step__line.is-done {
+	background-color: #16a36a;
+}
+
+.ad-pdetail-step__label {
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: #516071;
+	word-break: break-word;
+	padding-right: 8px;
+}
+
+.ad-pdetail-step.is-done .ad-pdetail-step__label {
+	font-weight: 600;
+	color: #172b40;
+}
+
+.ad-pdetail-step.is-current .ad-pdetail-step__label {
+	font-family: var(--adp-font-heading);
+	font-weight: 700;
+	color: #10243b;
+}
+
+/* Main Two-Column Detail Grid (7fr Left / 5fr Right on Desktop) */
+.ad-pdetail-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+	min-width: 0;
+}
+
+.ad-pdetail-col,
+.ad-pdetail-col--primary,
+.ad-pdetail-col--secondary {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	min-width: 0;
+}
+
+@media (min-width: 768px) {
+	.ad-pdetail-grid {
+		gap: 24px;
+	}
+
+	.ad-pdetail-col {
+		gap: 24px;
+	}
+}
+
+@media (min-width: 1024px) {
+	.ad-pdetail-grid {
+		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+		gap: 32px;
+	}
+}
+
+/* Stages / Progress Updates List */
+.ad-pdetail-stage-list,
+.ad-pdetail-activity-list,
+.ad-pdetail-msg-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.ad-pdetail-stage-row {
+	padding: 16px 20px;
+	border-bottom: 1px solid #e5eaf0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 10px 16px;
+	min-width: 0;
+}
+
+.ad-pdetail-stage-row:last-child {
+	border-bottom: 0;
+}
+
+.ad-pdetail-stage-row.is-highlighted {
+	background-color: rgba(234, 241, 255, 0.35);
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-stage-row {
+		padding: 16px 24px;
+		flex-direction: row;
+		align-items: center;
+	}
+}
+
+.ad-pdetail-stage-row__left {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ad-pdetail-stage-row__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	margin-top: 2px;
+	color: #516071;
+}
+
+.ad-pdetail-stage-row__icon.is-done {
+	color: #16a36a;
+}
+
+.ad-pdetail-stage-row__icon.is-active {
+	color: #10243b;
+}
+
+.ad-pdetail-stage-row__info {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ad-pdetail-stage-row__title {
+	margin: 0;
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.42;
+	color: #172b40;
+	word-break: break-word;
+}
+
+.ad-pdetail-stage-row__date {
+	margin: 2px 0 0;
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: #516071;
+}
+
+.ad-pdetail-stage-row__note {
+	margin: 6px 0 0;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: #516071;
+	word-break: break-word;
+}
+
+.ad-pdetail-stage-row__badge {
+	flex-shrink: 0;
+}
+
+/* Recent Activity List */
+.ad-pdetail-activity-item {
+	padding: 16px 20px;
+	border-bottom: 1px solid #e5eaf0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.ad-pdetail-activity-item:last-child {
+	border-bottom: 0;
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-activity-item {
+		padding: 16px 24px;
+	}
+}
+
+.ad-pdetail-activity-item__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 12px;
+}
+
+.ad-pdetail-activity-item__title {
+	margin: 0;
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.42;
+	color: #172b40;
+}
+
+.ad-pdetail-activity-item__time {
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: #516071;
+	white-space: nowrap;
+}
+
+.ad-pdetail-activity-item__desc {
+	margin: 0;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	color: #516071;
+	word-break: break-word;
+}
+
+.ad-pdetail-activity-item__author {
+	margin: 2px 0 0;
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: #516071;
+}
+
+/* Staging URL Link in Project Info Card */
+.ad-pdetail-staging-link {
+	font-family: var(--adp-font-heading);
+	font-weight: 600;
+	color: #10243b;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	word-break: break-all;
+	transition: color 120ms ease-out;
+}
+
+.ad-pdetail-staging-link:hover {
+	color: #29d5e8;
+}
+
+/* Related Project Messages Card */
+.ad-pdetail-messages-card__head {
+	padding: 16px 20px;
+	border-bottom: 1px solid #e5eaf0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-messages-card__head {
+		padding: 16px 24px;
+	}
+}
+
+.ad-pdetail-messages-empty {
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 14px;
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-messages-empty {
+		padding: 24px;
+	}
+}
+
+.ad-pdetail-msg-item {
+	padding: 16px 20px;
+	border-bottom: 1px solid #e5eaf0;
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	min-width: 0;
+}
+
+.ad-pdetail-msg-item:last-child {
+	border-bottom: 0;
+}
+
+@media (min-width: 640px) {
+	.ad-pdetail-msg-item {
+		padding: 16px 24px;
+	}
+}
+
+.ad-pdetail-msg-item__avatar {
+	width: 32px;
+	height: 32px;
+	border-radius: 9999px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	font-family: var(--adp-font-heading);
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+	background-color: #eaf1ff;
+	color: #071c33;
+}
+
+.ad-pdetail-msg-item__avatar.is-client {
+	background-color: #10243b;
+	color: #ffffff;
+}
+
+.ad-pdetail-msg-item__body {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ad-pdetail-msg-item__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 10px;
+}
+
+.ad-pdetail-msg-item__name {
+	font-family: var(--adp-font-heading);
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.4;
+	color: #172b40;
+}
+
+.ad-pdetail-msg-item__time {
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.35;
+	color: #516071;
+	white-space: nowrap;
+}
+
+.ad-pdetail-msg-item__text {
+	margin: 4px 0 0;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	color: #516071;
+	word-break: break-word;
+}
+
+
 
 
 
