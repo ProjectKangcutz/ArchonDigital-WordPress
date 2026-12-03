@@ -2674,14 +2674,18 @@ final class DashboardViews {
 		$user_id       = (int) $user->ID;
 		$unread_msgs   = $this->messages->count_unread_for_client( $user_id );
 		$unread_notifs = $this->notifications->count_unread( $user_id );
+		$unread_total  = $unread_msgs + $unread_notifs;
+		$initials      = $this->build_user_initials( $user->display_name );
+		$msgs_url      = PortalHelpers::get_portal_url( array( 'tab' => 'messages' ) );
+		$notifs_url    = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Section routing.
 		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( (string) $_GET['section'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['context_type'] ) || isset( $_GET['context_id'] ) ) {
+		if ( isset( $_GET['context_type'] ) || isset( $_GET['context_id'] ) || isset( $_GET['ad_msg_q'] ) ) {
 			$section = 'messages';
 		} elseif ( '' === $section ) {
-			$section = $unread_notifs > 0 && 0 === $unread_msgs ? 'notifications' : 'messages';
+			$section = 'messages';
 		}
 
 		if ( ! in_array( $section, array( 'messages', 'notifications' ), true ) ) {
@@ -2690,35 +2694,100 @@ final class DashboardViews {
 
 		ob_start();
 		?>
-		<div class="ad-portal-root ad-unified-section">
-			<nav class="ad-portal-tabs" aria-label="<?php echo esc_attr__( 'Sub-menu Pesan & Notifikasi', 'archondigital-client-portal' ); ?>">
-				<a class="ad-portal-tab <?php echo 'messages' === $section ? 'is-active' : ''; ?>" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'messages' ) ) ); ?>" <?php echo 'messages' === $section ? 'aria-current="page"' : ''; ?>>
-					<?php
-					echo esc_html(
-						$unread_msgs > 0
-							? sprintf( '%s (%d)', __( 'Pesan Dua Arah', 'archondigital-client-portal' ), $unread_msgs )
-							: __( 'Pesan Dua Arah', 'archondigital-client-portal' )
-					);
-					?>
-				</a>
-				<a class="ad-portal-tab <?php echo 'notifications' === $section ? 'is-active' : ''; ?>" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) ) ); ?>" <?php echo 'notifications' === $section ? 'aria-current="page"' : ''; ?>>
-					<?php
-					echo esc_html(
-						$unread_notifs > 0
-							? sprintf( '%s (%d)', __( 'Notifikasi Portal', 'archondigital-client-portal' ), $unread_notifs )
-							: __( 'Notifikasi Portal', 'archondigital-client-portal' )
-					);
-					?>
-				</a>
-			</nav>
+		<div class="ad-portal-root ad-unified-section ad-messages-shell">
+			<header class="ad-overview-topbar">
+				<nav class="ad-overview-breadcrumb" aria-label="<?php echo esc_attr__( 'Breadcrumb', 'archondigital-client-portal' ); ?>">
+					<span class="ad-overview-breadcrumb__root"><?php echo esc_html__( 'Portal Pelanggan', 'archondigital-client-portal' ); ?></span>
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<polyline points="9 18 15 12 9 6"></polyline>
+					</svg>
+					<span class="ad-overview-breadcrumb__current"><?php echo esc_html__( 'Pesan & Notifikasi', 'archondigital-client-portal' ); ?></span>
+				</nav>
 
-			<?php
-			if ( 'notifications' === $section ) {
-				$this->render_notifications_tab( $user_id );
-			} else {
-				$this->render_messages_tab( $user_id );
-			}
-			?>
+				<div class="ad-overview-topbar__right">
+					<a
+						class="ad-overview-bell"
+						href="<?php echo esc_url( $notifs_url ); ?>"
+						aria-label="<?php echo esc_attr( sprintf( __( 'Notifikasi belum dibaca: %d', 'archondigital-client-portal' ), $unread_total ) ); ?>"
+					>
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+							<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+						</svg>
+						<?php if ( $unread_total > 0 ) : ?>
+							<span class="ad-overview-bell__dot" aria-hidden="true"></span>
+						<?php endif; ?>
+					</a>
+
+					<div class="ad-overview-topbar__divider" aria-hidden="true"></div>
+
+					<div class="ad-overview-topbar__user">
+						<div class="ad-overview-topbar__avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+						<span class="ad-overview-topbar__email"><?php echo esc_html( $user->user_email ); ?></span>
+					</div>
+				</div>
+			</header>
+
+			<div class="ad-messages-workspace">
+				<header class="ad-msgs-header-row">
+					<div class="ad-msgs-header__text">
+						<h1 class="ad-msgs-header__title"><?php echo esc_html__( 'Pesan & Notifikasi', 'archondigital-client-portal' ); ?></h1>
+						<p class="ad-msgs-header__desc">
+							<?php echo esc_html__( 'Komunikasi langsung bersama tim Project Manager dan pembaruan sistem portal.', 'archondigital-client-portal' ); ?>
+							<?php if ( $unread_total > 0 ) : ?>
+								<span class="ad-msgs-header__unread ad-tabular">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %d: unread count */
+											__( '(%d belum dibaca)', 'archondigital-client-portal' ),
+											$unread_total
+										)
+									);
+									?>
+								</span>
+							<?php endif; ?>
+						</p>
+					</div>
+
+					<nav class="ad-msgs-switcher" aria-label="<?php echo esc_attr__( 'Sub-menu Pesan & Notifikasi', 'archondigital-client-portal' ); ?>">
+						<a
+							class="ad-msgs-switcher__tab ad-tabular <?php echo 'messages' === $section ? 'is-active' : ''; ?>"
+							href="<?php echo esc_url( $msgs_url ); ?>"
+							<?php echo 'messages' === $section ? 'aria-current="page"' : ''; ?>
+						>
+							<?php
+							echo esc_html(
+								$unread_msgs > 0
+									? sprintf( '%s (%d)', __( 'Pesan', 'archondigital-client-portal' ), $unread_msgs )
+									: __( 'Pesan', 'archondigital-client-portal' )
+							);
+							?>
+						</a>
+						<a
+							class="ad-msgs-switcher__tab ad-tabular <?php echo 'notifications' === $section ? 'is-active' : ''; ?>"
+							href="<?php echo esc_url( $notifs_url ); ?>"
+							<?php echo 'notifications' === $section ? 'aria-current="page"' : ''; ?>
+						>
+							<?php
+							echo esc_html(
+								$unread_notifs > 0
+									? sprintf( '%s (%d)', __( 'Notifikasi', 'archondigital-client-portal' ), $unread_notifs )
+									: __( 'Notifikasi', 'archondigital-client-portal' )
+							);
+							?>
+						</a>
+					</nav>
+				</header>
+
+				<?php
+				if ( 'notifications' === $section ) {
+					$this->render_notifications_tab( $user_id, true );
+				} else {
+					$this->render_messages_tab( $user_id, true );
+				}
+				?>
+			</div>
 		</div>
 		<?php
 		return (string) ob_get_clean();
@@ -4836,161 +4905,686 @@ final class DashboardViews {
 	/**
 	 * Two-way messaging tab strictly isolated to user's own briefs, requests, and projects.
 	 */
-	private function render_messages_tab( int $user_id ): void {
-		$my_briefs   = $this->briefs->get_by_user( $user_id );
-		$my_requests = $this->requests->get_by_user( $user_id );
+	private function render_messages_tab( int $user_id, bool $in_workspace = false ): void {
 		$my_projects = $this->projects->get_by_user( $user_id );
+		$my_requests = $this->requests->get_by_user( $user_id );
+		$my_briefs   = $this->briefs->get_by_user( $user_id );
+		$services    = PortalHelpers::get_service_types();
+		$messages_url = PortalHelpers::get_portal_url( array( 'tab' => 'messages' ) );
 
-		$threads = array();
+		$current_user       = get_userdata( $user_id );
+		$client_name        = $current_user instanceof \WP_User && '' !== trim( (string) $current_user->display_name )
+			? (string) $current_user->display_name
+			: __( 'Anda', 'archondigital-client-portal' );
+		$client_initials    = $this->build_user_initials( $client_name );
+
+		$user_name_cache    = array();
+		$resolve_user_name  = static function ( int $uid ) use ( &$user_name_cache ): string {
+			if ( $uid <= 0 ) {
+				return '';
+			}
+			if ( array_key_exists( $uid, $user_name_cache ) ) {
+				return $user_name_cache[ $uid ];
+			}
+			$wp_user                 = get_userdata( $uid );
+			$resolved                = $wp_user instanceof \WP_User ? trim( (string) $wp_user->display_name ) : '';
+			$user_name_cache[ $uid ] = $resolved;
+			return $resolved;
+		};
+
+		$build_thread = function (
+			string $type,
+			int $id,
+			string $code,
+			string $entity_title,
+			string $context_badge,
+			string $detail_url,
+			string $detail_cta,
+			string $fallback_date
+		) use ( $user_id, $resolve_user_name ): array {
+			$thread_msgs  = $this->messages->get_thread( $type, $id, $user_id, false );
+			$unread_count = 0;
+			$contact_name = '';
+			$last_msg     = null;
+
+			foreach ( $thread_msgs as $msg ) {
+				$last_msg = $msg;
+				if ( 'admin' === (string) $msg->sender_role ) {
+					if ( 0 === (int) $msg->is_read_by_client ) {
+						++$unread_count;
+					}
+					$admin_name = $resolve_user_name( isset( $msg->sender_user_id ) ? (int) $msg->sender_user_id : 0 );
+					if ( '' !== $admin_name ) {
+						$contact_name = $admin_name;
+					}
+				}
+			}
+
+			if ( '' === $contact_name ) {
+				$contact_name = __( 'Tim ArchonDigital', 'archondigital-client-portal' );
+			}
+
+			$has_messages = null !== $last_msg;
+			if ( $has_messages ) {
+				$clean_body = trim( wp_strip_all_tags( (string) $last_msg->body ) );
+				$excerpt    = wp_trim_words( $clean_body, 10, '...' );
+				$preview    = 'client' === (string) $last_msg->sender_role
+					? sprintf( '%s: %s', __( 'Anda', 'archondigital-client-portal' ), $excerpt )
+					: $excerpt;
+				$time_label = $this->format_overview_time( (string) $last_msg->created_at, true );
+				$ts         = strtotime( (string) $last_msg->created_at . ' UTC' );
+				$sort_ts    = false !== $ts ? (int) $ts : 0;
+			} else {
+				$preview    = __( 'Belum ada pesan pada percakapan ini.', 'archondigital-client-portal' );
+				$time_label = $this->format_overview_time( $fallback_date, false );
+				$ts         = strtotime( $fallback_date . ' UTC' );
+				$sort_ts    = false !== $ts ? (int) $ts : 0;
+			}
+
+			return array(
+				'type'          => $type,
+				'id'            => $id,
+				'code'          => $code,
+				'entity_title'  => $entity_title,
+				'context_badge' => $context_badge,
+				'detail_url'    => $detail_url,
+				'detail_cta'    => $detail_cta,
+				'contact_name'  => $contact_name,
+				'initials'      => $this->build_user_initials( $contact_name ),
+				'preview'       => $preview,
+				'time_label'    => $time_label,
+				'unread_count'  => $unread_count,
+				'has_messages'  => $has_messages,
+				'sort_ts'       => $sort_ts,
+				'messages'      => $thread_msgs,
+			);
+		};
+
+		$all_threads = array();
+
 		foreach ( $my_projects as $prj ) {
-			$threads[] = array( 'type' => 'project', 'id' => (int) $prj->id, 'label' => $prj->project_code . ' — ' . $prj->name );
+			$pid           = (int) $prj->id;
+			$all_threads[] = $build_thread(
+				'project',
+				$pid,
+				(string) $prj->project_code,
+				(string) $prj->name,
+				__( 'Proyek', 'archondigital-client-portal' ),
+				PortalHelpers::get_portal_url( array( 'tab' => 'projects', 'project_id' => $pid ) ),
+				__( 'Lihat Proyek', 'archondigital-client-portal' ),
+				(string) ( $prj->updated_at ?? $prj->created_at ?? '' )
+			);
 		}
+
 		foreach ( $my_requests as $req ) {
-			$threads[] = array( 'type' => 'request', 'id' => (int) $req->id, 'label' => $req->reference_code . ' — ' . $req->title );
+			$rid           = (int) $req->id;
+			$all_threads[] = $build_thread(
+				'request',
+				$rid,
+				(string) $req->reference_code,
+				(string) $req->title,
+				__( 'Permintaan Layanan', 'archondigital-client-portal' ),
+				PortalHelpers::get_portal_url( array( 'tab' => 'requests', 'request_id' => $rid ) ),
+				__( 'Lihat Permintaan', 'archondigital-client-portal' ),
+				(string) ( $req->updated_at ?? $req->created_at ?? '' )
+			);
 		}
+
 		foreach ( $my_briefs as $brf ) {
-			$threads[] = array( 'type' => 'brief', 'id' => (int) $brf->id, 'label' => $brf->reference_code . ' — Brief' );
+			$bid           = (int) $brf->id;
+			$service_label = $services[ (string) $brf->service_type ] ?? (string) $brf->service_type;
+			$brief_title   = ! empty( $brf->business_name )
+				? sprintf( '%s — %s', (string) $brf->business_name, $service_label )
+				: $service_label;
+			$all_threads[] = $build_thread(
+				'brief',
+				$bid,
+				(string) $brf->reference_code,
+				$brief_title,
+				__( 'Client Brief', 'archondigital-client-portal' ),
+				PortalHelpers::get_portal_url( array( 'tab' => 'briefs', 'brief_id' => $bid ) ),
+				__( 'Lihat Detail Brief', 'archondigital-client-portal' ),
+				(string) ( $brf->updated_at ?? $brf->created_at ?? '' )
+			);
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$req_type = isset( $_GET['context_type'] ) ? sanitize_key( wp_unslash( (string) $_GET['context_type'] ) ) : '';
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$req_id   = isset( $_GET['context_id'] ) ? absint( wp_unslash( (string) $_GET['context_id'] ) ) : 0;
+		usort(
+			$all_threads,
+			static function ( array $a, array $b ): int {
+				if ( $a['unread_count'] > 0 && 0 === $b['unread_count'] ) {
+					return -1;
+				}
+				if ( 0 === $a['unread_count'] && $b['unread_count'] > 0 ) {
+					return 1;
+				}
+				if ( $a['has_messages'] !== $b['has_messages'] ) {
+					return $a['has_messages'] ? -1 : 1;
+				}
+				return $b['sort_ts'] <=> $a['sort_ts'];
+			}
+		);
 
-		$active_context = null;
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only thread selection & search filter.
+		$req_type = isset( $_GET['context_type'] ) ? sanitize_key( wp_unslash( (string) $_GET['context_type'] ) ) : '';
+		$req_id   = isset( $_GET['context_id'] ) ? absint( wp_unslash( (string) $_GET['context_id'] ) ) : 0;
+		$search_q = isset( $_GET['ad_msg_q'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['ad_msg_q'] ) ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$filtered_threads = $all_threads;
+		if ( '' !== $search_q ) {
+			$needle           = function_exists( 'mb_strtolower' ) ? mb_strtolower( $search_q ) : strtolower( $search_q );
+			$filtered_threads = array_values(
+				array_filter(
+					$all_threads,
+					static function ( array $th ) use ( $needle ): bool {
+						$haystack = implode(
+							' ',
+							array(
+								$th['contact_name'],
+								$th['code'],
+								$th['entity_title'],
+								$th['context_badge'],
+								$th['preview'],
+							)
+						);
+						$lower    = function_exists( 'mb_strtolower' ) ? mb_strtolower( $haystack ) : strtolower( $haystack );
+						return false !== strpos( $lower, $needle );
+					}
+				)
+			);
+		}
+
+		$active_thread = null;
 		if ( '' !== $req_type && $req_id > 0 ) {
 			$owned = $this->communication->resolve_owned_context( $req_type, $req_id, $user_id );
 			if ( null !== $owned ) {
-				$active_context = array( 'type' => $req_type, 'id' => $req_id, 'label' => $owned['label'] );
+				foreach ( $all_threads as $th ) {
+					if ( $th['type'] === $req_type && $th['id'] === $req_id ) {
+						$active_thread = $th;
+						break;
+					}
+				}
 			}
-		} elseif ( ! empty( $threads ) ) {
-			$active_context = $threads[0];
 		}
+
+		if ( null === $active_thread && ! empty( $filtered_threads ) ) {
+			$active_thread = $filtered_threads[0];
+		}
+
+		// Preserve query args from $messages_url inside GET search form so plain/non-pretty permalinks keep working.
+		$base_query_args = array();
+		$raw_base_query  = wp_parse_url( $messages_url, PHP_URL_QUERY );
+		if ( is_string( $raw_base_query ) && '' !== $raw_base_query ) {
+			wp_parse_str( $raw_base_query, $base_query_args );
+		}
+		unset( $base_query_args['ad_msg_q'] );
 		?>
-		<div class="ad-portal-card ad-portal-card--padded">
-			<h2 class="ad-portal-h2"><?php echo esc_html__( 'Pesan & Komunikasi Admin', 'archondigital-client-portal' ); ?></h2>
-			<?php if ( empty( $threads ) ) : ?>
-				<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada Client Brief, Permintaan Layanan, atau Proyek untuk diajak berdiskusi.', 'archondigital-client-portal' ); ?></p>
-			<?php else : ?>
-				<div class="ad-portal-filter-row" style="margin-bottom:20px;">
-					<?php foreach ( $threads as $th ) : ?>
-						<?php $is_cur = null !== $active_context && $active_context['type'] === $th['type'] && $active_context['id'] === $th['id']; ?>
-						<a
-							class="ad-filter-btn <?php echo $is_cur ? 'is-active' : ''; ?>"
-							href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'messages', 'context_type' => $th['type'], 'context_id' => $th['id'] ) ) ); ?>"
-						><?php echo esc_html( $th['label'] ); ?></a>
-					<?php endforeach; ?>
+		<?php if ( ! $in_workspace ) : ?>
+			<header class="ad-msgs-header-row" style="margin-bottom:20px;">
+				<div class="ad-msgs-header__text">
+					<h2 class="ad-msgs-header__title" style="font-size:1.375rem;"><?php echo esc_html__( 'Pesan & Notifikasi', 'archondigital-client-portal' ); ?></h2>
+					<p class="ad-msgs-header__desc"><?php echo esc_html__( 'Komunikasi langsung bersama tim Project Manager dan pembaruan sistem portal.', 'archondigital-client-portal' ); ?></p>
+				</div>
+			</header>
+		<?php endif; ?>
+
+		<!-- SaaS Two-Pane Split Inbox -->
+		<section class="ad-msgs-split" aria-label="<?php echo esc_attr__( 'Kotak Masuk Percakapan', 'archondigital-client-portal' ); ?>">
+			<!-- Left Pane: Conversation List -->
+			<div class="ad-msgs-list-pane">
+				<div class="ad-msgs-search-box">
+					<form method="get" action="<?php echo esc_url( strtok( $messages_url, '?' ) ?: $messages_url ); ?>" class="ad-msgs-search-form">
+						<?php foreach ( $base_query_args as $qk => $qv ) : ?>
+							<?php if ( is_scalar( $qv ) ) : ?>
+								<input type="hidden" name="<?php echo esc_attr( (string) $qk ); ?>" value="<?php echo esc_attr( (string) $qv ); ?>" />
+							<?php endif; ?>
+						<?php endforeach; ?>
+						<?php if ( null !== $active_thread && '' !== $req_type && $req_id > 0 ) : ?>
+							<input type="hidden" name="context_type" value="<?php echo esc_attr( $active_thread['type'] ); ?>" />
+							<input type="hidden" name="context_id" value="<?php echo esc_attr( (string) $active_thread['id'] ); ?>" />
+						<?php endif; ?>
+						<div class="ad-msgs-search-input-wrap">
+							<svg class="ad-msgs-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<circle cx="11" cy="11" r="8"></circle>
+								<line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+							</svg>
+							<input
+								type="search"
+								name="ad_msg_q"
+								value="<?php echo esc_attr( $search_q ); ?>"
+								placeholder="<?php echo esc_attr__( 'Cari percakapan...', 'archondigital-client-portal' ); ?>"
+								aria-label="<?php echo esc_attr__( 'Cari percakapan', 'archondigital-client-portal' ); ?>"
+								class="ad-msgs-search-input"
+							/>
+						</div>
+						<?php if ( '' !== $search_q ) : ?>
+							<a class="ad-msgs-search-reset" href="<?php echo esc_url( $messages_url ); ?>">
+								<?php echo esc_html__( 'Reset', 'archondigital-client-portal' ); ?>
+							</a>
+						<?php endif; ?>
+					</form>
 				</div>
 
-				<?php if ( null !== $active_context ) : ?>
-					<?php $thread_messages = $this->messages->get_thread( $active_context['type'], $active_context['id'], $user_id, false ); ?>
-					<div class="ad-portal-subcard">
-						<div class="ad-portal-card-head">
-							<h3 class="ad-portal-h3"><?php echo esc_html( $active_context['label'] ); ?></h3>
-							<?php if ( ! empty( $thread_messages ) ) : ?>
+				<?php if ( empty( $all_threads ) ) : ?>
+					<div class="ad-msgs-list-empty">
+						<p class="ad-msgs-list-empty__title"><?php echo esc_html__( 'Belum ada percakapan', 'archondigital-client-portal' ); ?></p>
+						<p class="ad-msgs-list-empty__desc">
+							<?php echo esc_html__( 'Belum ada Proyek, Permintaan Layanan, atau Client Brief untuk diajak berdiskusi.', 'archondigital-client-portal' ); ?>
+						</p>
+						<a class="ad-overview-btn-primary" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs', 'section' => 'new' ) ) ); ?>">
+							<?php echo esc_html__( 'Ajukan Brief Baru', 'archondigital-client-portal' ); ?>
+						</a>
+					</div>
+				<?php elseif ( empty( $filtered_threads ) ) : ?>
+					<div class="ad-msgs-list-empty">
+						<p class="ad-msgs-list-empty__title"><?php echo esc_html__( 'Percakapan tidak ditemukan', 'archondigital-client-portal' ); ?></p>
+						<p class="ad-msgs-list-empty__desc">
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: %s: search query */
+									__( 'Tidak ada percakapan yang cocok dengan "%s".', 'archondigital-client-portal' ),
+									$search_q
+								)
+							);
+							?>
+						</p>
+						<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $messages_url ); ?>">
+							<?php echo esc_html__( 'Tampilkan Semua Percakapan', 'archondigital-client-portal' ); ?>
+						</a>
+					</div>
+				<?php else : ?>
+					<ul class="ad-msgs-thread-list">
+						<?php foreach ( $filtered_threads as $th ) : ?>
+							<?php
+							$is_active  = null !== $active_thread && $active_thread['type'] === $th['type'] && $active_thread['id'] === $th['id'];
+							$is_unread  = $th['unread_count'] > 0;
+							$thread_args = array(
+								'tab'          => 'messages',
+								'context_type' => $th['type'],
+								'context_id'   => $th['id'],
+							);
+							if ( '' !== $search_q ) {
+								$thread_args['ad_msg_q'] = $search_q;
+							}
+							$thread_url = PortalHelpers::get_portal_url( $thread_args );
+							?>
+							<li class="ad-msgs-thread-item <?php echo $is_active ? 'is-active' : ''; ?> <?php echo $is_unread ? 'is-unread' : ''; ?>">
+								<a class="ad-msgs-thread-link" href="<?php echo esc_url( $thread_url ); ?>" <?php echo $is_active ? 'aria-current="true"' : ''; ?>>
+									<div class="ad-msgs-avatar <?php echo ( $is_active || $is_unread ) ? 'is-navy' : 'is-subtle'; ?>" aria-hidden="true">
+										<?php echo esc_html( $th['initials'] ); ?>
+									</div>
+									<div class="ad-msgs-thread-link__body">
+										<div class="ad-msgs-thread-link__top">
+											<span class="ad-msgs-thread-link__name"><?php echo esc_html( $th['contact_name'] ); ?></span>
+											<span class="ad-msgs-thread-link__time ad-tabular"><?php echo esc_html( $th['time_label'] ); ?></span>
+										</div>
+										<p class="ad-msgs-thread-link__context">
+											<?php echo esc_html( sprintf( '%s • %s', $th['context_badge'], $th['entity_title'] ) ); ?>
+										</p>
+										<p class="ad-msgs-thread-link__preview"><?php echo esc_html( $th['preview'] ); ?></p>
+									</div>
+									<?php if ( $is_unread ) : ?>
+										<span
+											class="ad-msgs-unread-dot"
+											title="<?php echo esc_attr( sprintf( __( '%d pesan belum dibaca', 'archondigital-client-portal' ), $th['unread_count'] ) ); ?>"
+											aria-label="<?php echo esc_attr( sprintf( __( '%d pesan belum dibaca', 'archondigital-client-portal' ), $th['unread_count'] ) ); ?>"
+										></span>
+									<?php endif; ?>
+								</a>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
+			</div>
+
+			<!-- Right Pane: Conversation Thread & Reply Composer -->
+			<div class="ad-msgs-detail-pane">
+				<?php if ( null === $active_thread ) : ?>
+					<div class="ad-msgs-detail-empty">
+						<div class="ad-msgs-detail-empty__icon" aria-hidden="true">
+							<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+							</svg>
+						</div>
+						<p class="ad-msgs-detail-empty__title">
+							<?php
+							echo esc_html(
+								empty( $all_threads )
+									? __( 'Belum ada percakapan aktif', 'archondigital-client-portal' )
+									: __( 'Pilih percakapan untuk memulai', 'archondigital-client-portal' )
+							);
+							?>
+						</p>
+						<p class="ad-msgs-detail-empty__desc">
+							<?php
+							echo esc_html(
+								empty( $all_threads )
+									? __( 'Setelah Anda mengajukan Client Brief atau memiliki proyek aktif, riwayat komunikasi bersama tim ArchonDigital akan tersedia di sini.', 'archondigital-client-portal' )
+									: __( 'Pilih salah satu percakapan dari daftar di sebelah kiri untuk membaca balasan dan mengirim pesan.', 'archondigital-client-portal' )
+							);
+							?>
+						</p>
+					</div>
+				<?php else : ?>
+					<?php $thread_messages = $active_thread['messages']; ?>
+					<div class="ad-msgs-detail-head">
+						<div class="ad-msgs-detail-head__identity">
+							<div class="ad-msgs-avatar is-navy" aria-hidden="true"><?php echo esc_html( $active_thread['initials'] ); ?></div>
+							<div class="ad-msgs-detail-head__meta">
+								<h2 class="ad-msgs-detail-head__name"><?php echo esc_html( $active_thread['contact_name'] ); ?></h2>
+								<p class="ad-msgs-detail-head__sub">
+									<?php
+									echo esc_html(
+										sprintf(
+											'%s • %s (%s)',
+											$active_thread['context_badge'],
+											$active_thread['entity_title'],
+											$active_thread['code']
+										)
+									);
+									?>
+								</p>
+							</div>
+						</div>
+
+						<div class="ad-msgs-detail-head__actions">
+							<?php if ( $active_thread['unread_count'] > 0 ) : ?>
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 									<input type="hidden" name="action" value="ad_portal_mark_thread_read" />
-									<input type="hidden" name="context_type" value="<?php echo esc_attr( $active_context['type'] ); ?>" />
-									<input type="hidden" name="context_id" value="<?php echo esc_attr( (string) $active_context['id'] ); ?>" />
-									<?php wp_nonce_field( 'ad_mark_thread_read_' . $active_context['type'] . '_' . $active_context['id'], 'ad_thread_read_nonce' ); ?>
-									<button type="submit" class="ad-btn ad-btn-outline-light"><?php echo esc_html__( 'Tandai Sudah Dibaca', 'archondigital-client-portal' ); ?></button>
+									<input type="hidden" name="context_type" value="<?php echo esc_attr( $active_thread['type'] ); ?>" />
+									<input type="hidden" name="context_id" value="<?php echo esc_attr( (string) $active_thread['id'] ); ?>" />
+									<?php wp_nonce_field( 'ad_mark_thread_read_' . $active_thread['type'] . '_' . $active_thread['id'], 'ad_thread_read_nonce' ); ?>
+									<button type="submit" class="ad-msgs-mark-btn">
+										<?php echo esc_html__( 'Tandai Sudah Dibaca', 'archondigital-client-portal' ); ?>
+									</button>
 								</form>
 							<?php endif; ?>
+							<a class="ad-msgs-context-link" href="<?php echo esc_url( $active_thread['detail_url'] ); ?>">
+								<?php echo esc_html( $active_thread['detail_cta'] ); ?>
+							</a>
 						</div>
-
-						<div class="ad-portal-thread">
-							<?php if ( empty( $thread_messages ) ) : ?>
-								<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada pesan dalam percakapan ini. Kirim pesan pertama Anda di bawah.', 'archondigital-client-portal' ); ?></p>
-							<?php else : ?>
-								<?php foreach ( $thread_messages as $msg ) : ?>
-									<div class="ad-portal-msg ad-portal-msg--<?php echo 'admin' === $msg->sender_role ? 'admin' : 'client'; ?>">
-										<div class="ad-portal-msg__meta">
-											<strong><?php echo esc_html( 'admin' === $msg->sender_role ? __( 'Admin ArchonDigital', 'archondigital-client-portal' ) : __( 'Anda', 'archondigital-client-portal' ) ); ?></strong>
-											<span><?php echo esc_html( PortalHelpers::format_date( $msg->created_at ) ); ?></span>
-										</div>
-										<div class="ad-portal-msg__body"><?php echo nl2br( esc_html( $msg->body ) ); ?></div>
-									</div>
-								<?php endforeach; ?>
-							<?php endif; ?>
-						</div>
-
-						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ad-portal-form" style="margin-top:20px;">
-							<input type="hidden" name="action" value="ad_portal_send_client_message" />
-							<input type="hidden" name="context_type" value="<?php echo esc_attr( $active_context['type'] ); ?>" />
-							<input type="hidden" name="context_id" value="<?php echo esc_attr( (string) $active_context['id'] ); ?>" />
-							<?php wp_nonce_field( 'ad_send_message_' . $active_context['type'] . '_' . $active_context['id'], 'ad_message_nonce' ); ?>
-							<div class="ad-portal-field">
-								<label for="ad-msg-body"><?php echo esc_html__( 'Tulis Pesan', 'archondigital-client-portal' ); ?></label>
-								<textarea id="ad-msg-body" name="message_body" rows="3" class="ad-textarea" required minlength="2" maxlength="3000" placeholder="<?php echo esc_attr__( 'Tulis pertanyaan atau pembaruan untuk tim ArchonDigital...', 'archondigital-client-portal' ); ?>"></textarea>
-							</div>
-							<button type="submit" class="ad-btn ad-btn-primary"><?php echo esc_html__( 'Kirim Pesan', 'archondigital-client-portal' ); ?></button>
-						</form>
 					</div>
+
+					<div class="ad-msgs-transcript">
+						<?php if ( empty( $thread_messages ) ) : ?>
+							<div class="ad-msgs-transcript-empty">
+								<p class="ad-msgs-transcript-empty__text">
+									<?php echo esc_html__( 'Belum ada pesan dalam percakapan ini. Tulis pertanyaan atau pembaruan pertama Anda di bawah.', 'archondigital-client-portal' ); ?>
+								</p>
+							</div>
+						<?php else : ?>
+							<?php foreach ( $thread_messages as $msg ) : ?>
+								<?php
+								$is_admin    = ( 'admin' === (string) $msg->sender_role );
+								$sender_uid  = isset( $msg->sender_user_id ) ? (int) $msg->sender_user_id : 0;
+								$admin_real  = $is_admin ? $resolve_user_name( $sender_uid ) : '';
+								$sender_name = $is_admin
+									? ( '' !== $admin_real ? $admin_real : __( 'Tim ArchonDigital', 'archondigital-client-portal' ) )
+									: $client_name;
+								$bubble_init = $is_admin ? $this->build_user_initials( $sender_name ) : $client_initials;
+								?>
+								<div class="ad-msgs-bubble-row <?php echo $is_admin ? 'is-admin' : 'is-client'; ?>">
+									<div class="ad-msgs-bubble-avatar <?php echo $is_admin ? 'is-navy' : 'is-client-tint'; ?>" aria-hidden="true">
+										<?php echo esc_html( $bubble_init ); ?>
+									</div>
+									<div class="ad-msgs-bubble <?php echo $is_admin ? 'is-admin' : 'is-client'; ?>">
+										<div class="ad-msgs-bubble__sender">
+											<?php echo esc_html( $is_admin ? $sender_name : __( 'Anda', 'archondigital-client-portal' ) ); ?>
+										</div>
+										<div class="ad-msgs-bubble__body"><?php echo nl2br( esc_html( (string) $msg->body ) ); ?></div>
+										<span class="ad-msgs-bubble__time ad-tabular">
+											<?php echo esc_html( PortalHelpers::format_date( (string) $msg->created_at ) ); ?>
+										</span>
+									</div>
+								</div>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</div>
+
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ad-msgs-composer">
+						<input type="hidden" name="action" value="ad_portal_send_client_message" />
+						<input type="hidden" name="context_type" value="<?php echo esc_attr( $active_thread['type'] ); ?>" />
+						<input type="hidden" name="context_id" value="<?php echo esc_attr( (string) $active_thread['id'] ); ?>" />
+						<?php wp_nonce_field( 'ad_send_message_' . $active_thread['type'] . '_' . $active_thread['id'], 'ad_message_nonce' ); ?>
+						<label class="ad-sr-only" for="ad-msg-body"><?php echo esc_html__( 'Tulis pesan', 'archondigital-client-portal' ); ?></label>
+						<textarea
+							id="ad-msg-body"
+							name="message_body"
+							rows="1"
+							required
+							minlength="2"
+							maxlength="3000"
+							class="ad-msgs-composer__input"
+							placeholder="<?php echo esc_attr( sprintf( __( 'Tulis balasan untuk %s...', 'archondigital-client-portal' ), $active_thread['contact_name'] ) ); ?>"
+						></textarea>
+						<button type="submit" class="ad-msgs-composer__submit">
+							<span><?php echo esc_html__( 'Kirim', 'archondigital-client-portal' ); ?></span>
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<line x1="22" y1="2" x2="11" y2="13"></line>
+								<polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+							</svg>
+						</button>
+					</form>
 				<?php endif; ?>
-			<?php endif; ?>
-		</div>
+			</div>
+		</section>
+
+		<?php if ( $in_workspace ) : ?>
+			<!-- Recent System Notifications Strip Below Split Inbox -->
+			<?php $this->render_notifications_list_card( $user_id, 5, true ); ?>
+		<?php endif; ?>
 		<?php
 	}
 
 	/**
-	 * Notifications tab with mark read & mark all read controls.
+	 * Notifications tab with chronological history, mark read, and mark all read controls.
 	 */
-	private function render_notifications_tab( int $user_id ): void {
-		$items  = $this->notifications->get_by_user( $user_id, 50 );
-		$unread = $this->notifications->count_unread( $user_id );
+	private function render_notifications_tab( int $user_id, bool $in_workspace = false ): void {
 		?>
-		<div class="ad-portal-card ad-portal-card--padded">
-			<div class="ad-portal-card-head">
-				<h2 class="ad-portal-h2"><?php echo esc_html__( 'Notifikasi Portal', 'archondigital-client-portal' ); ?></h2>
-				<?php if ( $unread > 0 ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<input type="hidden" name="action" value="ad_portal_mark_all_notifications_read" />
-						<?php wp_nonce_field( 'ad_mark_all_notifs', 'ad_notif_all_nonce' ); ?>
-						<button type="submit" class="ad-btn ad-btn-outline-light"><?php echo esc_html__( 'Tandai Semua Dibaca', 'archondigital-client-portal' ); ?></button>
-					</form>
-				<?php endif; ?>
-			</div>
+		<?php if ( ! $in_workspace ) : ?>
+			<header class="ad-msgs-header-row" style="margin-bottom:20px;">
+				<div class="ad-msgs-header__text">
+					<h2 class="ad-msgs-header__title" style="font-size:1.375rem;"><?php echo esc_html__( 'Notifikasi Portal', 'archondigital-client-portal' ); ?></h2>
+					<p class="ad-msgs-header__desc"><?php echo esc_html__( 'Pembaruan status proyek, pesan masuk, dan aktivitas akun portal Anda.', 'archondigital-client-portal' ); ?></p>
+				</div>
+			</header>
+		<?php endif; ?>
+
+		<?php $this->render_notifications_list_card( $user_id, 50, false ); ?>
+		<?php
+	}
+
+	/**
+	 * Shared card renderer for System Notifications (used both in full Notifications tab and Messages strip).
+	 */
+	private function render_notifications_list_card( int $user_id, int $limit, bool $is_preview_strip ): void {
+		$items      = $this->notifications->get_by_user( $user_id, $limit );
+		$unread     = $this->notifications->count_unread( $user_id );
+		$notifs_url = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
+		$heading    = $is_preview_strip
+			? __( 'Notifikasi Sistem', 'archondigital-client-portal' )
+			: __( 'Riwayat Notifikasi', 'archondigital-client-portal' );
+		?>
+		<section class="ad-notifs-card" aria-label="<?php echo esc_attr( $heading ); ?>">
+			<header class="ad-notifs-card__head">
+				<div class="ad-notifs-card__title-wrap">
+					<h2 class="ad-notifs-card__title"><?php echo esc_html( $heading ); ?></h2>
+					<?php if ( ! $is_preview_strip ) : ?>
+						<span class="ad-notifs-card__count ad-tabular">
+							<?php
+							echo esc_html(
+								$unread > 0
+									? sprintf( __( '%d belum dibaca', 'archondigital-client-portal' ), $unread )
+									: __( 'Semua sudah dibaca', 'archondigital-client-portal' )
+							);
+							?>
+						</span>
+					<?php endif; ?>
+				</div>
+
+				<div class="ad-notifs-card__head-actions">
+					<?php if ( $unread > 0 ) : ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="ad_portal_mark_all_notifications_read" />
+							<?php wp_nonce_field( 'ad_mark_all_notifs', 'ad_notif_all_nonce' ); ?>
+							<button type="submit" class="ad-notifs-mark-all-btn">
+								<?php echo esc_html__( 'Tandai semua dibaca', 'archondigital-client-portal' ); ?>
+							</button>
+						</form>
+					<?php endif; ?>
+					<?php if ( $is_preview_strip && ! empty( $items ) ) : ?>
+						<a class="ad-overview-card-link" href="<?php echo esc_url( $notifs_url ); ?>">
+							<?php echo esc_html__( 'Lihat Semua', 'archondigital-client-portal' ); ?>
+						</a>
+					<?php endif; ?>
+				</div>
+			</header>
 
 			<?php if ( empty( $items ) ) : ?>
-				<p class="ad-portal-empty"><?php echo esc_html__( 'Belum ada notifikasi baru.', 'archondigital-client-portal' ); ?></p>
+				<div class="ad-notifs-empty">
+					<p class="ad-notifs-empty__title"><?php echo esc_html__( 'Belum ada notifikasi baru', 'archondigital-client-portal' ); ?></p>
+					<p class="ad-notifs-empty__desc">
+						<?php echo esc_html__( 'Pembaruan milestone proyek, status Client Brief, dan balasan tim ArchonDigital akan muncul di sini.', 'archondigital-client-portal' ); ?>
+					</p>
+				</div>
 			<?php else : ?>
-				<div style="display:flex;flex-direction:column;gap:12px;">
+				<ul class="ad-notifs-list">
 					<?php foreach ( $items as $notif ) : ?>
 						<?php
-						$detail_args = array( 'tab' => $notif->target_tab ?: 'overview' );
-						if ( 'messages' === $detail_args['tab'] && ! empty( $notif->context_type ) && (int) $notif->context_id > 0 ) {
-							$detail_args['context_type'] = (string) $notif->context_type;
-							$detail_args['context_id']   = (int) $notif->context_id;
-						}
+						$is_unread = 0 === (int) $notif->is_read;
+						$meta      = $this->resolve_notification_presentation( $notif, $user_id );
 						?>
-						<div class="ad-portal-subcard <?php echo 0 === (int) $notif->is_read ? 'is-unread' : ''; ?>">
-							<div class="ad-portal-card-head">
-								<strong><?php echo esc_html( $notif->title ); ?></strong>
-								<span class="ad-portal-badge <?php echo 0 === (int) $notif->is_read ? 'ad-portal-badge--info' : 'ad-portal-badge--neutral'; ?>">
-									<?php echo esc_html( 0 === (int) $notif->is_read ? __( 'Belum Dibaca', 'archondigital-client-portal' ) : __( 'Dibaca', 'archondigital-client-portal' ) ); ?>
-								</span>
-							</div>
-							<p style="margin:6px 0;"><?php echo esc_html( $notif->message ); ?></p>
-							<div class="ad-portal-card-head" style="margin-top:8px;">
-								<span class="ad-portal-muted"><?php echo esc_html( PortalHelpers::format_date( $notif->created_at ) ); ?></span>
-								<div class="ad-portal-actions">
-									<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( PortalHelpers::get_portal_url( $detail_args ) ); ?>"><?php echo esc_html__( 'Lihat Detail', 'archondigital-client-portal' ); ?></a>
-									<?php if ( 0 === (int) $notif->is_read ) : ?>
-										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-											<input type="hidden" name="action" value="ad_portal_mark_notification_read" />
-											<input type="hidden" name="notification_id" value="<?php echo esc_attr( (string) $notif->id ); ?>" />
-											<?php wp_nonce_field( 'ad_mark_notif_' . (int) $notif->id, 'ad_notif_nonce' ); ?>
-											<button type="submit" class="ad-btn ad-btn-outline-light"><?php echo esc_html__( 'Tandai Dibaca', 'archondigital-client-portal' ); ?></button>
-										</form>
+						<li class="ad-notifs-item <?php echo $is_unread ? 'is-unread' : 'is-read'; ?>">
+							<div class="ad-notifs-item__main">
+								<span class="ad-notifs-item__icon ad-notifs-item__icon--<?php echo esc_attr( $meta['tone'] ); ?>" aria-hidden="true">
+									<?php if ( 'message' === $meta['icon'] ) : ?>
+										<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+										</svg>
+									<?php elseif ( 'brief' === $meta['icon'] ) : ?>
+										<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+											<polyline points="14 2 14 8 20 8"></polyline>
+										</svg>
+									<?php elseif ( 'success' === $meta['icon'] ) : ?>
+										<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+											<polyline points="22 4 12 14.01 9 11.01"></polyline>
+										</svg>
+									<?php else : ?>
+										<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+											<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+										</svg>
 									<?php endif; ?>
+								</span>
+
+								<div class="ad-notifs-item__content">
+									<div class="ad-notifs-item__top">
+										<span class="ad-notifs-item__cat <?php echo $is_unread ? 'is-unread' : ''; ?>">
+											<?php echo esc_html( $meta['category'] ); ?>
+										</span>
+										<?php if ( ! $is_preview_strip ) : ?>
+											<span class="ad-portal-badge <?php echo $is_unread ? 'ad-portal-badge--info' : 'ad-portal-badge--neutral'; ?>">
+												<?php echo esc_html( $is_unread ? __( 'Belum Dibaca', 'archondigital-client-portal' ) : __( 'Dibaca', 'archondigital-client-portal' ) ); ?>
+											</span>
+										<?php endif; ?>
+									</div>
+									<p class="ad-notifs-item__title"><?php echo esc_html( (string) $notif->title ); ?></p>
+									<p class="ad-notifs-item__desc"><?php echo esc_html( (string) $notif->message ); ?></p>
+									<span class="ad-notifs-item__time ad-tabular">
+										<?php echo esc_html( PortalHelpers::format_date( (string) $notif->created_at ) ); ?>
+									</span>
 								</div>
 							</div>
-						</div>
+
+							<div class="ad-notifs-item__actions">
+								<a class="ad-notifs-detail-link" href="<?php echo esc_url( $meta['detail_url'] ); ?>">
+									<?php echo esc_html__( 'Lihat Detail', 'archondigital-client-portal' ); ?>
+								</a>
+								<?php if ( $is_unread ) : ?>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+										<input type="hidden" name="action" value="ad_portal_mark_notification_read" />
+										<input type="hidden" name="notification_id" value="<?php echo esc_attr( (string) $notif->id ); ?>" />
+										<?php wp_nonce_field( 'ad_mark_notif_' . (int) $notif->id, 'ad_notif_nonce' ); ?>
+										<button type="submit" class="ad-notifs-read-btn">
+											<?php echo esc_html__( 'Tandai dibaca', 'archondigital-client-portal' ); ?>
+										</button>
+									</form>
+								<?php else : ?>
+									<span class="ad-notifs-read-label"><?php echo esc_html__( 'Dibaca', 'archondigital-client-portal' ); ?></span>
+								<?php endif; ?>
+							</div>
+						</li>
 					<?php endforeach; ?>
-				</div>
+				</ul>
 			<?php endif; ?>
-		</div>
+		</section>
 		<?php
+	}
+
+	/**
+	 * Map a notification row to safe category metadata and an ownership-checked destination URL.
+	 *
+	 * @return array{category:string,icon:string,tone:string,detail_url:string}
+	 */
+	private function resolve_notification_presentation( object $notif, int $user_id ): array {
+		$event_type   = sanitize_key( (string) ( $notif->event_type ?? '' ) );
+		$target_tab   = sanitize_key( (string) ( $notif->target_tab ?? 'overview' ) );
+		$context_type = sanitize_key( (string) ( $notif->context_type ?? '' ) );
+		$context_id   = isset( $notif->context_id ) ? (int) $notif->context_id : 0;
+
+		$category = __( 'Pembaruan Portal', 'archondigital-client-portal' );
+		$icon     = 'bell';
+		$tone     = 'navy';
+
+		if ( 'new_message' === $event_type ) {
+			$category = __( 'Pesan Baru', 'archondigital-client-portal' );
+			$icon     = 'message';
+			$tone     = 'cyan';
+		} elseif ( in_array( $event_type, array( 'project_created', 'project_status_changed' ), true ) ) {
+			$category = __( 'Update Proyek', 'archondigital-client-portal' );
+			$icon     = 'project_created' === $event_type ? 'success' : 'bell';
+			$tone     = 'navy';
+		} elseif ( in_array( $event_type, array( 'brief_submitted', 'brief_status_changed' ), true ) ) {
+			$category = __( 'Client Brief', 'archondigital-client-portal' );
+			$icon     = 'brief';
+			$tone     = 'navy';
+		} elseif ( in_array( $event_type, array( 'request_created', 'request_status_changed', 'info_requested' ), true ) ) {
+			$category = __( 'Permintaan Layanan', 'archondigital-client-portal' );
+			$icon     = 'brief';
+			$tone     = 'warning';
+		}
+
+		$detail_args = array( 'tab' => '' !== $target_tab ? $target_tab : 'overview' );
+		if ( $context_id > 0 ) {
+			if ( 'messages' === $detail_args['tab'] && in_array( $context_type, array( 'brief', 'request', 'project' ), true ) ) {
+				if ( null !== $this->communication->resolve_owned_context( $context_type, $context_id, $user_id ) ) {
+					$detail_args['context_type'] = $context_type;
+					$detail_args['context_id']   = $context_id;
+				}
+			} elseif ( 'projects' === $detail_args['tab'] && 'project' === $context_type ) {
+				if ( null !== $this->projects->find_for_user( $context_id, $user_id ) ) {
+					$detail_args['project_id'] = $context_id;
+				}
+			} elseif ( 'briefs' === $detail_args['tab'] && 'brief' === $context_type ) {
+				if ( null !== $this->briefs->find_for_user( $context_id, $user_id ) ) {
+					$detail_args['brief_id'] = $context_id;
+				}
+			} elseif ( 'requests' === $detail_args['tab'] && 'request' === $context_type ) {
+				if ( null !== $this->requests->find_for_user( $context_id, $user_id ) ) {
+					$detail_args['request_id'] = $context_id;
+				}
+			}
+		}
+
+		return array(
+			'category'   => $category,
+			'icon'       => $icon,
+			'tone'       => $tone,
+			'detail_url' => PortalHelpers::get_portal_url( $detail_args ),
+		);
 	}
 
 	/**
