@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace ArchonDigital\ClientPortal\Views;
 
+use ArchonDigital\ClientPortal\Integration\WooCommerceDownloadsIntegration;
 use ArchonDigital\ClientPortal\Modules\AuthModule;
 use ArchonDigital\ClientPortal\Modules\BriefModule;
 use ArchonDigital\ClientPortal\Modules\CommunicationModule;
@@ -2033,19 +2034,23 @@ final class DashboardViews {
 									<div class="ad-order-downloads-list">
 										<?php foreach ( $downloads as $download ) : ?>
 											<?php
-											$dl_url        = isset( $download['download_url'] ) ? (string) $download['download_url'] : '';
-											$dl_name       = isset( $download['download_name'] ) && '' !== $download['download_name'] ? (string) $download['download_name'] : (string) ( $download['product_name'] ?? __( 'File Produk', 'archondigital-client-portal' ) );
-											$product_name  = isset( $download['product_name'] ) ? (string) $download['product_name'] : '';
-											$remaining_raw = isset( $download['downloads_remaining'] ) ? trim( (string) $download['downloads_remaining'] ) : '';
-											$is_unlimited  = ( '' === $remaining_raw );
-											$remaining_num = $is_unlimited ? null : max( 0, (int) $remaining_raw );
-											$remaining     = $is_unlimited ? __( 'Tak terbatas', 'archondigital-client-portal' ) : (string) $remaining_num;
-											$expires_raw   = isset( $download['access_expires'] ) ? trim( (string) $download['access_expires'] ) : '';
-											$expires_ts    = ( '' !== $expires_raw && '0000-00-00' !== substr( $expires_raw, 0, 10 ) ) ? strtotime( $expires_raw ) : false;
-											$now_ts        = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
-											$is_expired    = ( false !== $expires_ts && (int) $expires_ts < $now_ts );
-											$is_exhausted  = ( ! $is_unlimited && null !== $remaining_num && $remaining_num <= 0 );
-											$is_permitted  = ( '' !== $dl_url && ! $is_expired && ! $is_exhausted );
+											if ( ! is_array( $download ) ) {
+												continue;
+											}
+											$evaluated    = WooCommerceDownloadsIntegration::evaluate_download_entry( $download, $user_id, $order );
+											if ( ! $evaluated['is_owner'] ) {
+												continue;
+											}
+											$dl_url       = (string) $evaluated['download_url'];
+											$dl_name      = (string) $evaluated['file_name'];
+											$product_name = (string) $evaluated['product_name'];
+											$remaining    = $evaluated['is_unlimited']
+												? __( 'Tak terbatas', 'archondigital-client-portal' )
+												: (string) ( (int) $evaluated['remaining_num'] );
+											$expires_ts   = $evaluated['expires_ts'];
+											$is_expired   = (bool) $evaluated['is_expired'];
+											$is_exhausted = (bool) $evaluated['is_exhausted'];
+											$is_permitted = (bool) $evaluated['is_permitted'];
 											?>
 											<div class="ad-order-download-row">
 												<div class="ad-order-download-row__meta">
@@ -2859,10 +2864,7 @@ final class DashboardViews {
 		if ( is_array( $wc_downloads ) && ( ! empty( $wc_downloads ) || $wc_customer_synced || ! function_exists( 'wc_get_customer_available_downloads' ) ) ) {
 			$raw_downloads = $wc_downloads;
 		} elseif ( function_exists( 'wc_get_customer_available_downloads' ) ) {
-			$raw_downloads = (array) apply_filters(
-				'woocommerce_customer_get_downloadable_products',
-				wc_get_customer_available_downloads( $user_id )
-			);
+			$raw_downloads = wc_get_customer_available_downloads( $user_id );
 		} else {
 			$raw_downloads = array();
 		}
@@ -2890,12 +2892,6 @@ final class DashboardViews {
 					$order_cache[ $order_id ] = ( $fetched instanceof \WC_Order && ! ( $fetched instanceof \WC_Order_Refund ) ) ? $fetched : null;
 				}
 				$order = $order_cache[ $order_id ];
-
-				if ( $order instanceof \WC_Order ) {
-					if ( (int) $order->get_customer_id() !== $user_id && ! current_user_can( 'manage_woocommerce' ) ) {
-						continue;
-					}
-				}
 			}
 
 			$product_id = isset( $dl['product_id'] ) ? absint( $dl['product_id'] ) : 0;
@@ -2908,66 +2904,16 @@ final class DashboardViews {
 				$product = $product_cache[ $product_id ];
 			}
 
-			$download_url  = isset( $dl['download_url'] ) ? (string) $dl['download_url'] : '';
-			$product_name  = isset( $dl['product_name'] ) ? trim( (string) $dl['product_name'] ) : '';
-			if ( '' === $product_name && $product instanceof \WC_Product ) {
-				$product_name = trim( $product->get_name() );
+			$evaluated = WooCommerceDownloadsIntegration::evaluate_download_entry( $dl, $user_id, $order, $product );
+			if ( ! $evaluated['is_owner'] ) {
+				continue;
 			}
 
-			$file_name = isset( $dl['download_name'] ) && '' !== trim( (string) $dl['download_name'] )
-				? trim( (string) $dl['download_name'] )
-				: ( '' !== $product_name ? $product_name : __( 'File Produk Digital', 'archondigital-client-portal' ) );
-
-			$remaining_raw = isset( $dl['downloads_remaining'] ) ? trim( (string) $dl['downloads_remaining'] ) : '';
-			$is_unlimited  = ( '' === $remaining_raw );
-			$remaining_num = $is_unlimited ? null : max( 0, (int) $remaining_raw );
-
-			$expires_raw = isset( $dl['access_expires'] ) ? trim( (string) $dl['access_expires'] ) : '';
-			$expires_ts  = ( '' !== $expires_raw && '0000-00-00' !== substr( $expires_raw, 0, 10 ) ) ? strtotime( $expires_raw ) : false;
-			$now_ts      = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
-			$is_expired  = ( false !== $expires_ts && (int) $expires_ts < $now_ts );
-			$is_exhausted = ( ! $is_unlimited && null !== $remaining_num && $remaining_num <= 0 );
-			$order_perm   = ( ! $order instanceof \WC_Order ) || $order->is_download_permitted();
-			$is_permitted = ( '' !== $download_url && $order_perm && ! $is_expired && ! $is_exhausted );
-
-			if ( $is_unlimited ) {
-				$quota_label = __( 'Tidak Terbatas', 'archondigital-client-portal' );
-			} elseif ( $product instanceof \WC_Product && $product->get_download_limit() > 0 && null !== $remaining_num && $remaining_num > 0 && $remaining_num <= (int) $product->get_download_limit() ) {
-				$quota_label = sprintf(
-					/* translators: 1: remaining downloads, 2: total download limit */
-					__( '%1$d dari %2$d tersisa', 'archondigital-client-portal' ),
-					$remaining_num,
-					(int) $product->get_download_limit()
-				);
-			} else {
-				$quota_label = sprintf(
-					/* translators: %d: remaining downloads */
-					__( '%d tersisa', 'archondigital-client-portal' ),
-					(int) $remaining_num
-				);
-			}
-
-			$expiry_label = false !== $expires_ts
-				? wp_date( 'd M Y', (int) $expires_ts, new \DateTimeZone( 'UTC' ) )
-				: __( 'Tidak Ada', 'archondigital-client-portal' );
-
-			$order_ref = $order instanceof \WC_Order
-				? '#' . $order->get_order_number()
-				: ( $order_id > 0 ? '#' . $order_id : '—' );
-			$order_url = $order instanceof \WC_Order ? $order->get_view_order_url() : '';
-
-			if ( '' !== $product_name && $product_name !== $file_name ) {
-				$sub_label = $product_name;
-			} elseif ( ! $is_permitted ) {
-				$sub_label = __( 'Akses unduhan tidak aktif', 'archondigital-client-portal' );
-			} else {
-				$sub_label = __( 'Produk Digital WooCommerce', 'archondigital-client-portal' );
-			}
-
-			if ( $is_permitted ) {
+			if ( $evaluated['is_permitted'] ) {
 				++$available_downloads_count;
 			}
 
+			$product_name = (string) $evaluated['product_name'];
 			if ( $product_id > 0 ) {
 				$product_keys[ 'p_' . $product_id ] = true;
 			} elseif ( '' !== $product_name ) {
@@ -2975,14 +2921,14 @@ final class DashboardViews {
 			}
 
 			$normalized_items[] = array(
-				'file_name'    => $file_name,
-				'sub_label'    => $sub_label,
-				'order_ref'    => $order_ref,
-				'order_url'    => $order_url,
-				'quota_label'  => $quota_label,
-				'expiry_label' => $expiry_label,
-				'is_permitted' => $is_permitted,
-				'download_url' => $download_url,
+				'file_name'    => (string) $evaluated['file_name'],
+				'sub_label'    => (string) $evaluated['sub_label'],
+				'order_ref'    => (string) $evaluated['order_ref'],
+				'order_url'    => (string) $evaluated['order_url'],
+				'quota_label'  => (string) $evaluated['quota_label'],
+				'expiry_label' => (string) $evaluated['expiry_label'],
+				'is_permitted' => (bool) $evaluated['is_permitted'],
+				'download_url' => (string) $evaluated['download_url'],
 			);
 		}
 
