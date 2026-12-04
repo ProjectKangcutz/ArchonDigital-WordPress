@@ -2033,13 +2033,19 @@ final class DashboardViews {
 									<div class="ad-order-downloads-list">
 										<?php foreach ( $downloads as $download ) : ?>
 											<?php
-											$dl_url       = isset( $download['download_url'] ) ? (string) $download['download_url'] : '';
-											$dl_name      = isset( $download['download_name'] ) && '' !== $download['download_name'] ? (string) $download['download_name'] : (string) ( $download['product_name'] ?? __( 'File Produk', 'archondigital-client-portal' ) );
-											$product_name = isset( $download['product_name'] ) ? (string) $download['product_name'] : '';
-											$remaining    = isset( $download['downloads_remaining'] ) && '' !== (string) $download['downloads_remaining']
-												? (string) $download['downloads_remaining']
-												: __( 'Tak terbatas', 'archondigital-client-portal' );
-											$expires_raw  = isset( $download['access_expires'] ) ? (string) $download['access_expires'] : '';
+											$dl_url        = isset( $download['download_url'] ) ? (string) $download['download_url'] : '';
+											$dl_name       = isset( $download['download_name'] ) && '' !== $download['download_name'] ? (string) $download['download_name'] : (string) ( $download['product_name'] ?? __( 'File Produk', 'archondigital-client-portal' ) );
+											$product_name  = isset( $download['product_name'] ) ? (string) $download['product_name'] : '';
+											$remaining_raw = isset( $download['downloads_remaining'] ) ? trim( (string) $download['downloads_remaining'] ) : '';
+											$is_unlimited  = ( '' === $remaining_raw );
+											$remaining_num = $is_unlimited ? null : max( 0, (int) $remaining_raw );
+											$remaining     = $is_unlimited ? __( 'Tak terbatas', 'archondigital-client-portal' ) : (string) $remaining_num;
+											$expires_raw   = isset( $download['access_expires'] ) ? trim( (string) $download['access_expires'] ) : '';
+											$expires_ts    = ( '' !== $expires_raw && '0000-00-00' !== substr( $expires_raw, 0, 10 ) ) ? strtotime( $expires_raw ) : false;
+											$now_ts        = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
+											$is_expired    = ( false !== $expires_ts && (int) $expires_ts < $now_ts );
+											$is_exhausted  = ( ! $is_unlimited && null !== $remaining_num && $remaining_num <= 0 );
+											$is_permitted  = ( '' !== $dl_url && ! $is_expired && ! $is_exhausted );
 											?>
 											<div class="ad-order-download-row">
 												<div class="ad-order-download-row__meta">
@@ -2051,18 +2057,33 @@ final class DashboardViews {
 															$meta_parts[] = $product_name;
 														}
 														$meta_parts[] = sprintf( __( 'Sisa unduhan: %s', 'archondigital-client-portal' ), $remaining );
-														if ( '' !== $expires_raw && false !== strtotime( $expires_raw ) ) {
-															$meta_parts[] = sprintf( __( 'Berlaku hingga: %s', 'archondigital-client-portal' ), wp_date( 'd M Y', strtotime( $expires_raw ) ) );
+														if ( false !== $expires_ts ) {
+															$meta_parts[] = sprintf(
+																__( 'Berlaku hingga: %s', 'archondigital-client-portal' ),
+																wp_date( 'd M Y', (int) $expires_ts, new \DateTimeZone( 'UTC' ) )
+															);
 														}
 														echo esc_html( implode( ' • ', $meta_parts ) );
 														?>
 													</p>
 												</div>
-												<?php if ( '' !== $dl_url ) : ?>
+												<?php if ( $is_permitted ) : ?>
 													<a class="ad-overview-btn-primary ad-order-download-btn" href="<?php echo esc_url( $dl_url ); ?>">
 														<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
 														<span><?php echo esc_html__( 'Unduh', 'archondigital-client-portal' ); ?></span>
 													</a>
+												<?php else : ?>
+													<span class="ad-downloads-disabled-text">
+														<?php
+														if ( $is_expired ) {
+															echo esc_html__( 'Izin Kedaluwarsa', 'archondigital-client-portal' );
+														} elseif ( $is_exhausted ) {
+															echo esc_html__( 'Kuota Unduhan Habis', 'archondigital-client-portal' );
+														} else {
+															echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' );
+														}
+														?>
+													</span>
 												<?php endif; ?>
 											</div>
 										<?php endforeach; ?>
@@ -2831,10 +2852,17 @@ final class DashboardViews {
 		$orders_url   = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
 		$shop_url     = PortalHelpers::get_shop_url();
 
-		if ( is_array( $wc_downloads ) ) {
+		$wc_customer_synced = function_exists( 'WC' )
+			&& WC()->customer instanceof \WC_Customer
+			&& (int) WC()->customer->get_id() === $user_id;
+
+		if ( is_array( $wc_downloads ) && ( ! empty( $wc_downloads ) || $wc_customer_synced || ! function_exists( 'wc_get_customer_available_downloads' ) ) ) {
 			$raw_downloads = $wc_downloads;
 		} elseif ( function_exists( 'wc_get_customer_available_downloads' ) ) {
-			$raw_downloads = wc_get_customer_available_downloads( $user_id );
+			$raw_downloads = (array) apply_filters(
+				'woocommerce_customer_get_downloadable_products',
+				wc_get_customer_available_downloads( $user_id )
+			);
 		} else {
 			$raw_downloads = array();
 		}
@@ -2896,7 +2924,8 @@ final class DashboardViews {
 
 			$expires_raw = isset( $dl['access_expires'] ) ? trim( (string) $dl['access_expires'] ) : '';
 			$expires_ts  = ( '' !== $expires_raw && '0000-00-00' !== substr( $expires_raw, 0, 10 ) ) ? strtotime( $expires_raw ) : false;
-			$is_expired  = ( false !== $expires_ts && (int) $expires_ts < time() );
+			$now_ts      = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
+			$is_expired  = ( false !== $expires_ts && (int) $expires_ts < $now_ts );
 			$is_exhausted = ( ! $is_unlimited && null !== $remaining_num && $remaining_num <= 0 );
 			$order_perm   = ( ! $order instanceof \WC_Order ) || $order->is_download_permitted();
 			$is_permitted = ( '' !== $download_url && $order_perm && ! $is_expired && ! $is_exhausted );
@@ -2919,7 +2948,7 @@ final class DashboardViews {
 			}
 
 			$expiry_label = false !== $expires_ts
-				? wp_date( 'd M Y', (int) $expires_ts )
+				? wp_date( 'd M Y', (int) $expires_ts, new \DateTimeZone( 'UTC' ) )
 				: __( 'Tidak Ada', 'archondigital-client-portal' );
 
 			$order_ref = $order instanceof \WC_Order
