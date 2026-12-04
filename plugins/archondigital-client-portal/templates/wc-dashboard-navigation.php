@@ -132,10 +132,15 @@ foreach ( $menu_items as $endpoint => $label ) {
 		<?php endif; ?>
 
 		<?php if ( null !== $logout_label ) : ?>
+			<?php
+			$logout_url = function_exists( 'wc_logout_url' )
+				? wc_logout_url()
+				: wp_nonce_url( wc_get_account_endpoint_url( 'customer-logout' ), 'customer-logout' );
+			?>
 			<div class="ad-wc-sidebar-logout">
 				<ul>
 					<li class="<?php echo esc_attr( wc_get_account_menu_item_classes( 'customer-logout' ) ); ?>">
-						<a href="<?php echo esc_url( wc_get_account_endpoint_url( 'customer-logout' ) ); ?>">
+						<a href="<?php echo esc_url( $logout_url ); ?>">
 							<span class="ad-wc-nav-label"><?php echo esc_html( $logout_label ); ?></span>
 						</a>
 					</li>

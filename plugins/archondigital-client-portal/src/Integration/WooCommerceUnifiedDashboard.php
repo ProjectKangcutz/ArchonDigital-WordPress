@@ -29,7 +29,7 @@ final class WooCommerceUnifiedDashboard {
 	public const EP_MESSAGES = 'messages-notifications';
 
 	private const REWRITE_VERSION_OPTION = 'ad_portal_unified_rewrite_ver';
-	private const REWRITE_VERSION        = '1.0.0';
+	private const REWRITE_VERSION        = '1.0.1';
 
 	/**
 	 * Register WooCommerce compatibility, endpoints, UI integrations, and legacy redirects.
@@ -204,6 +204,75 @@ final class WooCommerceUnifiedDashboard {
 			if ( $rid > 0 ) {
 				$mapped['request_id'] = $rid;
 			}
+		}
+		if ( isset( $_GET['project_id'] ) ) {
+			$pid = absint( wp_unslash( (string) $_GET['project_id'] ) );
+			if ( $pid > 0 ) {
+				$mapped['project_id'] = $pid;
+			}
+		}
+		if ( isset( $_GET['brief_id'] ) ) {
+			$bid = absint( wp_unslash( (string) $_GET['brief_id'] ) );
+			if ( $bid > 0 ) {
+				$mapped['brief_id'] = $bid;
+			}
+		}
+		if ( isset( $_GET['section'] ) ) {
+			$sec = sanitize_key( wp_unslash( (string) $_GET['section'] ) );
+			if ( in_array( $sec, array( 'briefs', 'new', 'requests', 'claim', 'messages', 'notifications' ), true ) ) {
+				$mapped['section'] = $sec;
+			}
+		}
+		if ( isset( $_GET['ad_prj_status'] ) ) {
+			$prj_st = sanitize_key( wp_unslash( (string) $_GET['ad_prj_status'] ) );
+			if ( in_array( $prj_st, array( 'all', 'in_progress', 'completed', 'on_hold' ), true ) ) {
+				$mapped['ad_prj_status'] = $prj_st;
+			}
+		}
+		if ( isset( $_GET['ad_prj_paged'] ) ) {
+			$prj_pg = absint( wp_unslash( (string) $_GET['ad_prj_paged'] ) );
+			if ( $prj_pg > 0 ) {
+				$mapped['ad_prj_paged'] = $prj_pg;
+			}
+		}
+		if ( isset( $_GET['ad_status'] ) ) {
+			$ord_st = sanitize_key( wp_unslash( (string) $_GET['ad_status'] ) );
+			if ( in_array( $ord_st, array( 'all', 'pending', 'on-hold', 'processing', 'completed', 'cancelled', 'refunded', 'failed' ), true ) ) {
+				$mapped['ad_status'] = $ord_st;
+			}
+		}
+		if ( isset( $_GET['ad_period'] ) ) {
+			$ord_pd = sanitize_key( wp_unslash( (string) $_GET['ad_period'] ) );
+			if ( in_array( $ord_pd, array( 'all', '30d', '90d', 'year' ), true ) ) {
+				$mapped['ad_period'] = $ord_pd;
+			}
+		}
+		if ( isset( $_GET['ad_q'] ) ) {
+			$ord_q = mb_substr( sanitize_text_field( wp_unslash( (string) $_GET['ad_q'] ) ), 0, 100 );
+			if ( '' !== $ord_q ) {
+				$mapped['ad_q'] = $ord_q;
+			}
+		}
+		if ( isset( $_GET['ad_paged'] ) ) {
+			$ord_pg = absint( wp_unslash( (string) $_GET['ad_paged'] ) );
+			if ( $ord_pg > 0 ) {
+				$mapped['ad_paged'] = $ord_pg;
+			}
+		}
+		if ( isset( $_GET['ad_msg_q'] ) ) {
+			$msg_q = mb_substr( sanitize_text_field( wp_unslash( (string) $_GET['ad_msg_q'] ) ), 0, 100 );
+			if ( '' !== $msg_q ) {
+				$mapped['ad_msg_q'] = $msg_q;
+			}
+		}
+		if ( isset( $_GET['ad_form_state'] ) ) {
+			$fstate = sanitize_key( wp_unslash( (string) $_GET['ad_form_state'] ) );
+			if ( in_array( $fstate, array( 'submitted', 'error' ), true ) ) {
+				$mapped['ad_form_state'] = $fstate;
+			}
+		}
+		if ( isset( $_GET['brief_ref'] ) ) {
+			$mapped['brief_ref'] = sanitize_text_field( wp_unslash( (string) $_GET['brief_ref'] ) );
 		}
 		if ( isset( $_GET['ref'] ) ) {
 			$mapped['ref'] = sanitize_text_field( wp_unslash( (string) $_GET['ref'] ) );

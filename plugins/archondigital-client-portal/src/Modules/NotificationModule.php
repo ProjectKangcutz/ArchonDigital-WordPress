@@ -411,7 +411,10 @@ final class NotificationModule {
 				: __( 'Notifikasi tidak ditemukan atau bukan milik akun Anda.', 'archondigital-client-portal' )
 		);
 
-		wp_safe_redirect( PortalHelpers::get_portal_url( array( 'tab' => 'notifications', 'ad_notice' => $flash ) ) );
+		$redirect_section = isset( $_POST['redirect_section'] ) ? sanitize_key( wp_unslash( (string) $_POST['redirect_section'] ) ) : 'notifications';
+		$redirect_tab     = in_array( $redirect_section, array( 'messages', 'notifications' ), true ) ? $redirect_section : 'notifications';
+
+		wp_safe_redirect( PortalHelpers::get_portal_url( array( 'tab' => $redirect_tab, 'ad_notice' => $flash ) ) );
 		exit;
 	}
 
@@ -437,7 +440,10 @@ final class NotificationModule {
 			__( 'Seluruh notifikasi telah ditandai sudah dibaca.', 'archondigital-client-portal' )
 		);
 
-		wp_safe_redirect( PortalHelpers::get_portal_url( array( 'tab' => 'notifications', 'ad_notice' => $flash ) ) );
+		$redirect_section = isset( $_POST['redirect_section'] ) ? sanitize_key( wp_unslash( (string) $_POST['redirect_section'] ) ) : 'notifications';
+		$redirect_tab     = in_array( $redirect_section, array( 'messages', 'notifications' ), true ) ? $redirect_section : 'notifications';
+
+		wp_safe_redirect( PortalHelpers::get_portal_url( array( 'tab' => $redirect_tab, 'ad_notice' => $flash ) ) );
 		exit;
 	}
 }

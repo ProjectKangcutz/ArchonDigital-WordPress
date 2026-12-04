@@ -115,7 +115,7 @@ final class DashboardViews {
 								</p>
 							</div>
 							<div class="ad-portal-actions">
-								<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( PortalHelpers::get_brief_url() ); ?>"><?php echo esc_html__( '+ Kirim Brief Baru', 'archondigital-client-portal' ); ?></a>
+								<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs', 'section' => 'new' ) ) ); ?>"><?php echo esc_html__( '+ Kirim Brief Baru', 'archondigital-client-portal' ); ?></a>
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ad-portal-logout-form">
 									<input type="hidden" name="action" value="ad_portal_logout" />
 									<?php wp_nonce_field( 'ad_portal_logout', 'ad_logout_nonce' ); ?>
@@ -486,7 +486,12 @@ final class DashboardViews {
 				'date_label' => sprintf( __( 'Dikirim %s', 'archondigital-client-portal' ), PortalHelpers::format_date( (string) $brief->created_at, false ) ),
 				'status'     => (string) $brief->status,
 				'label'      => $brief_statuses[ $brief->status ] ?? (string) $brief->status,
-				'url'        => PortalHelpers::get_portal_url( array( 'tab' => 'briefs' ) ),
+				'url'        => PortalHelpers::get_portal_url(
+					array(
+						'tab'      => 'briefs',
+						'brief_id' => (int) $brief->id,
+					)
+				),
 			);
 		}
 
@@ -502,7 +507,12 @@ final class DashboardViews {
 				'date_label' => sprintf( __( 'Dikirim %s', 'archondigital-client-portal' ), PortalHelpers::format_date( (string) $req->created_at, false ) ),
 				'status'     => (string) $req->status,
 				'label'      => $request_statuses[ $req->status ] ?? (string) $req->status,
-				'url'        => PortalHelpers::get_portal_url( array( 'tab' => 'requests' ) ),
+				'url'        => PortalHelpers::get_portal_url(
+					array(
+						'tab'        => 'requests',
+						'request_id' => (int) $req->id,
+					)
+				) . '#request-' . (int) $req->id,
 			);
 		}
 
@@ -517,7 +527,7 @@ final class DashboardViews {
 		$recent_msgs   = array_slice( $this->messages->get_recent_for_user( $user_id, 2 ), 0, 2 );
 		$recent_notifs = array_slice( $this->notifications->get_by_user( $user_id, 2 ), 0, 2 );
 
-		$shop_url     = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : home_url( '/products/' );
+		$shop_url     = PortalHelpers::get_shop_url();
 		$orders_url   = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
 		$projects_url = PortalHelpers::get_portal_url( array( 'tab' => 'projects' ) );
 		$briefs_url   = PortalHelpers::get_portal_url( array( 'tab' => 'briefs' ) );
@@ -540,7 +550,7 @@ final class DashboardViews {
 				<a class="ad-overview-btn-secondary" href="<?php echo esc_url( $orders_url ); ?>">
 					<?php echo esc_html__( 'Lihat Pesanan', 'archondigital-client-portal' ); ?>
 				</a>
-				<a class="ad-overview-btn-primary" href="<?php echo esc_url( PortalHelpers::get_brief_url() ); ?>">
+				<a class="ad-overview-btn-primary" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs', 'section' => 'new' ) ) ); ?>">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<line x1="12" y1="5" x2="12" y2="19"></line>
 						<line x1="5" y1="12" x2="19" y2="12"></line>
@@ -768,7 +778,7 @@ final class DashboardViews {
 										<span class="ad-overview-project-card__updated ad-tabular">
 											<?php echo esc_html( sprintf( __( 'Diperbarui %s', 'archondigital-client-portal' ), $this->format_overview_time( (string) $prj->updated_at ) ) ); ?>
 										</span>
-										<a class="ad-overview-project-card__cta" href="<?php echo esc_url( $projects_url . '#project-' . (int) $prj->id ); ?>">
+										<a class="ad-overview-project-card__cta" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'projects', 'project_id' => (int) $prj->id ) ) ); ?>">
 											<span><?php echo esc_html__( 'Lihat Proyek', 'archondigital-client-portal' ); ?></span>
 											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 												<line x1="5" y1="12" x2="19" y2="12"></line>
@@ -904,12 +914,8 @@ final class DashboardViews {
 								<?php
 								$is_unread  = 0 === (int) $notif->is_read;
 								$event_type = (string) ( $notif->event_type ?? '' );
-								$target     = array( 'tab' => (string) ( $notif->target_tab ?: 'notifications' ) );
-								if ( 'messages' === $target['tab'] && ! empty( $notif->context_type ) && (int) $notif->context_id > 0 ) {
-									$target['context_type'] = (string) $notif->context_type;
-									$target['context_id']   = (int) $notif->context_id;
-								}
-								$notif_link = PortalHelpers::get_portal_url( $target );
+								$notif_meta = $this->resolve_notification_presentation( $notif, $user_id );
+								$notif_link = $notif_meta['detail_url'];
 
 								if ( false !== strpos( $event_type, 'project' ) ) {
 									$cat_label  = __( 'Update Proyek', 'archondigital-client-portal' );
@@ -1110,7 +1116,7 @@ final class DashboardViews {
 		$initials      = $this->build_user_initials( $user->display_name );
 		$notifs_url    = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
 		$orders_base   = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
-		$shop_url      = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : home_url( '/products/' );
+		$shop_url      = PortalHelpers::get_shop_url();
 
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only GET filter & pagination state.
 		$search_query  = isset( $_GET['ad_q'] ) ? mb_substr( sanitize_text_field( wp_unslash( (string) $_GET['ad_q'] ) ), 0, 100 ) : '';
@@ -1328,8 +1334,21 @@ final class DashboardViews {
 				</section>
 
 				<!-- Search & Status Filter Toolbar -->
+				<?php
+				$orders_base_query_args = array();
+				$raw_orders_base_query  = wp_parse_url( $orders_base, PHP_URL_QUERY );
+				if ( is_string( $raw_orders_base_query ) && '' !== $raw_orders_base_query ) {
+					wp_parse_str( $raw_orders_base_query, $orders_base_query_args );
+				}
+				unset( $orders_base_query_args['ad_q'], $orders_base_query_args['ad_period'], $orders_base_query_args['ad_paged'], $orders_base_query_args['ad_status'] );
+				?>
 				<section class="ad-orders-toolbar" aria-label="<?php echo esc_attr__( 'Pencarian dan Filter Pesanan', 'archondigital-client-portal' ); ?>">
-					<form method="get" action="<?php echo esc_url( $orders_base ); ?>" class="ad-orders-toolbar__form">
+					<form method="get" action="<?php echo esc_url( strtok( $orders_base, '?' ) ?: $orders_base ); ?>" class="ad-orders-toolbar__form">
+						<?php foreach ( $orders_base_query_args as $qk => $qv ) : ?>
+							<?php if ( is_scalar( $qv ) ) : ?>
+								<input type="hidden" name="<?php echo esc_attr( (string) $qk ); ?>" value="<?php echo esc_attr( (string) $qv ); ?>" />
+							<?php endif; ?>
+						<?php endforeach; ?>
 						<?php if ( 'all' !== $active_status ) : ?>
 							<input type="hidden" name="ad_status" value="<?php echo esc_attr( $active_status ); ?>" />
 						<?php endif; ?>
@@ -1884,7 +1903,7 @@ final class DashboardViews {
 
 													<div class="ad-order-item__info">
 														<h3 class="ad-order-item__name">
-															<?php if ( '' !== $product_permalink ) : ?>
+															<?php if ( '' !== $product_permalink && '#' !== $product_permalink ) : ?>
 																<a href="<?php echo esc_url( $product_permalink ); ?>"><?php echo esc_html( (string) $item->get_name() ); ?></a>
 															<?php else : ?>
 																<?php echo esc_html( (string) $item->get_name() ); ?>
@@ -2810,11 +2829,7 @@ final class DashboardViews {
 		$initials     = $this->build_user_initials( $user->display_name );
 		$notifs_url   = PortalHelpers::get_portal_url( array( 'tab' => 'notifications' ) );
 		$orders_url   = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
-
-		$shop_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : '';
-		if ( '' === $shop_url || '#' === $shop_url ) {
-			$shop_url = home_url( '/shop/' );
-		}
+		$shop_url     = PortalHelpers::get_shop_url();
 
 		if ( is_array( $wc_downloads ) ) {
 			$raw_downloads = $wc_downloads;
@@ -3422,11 +3437,12 @@ final class DashboardViews {
 			? (string) wc_get_account_formatted_address( 'shipping' )
 			: '';
 
+		$account_base      = PortalHelpers::get_my_account_base_url();
 		$edit_billing_url  = function_exists( 'wc_get_endpoint_url' )
-			? (string) wc_get_endpoint_url( 'edit-address', 'billing' )
+			? (string) wc_get_endpoint_url( 'edit-address', 'billing', $account_base )
 			: PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
 		$edit_shipping_url = function_exists( 'wc_get_endpoint_url' )
-			? (string) wc_get_endpoint_url( 'edit-address', 'shipping' )
+			? (string) wc_get_endpoint_url( 'edit-address', 'shipping', $account_base )
 			: PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
 
 		$billing_phone = '';
@@ -3803,8 +3819,9 @@ final class DashboardViews {
 						<?php
 						$address_key    = sanitize_key( (string) $name );
 						$formatted_addr = function_exists( 'wc_get_account_formatted_address' ) ? (string) wc_get_account_formatted_address( $address_key ) : '';
+						$account_base   = PortalHelpers::get_my_account_base_url();
 						$edit_url       = function_exists( 'wc_get_endpoint_url' )
-							? (string) wc_get_endpoint_url( 'edit-address', $address_key )
+							? (string) wc_get_endpoint_url( 'edit-address', $address_key, $account_base )
 							: PortalHelpers::get_portal_url( array( 'tab' => 'addresses' ) );
 						$has_address    = '' !== trim( $formatted_addr );
 						$card_heading   = 'billing' === $address_key
@@ -5288,7 +5305,7 @@ final class DashboardViews {
 				<p class="ad-orders-empty__desc">
 					<?php echo esc_html__( 'Belum ada proyek aktif atau selesai pada akun Anda. Proyek akan tampil di sini setelah Client Brief atau permintaan layanan Anda disetujui dan dimulai oleh tim ArchonDigital.', 'archondigital-client-portal' ); ?>
 				</p>
-				<a class="ad-overview-btn-primary" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs' ) ) ); ?>">
+				<a class="ad-overview-btn-primary" href="<?php echo esc_url( PortalHelpers::get_portal_url( array( 'tab' => 'briefs', 'section' => 'new' ) ) ); ?>">
 					<?php echo esc_html__( '+ Ajukan Brief Baru', 'archondigital-client-portal' ); ?>
 				</a>
 			</section>
@@ -6522,6 +6539,7 @@ final class DashboardViews {
 					<?php if ( $unread > 0 ) : ?>
 						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 							<input type="hidden" name="action" value="ad_portal_mark_all_notifications_read" />
+							<input type="hidden" name="redirect_section" value="<?php echo esc_attr( $is_preview_strip ? 'messages' : 'notifications' ); ?>" />
 							<?php wp_nonce_field( 'ad_mark_all_notifs', 'ad_notif_all_nonce' ); ?>
 							<button type="submit" class="ad-notifs-mark-all-btn">
 								<?php echo esc_html__( 'Tandai semua dibaca', 'archondigital-client-portal' ); ?>
@@ -6602,6 +6620,7 @@ final class DashboardViews {
 									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 										<input type="hidden" name="action" value="ad_portal_mark_notification_read" />
 										<input type="hidden" name="notification_id" value="<?php echo esc_attr( (string) $notif->id ); ?>" />
+										<input type="hidden" name="redirect_section" value="<?php echo esc_attr( $is_preview_strip ? 'messages' : 'notifications' ); ?>" />
 										<?php wp_nonce_field( 'ad_mark_notif_' . (int) $notif->id, 'ad_notif_nonce' ); ?>
 										<button type="submit" class="ad-notifs-read-btn">
 											<?php echo esc_html__( 'Tandai dibaca', 'archondigital-client-portal' ); ?>

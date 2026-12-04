@@ -151,6 +151,46 @@ final class PortalHelpers {
 	}
 
 	/**
+	 * Resolve public Shop / Products catalog URL safely without empty or '#' fallbacks.
+	 */
+	public static function get_shop_url(): string {
+		if ( function_exists( 'wc_get_page_id' ) && function_exists( 'wc_get_page_permalink' ) ) {
+			$shop_id = (int) wc_get_page_id( 'shop' );
+			if ( $shop_id > 0 && 'publish' === get_post_status( $shop_id ) ) {
+				$permalink = wc_get_page_permalink( 'shop' );
+				if ( is_string( $permalink ) && '' !== $permalink && '#' !== $permalink ) {
+					return $permalink;
+				}
+			}
+		}
+
+		$products_page = get_page_by_path( 'products' );
+		if ( $products_page instanceof \WP_Post && 'publish' === $products_page->post_status ) {
+			$permalink = get_permalink( $products_page );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				return $permalink;
+			}
+		}
+
+		$shop_page = get_page_by_path( 'shop' );
+		if ( $shop_page instanceof \WP_Post && 'publish' === $shop_page->post_status ) {
+			$permalink = get_permalink( $shop_page );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				return $permalink;
+			}
+		}
+
+		if ( function_exists( 'get_post_type_archive_link' ) ) {
+			$archive_link = get_post_type_archive_link( 'product' );
+			if ( is_string( $archive_link ) && '' !== $archive_link && '#' !== $archive_link ) {
+				return $archive_link;
+			}
+		}
+
+		return home_url( '/products/' );
+	}
+
+	/**
 	 * Locate published page URL by template, shortcode/block, or fallback slug.
 	 *
 	 * @param string   $fallback_slug   Expected slug.
