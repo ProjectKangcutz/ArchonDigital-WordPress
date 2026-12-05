@@ -239,8 +239,6 @@ final class PortalAdminPage {
 		}
 
 		$items    = $this->briefs->get_all_admin( $status_filter, $search, 100 );
-		$services = PortalHelpers::get_service_types();
-		$budgets  = PortalHelpers::get_budget_options();
 		$times    = PortalHelpers::get_timeline_options();
 		$selected = $selected_id > 0 ? $this->briefs->find( $selected_id ) : ( ! empty( $items ) ? $items[0] : null );
 		?>
@@ -280,7 +278,7 @@ final class PortalAdminPage {
 										<strong><?php echo esc_html( $item->full_name ); ?></strong><br />
 										<small><?php echo esc_html( $item->email ); ?> (<?php echo esc_html( null !== $item->user_id ? __( 'Akun', 'archondigital-client-portal' ) : __( 'Tamu', 'archondigital-client-portal' ) ); ?>)</small>
 									</td>
-									<td><?php echo esc_html( $services[ $item->service_type ] ?? $item->service_type ); ?></td>
+									<td><?php echo esc_html( PortalHelpers::get_service_type_label( (string) $item->service_type ) ); ?></td>
 									<td><?php echo esc_html( $brief_statuses[ $item->status ] ?? $item->status ); ?></td>
 									<td>
 										<a class="button button-small" href="<?php echo esc_url( add_query_arg( array( 'page' => 'archondigital-client-portal', 'tab' => 'briefs', 'brief_id' => (int) $item->id ), admin_url( 'admin.php' ) ) ); ?>">
@@ -300,8 +298,8 @@ final class PortalAdminPage {
 					<p>
 						<strong><?php echo esc_html__( 'Email:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( $selected->email ); ?><br />
 						<strong><?php echo esc_html__( 'Bisnis:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( '' !== $selected->business_name ? $selected->business_name : '—' ); ?><br />
-						<strong><?php echo esc_html__( 'Layanan:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( $services[ $selected->service_type ] ?? $selected->service_type ); ?><br />
-						<strong><?php echo esc_html__( 'Anggaran:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( $budgets[ $selected->budget_estimate ] ?? $selected->budget_estimate ); ?><br />
+						<strong><?php echo esc_html__( 'Layanan:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( PortalHelpers::get_service_type_label( (string) $selected->service_type ) ); ?><br />
+						<strong><?php echo esc_html__( 'Anggaran:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( PortalHelpers::get_budget_label( (string) $selected->budget_estimate ) ); ?><br />
 						<strong><?php echo esc_html__( 'Target Waktu:', 'archondigital-client-portal' ); ?></strong> <?php echo esc_html( $times[ $selected->target_timeline ] ?? $selected->target_timeline ); ?><br />
 						<?php if ( '' !== $selected->reference_url ) : ?>
 							<strong><?php echo esc_html__( 'Referensi URL:', 'archondigital-client-portal' ); ?></strong>

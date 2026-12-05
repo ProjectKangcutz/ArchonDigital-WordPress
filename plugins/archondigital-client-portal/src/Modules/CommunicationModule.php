@@ -243,10 +243,9 @@ final class CommunicationModule {
 			if ( null === $brief ) {
 				return null;
 			}
-			$services = PortalHelpers::get_service_types();
 			return array(
 				'ref'    => (string) $brief->reference_code,
-				'label'  => $brief->reference_code . ' — ' . ( $services[ $brief->service_type ] ?? $brief->service_type ),
+				'label'  => $brief->reference_code . ' — ' . PortalHelpers::get_service_type_label( (string) $brief->service_type ),
 				'record' => $brief,
 			);
 		}

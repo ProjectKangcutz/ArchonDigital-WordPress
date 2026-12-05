@@ -173,14 +173,18 @@ final class BriefModule {
 		$idem_token = bin2hex( random_bytes( 16 ) );
 		set_transient( 'ad_brief_idem_' . $idem_token, 'pending', HOUR_IN_SECONDS );
 
+		$service_types    = PortalHelpers::get_service_types();
+		$budget_options   = PortalHelpers::get_budget_options();
 		$default_name     = $saved_draft['full_name'] ?? ( $is_logged_in ? $current_user->display_name : '' );
 		$default_email    = $saved_draft['email'] ?? ( $is_logged_in ? $current_user->user_email : '' );
 		$default_business = $saved_draft['business_name'] ?? ( $is_logged_in ? (string) get_user_meta( $current_user->ID, AuthModule::META_BUSINESS_NAME, true ) : '' );
-		$default_service  = $saved_draft['service_type'] ?? 'website_umkm';
+		$draft_service    = isset( $saved_draft['service_type'] ) ? (string) $saved_draft['service_type'] : '';
+		$default_service  = array_key_exists( $draft_service, $service_types ) ? $draft_service : 'website_umkm';
 		$default_desc     = $saved_draft['project_description'] ?? '';
 		$default_goals    = $saved_draft['project_goals'] ?? '';
 		$default_features = $saved_draft['required_features'] ?? '';
-		$default_budget   = $saved_draft['budget_estimate'] ?? 'to_discuss';
+		$draft_budget     = isset( $saved_draft['budget_estimate'] ) ? (string) $saved_draft['budget_estimate'] : '';
+		$default_budget   = array_key_exists( $draft_budget, $budget_options ) ? $draft_budget : 'custom_solution';
 		$default_timeline = $saved_draft['target_timeline'] ?? '2_4_weeks';
 		$default_ref_url  = $saved_draft['reference_url'] ?? '';
 

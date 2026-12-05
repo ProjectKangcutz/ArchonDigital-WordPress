@@ -261,37 +261,85 @@ final class PortalHelpers {
 	}
 
 	/**
-	 * Supported service types for Client Brief and Service Requests.
+	 * Supported active service types for Client Brief and Service Requests.
 	 *
 	 * @return array<string, string>
 	 */
 	public static function get_service_types(): array {
 		return array(
-			'landing_page'          => __( 'Landing Page', 'archondigital-client-portal' ),
-			'company_profile'       => __( 'Company Profile', 'archondigital-client-portal' ),
-			'website_umkm'          => __( 'Website UMKM', 'archondigital-client-portal' ),
-			'ecommerce'             => __( 'E-commerce', 'archondigital-client-portal' ),
-			'custom_web_app'        => __( 'Custom Web Application', 'archondigital-client-portal' ),
-			'seo_optimization'      => __( 'SEO Optimization', 'archondigital-client-portal' ),
-			'vps_server_management' => __( 'VPS dan Server Management', 'archondigital-client-portal' ),
-			'digital_automation'    => __( 'Digital Automation', 'archondigital-client-portal' ),
-			'other'                 => __( 'Other', 'archondigital-client-portal' ),
+			'website_umkm'    => __( 'Website UMKM & Landing Page', 'archondigital-client-portal' ),
+			'company_profile' => __( 'Company Profile', 'archondigital-client-portal' ),
+			'ecommerce'       => __( 'Website E-Commerce', 'archondigital-client-portal' ),
+			'custom_web_app'  => __( 'Custom Web Development', 'archondigital-client-portal' ),
 		);
 	}
 
 	/**
-	 * Budget estimate options for Client Brief.
+	 * Resolve display label for any stored service_type (active or legacy).
+	 * Preserves readability for historical Client Brief and Service Request records.
+	 *
+	 * @param string $service_type Stored service type key.
+	 */
+	public static function get_service_type_label( string $service_type ): string {
+		$active = self::get_service_types();
+		if ( isset( $active[ $service_type ] ) ) {
+			return $active[ $service_type ];
+		}
+
+		$legacy = array(
+			'landing_page'          => __( 'Landing Page (Arsip)', 'archondigital-client-portal' ),
+			'umkm-landing'          => __( 'Website UMKM & Landing Page', 'archondigital-client-portal' ),
+			'company-profile'       => __( 'Company Profile', 'archondigital-client-portal' ),
+			'custom-web'            => __( 'Custom Web Development', 'archondigital-client-portal' ),
+			'seo_optimization'      => __( 'SEO Optimization (Layanan Lama)', 'archondigital-client-portal' ),
+			'vps_server_management' => __( 'VPS dan Server Management (Layanan Lama)', 'archondigital-client-portal' ),
+			'digital_automation'    => __( 'Digital Automation (Layanan Lama)', 'archondigital-client-portal' ),
+			'other'                 => __( 'Lainnya (Arsip)', 'archondigital-client-portal' ),
+		);
+
+		return $legacy[ $service_type ] ?? $service_type;
+	}
+
+	/**
+	 * Budget estimate options for Client Brief aligned with public pricing packages.
 	 *
 	 * @return array<string, string>
 	 */
 	public static function get_budget_options(): array {
 		return array(
-			'under_3m'    => __( 'Di bawah Rp 3.000.000 (Estimasi awal)', 'archondigital-client-portal' ),
-			'3m_to_7m'    => __( 'Rp 3.000.000 – Rp 7.500.000 (Estimasi awal)', 'archondigital-client-portal' ),
-			'7m_to_15m'   => __( 'Rp 7.500.000 – Rp 15.000.000 (Estimasi awal)', 'archondigital-client-portal' ),
-			'above_15m'   => __( 'Di atas Rp 15.000.000 (Estimasi awal)', 'archondigital-client-portal' ),
-			'to_discuss'  => __( 'Perlu diskusi ruang lingkup terlebih dahulu', 'archondigital-client-portal' ),
+			'starter_umkm'          => __( 'Starter UMKM — Rp500.000', 'archondigital-client-portal' ),
+			'business_professional' => __( 'Business Professional — Rp1.500.000', 'archondigital-client-portal' ),
+			'ecommerce_growth'      => __( 'E-Commerce Growth — Rp2.500.000', 'archondigital-client-portal' ),
+			'custom_solution'       => __( 'Custom Solution — berdasarkan ruang lingkup kebutuhan', 'archondigital-client-portal' ),
 		);
+	}
+
+	/**
+	 * Resolve display label for any stored budget_estimate (active or legacy).
+	 * Preserves readability for historical Client Brief records without re-exposing deprecated options.
+	 *
+	 * @param string $budget Stored budget key.
+	 */
+	public static function get_budget_label( string $budget ): string {
+		$trimmed = trim( $budget );
+		if ( '' === $trimmed ) {
+			return '—';
+		}
+
+		$active = self::get_budget_options();
+		if ( isset( $active[ $trimmed ] ) ) {
+			return $active[ $trimmed ];
+		}
+
+		$legacy = array(
+			'under_3m'   => __( 'Di bawah Rp 3.000.000 (Estimasi lama)', 'archondigital-client-portal' ),
+			'3m_to_7m'   => __( 'Rp 3.000.000 – Rp 7.500.000 (Estimasi lama)', 'archondigital-client-portal' ),
+			'7m_to_15m'  => __( 'Rp 7.500.000 – Rp 15.000.000 (Estimasi lama)', 'archondigital-client-portal' ),
+			'above_15m'  => __( 'Di atas Rp 15.000.000 (Estimasi lama)', 'archondigital-client-portal' ),
+			'to_discuss' => __( 'Perlu diskusi ruang lingkup terlebih dahulu (Estimasi lama)', 'archondigital-client-portal' ),
+		);
+
+		return $legacy[ $trimmed ] ?? $trimmed;
 	}
 
 	/**

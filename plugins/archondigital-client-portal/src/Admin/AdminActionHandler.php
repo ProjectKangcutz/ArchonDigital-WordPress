@@ -148,7 +148,6 @@ final class AdminActionHandler {
 				);
 			}
 
-			$services   = PortalHelpers::get_service_types();
 			$req_ref    = PortalHelpers::generate_reference( 'REQ' );
 			$request_id = $this->requests->create(
 				array(
@@ -156,7 +155,7 @@ final class AdminActionHandler {
 					'brief_id'       => (int) $brief->id,
 					'user_id'        => (int) $brief->user_id,
 					'service_type'   => (string) $brief->service_type,
-					'title'          => ( $services[ $brief->service_type ] ?? $brief->service_type ) . ' — ' . ( '' !== $brief->business_name ? $brief->business_name : $brief->full_name ),
+					'title'          => PortalHelpers::get_service_type_label( (string) $brief->service_type ) . ' — ' . ( '' !== $brief->business_name ? $brief->business_name : $brief->full_name ),
 					'description'    => (string) $brief->project_description,
 					'status'         => 'under_review',
 					'admin_summary'  => $admin_notes,

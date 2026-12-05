@@ -465,7 +465,6 @@ final class DashboardViews {
 
 		$pending_review_statuses = array( 'submitted', 'under_review', 'need_more_info' );
 		$pending_brief_count     = 0;
-		$services                = PortalHelpers::get_service_types();
 		$brief_statuses          = PortalHelpers::get_brief_statuses();
 		$request_statuses        = PortalHelpers::get_request_statuses();
 		$combined_brief_items    = array();
@@ -474,7 +473,7 @@ final class DashboardViews {
 			if ( in_array( (string) $brief->status, $pending_review_statuses, true ) ) {
 				++$pending_brief_count;
 			}
-			$service_label = $services[ $brief->service_type ] ?? $brief->service_type;
+			$service_label = PortalHelpers::get_service_type_label( (string) $brief->service_type );
 			$desc_excerpt  = trim( (string) $brief->project_description );
 			$title         = '' !== $desc_excerpt
 				? sprintf( '%s — %s', $service_label, wp_trim_words( $desc_excerpt, 5 ) )
@@ -4232,8 +4231,10 @@ final class DashboardViews {
 	/**
 	 * Build a clean customer-facing brief display title from existing brief columns.
 	 */
-	private function build_brief_display_title( object $brief, array $services ): string {
-		$service_label = (string) ( $services[ $brief->service_type ] ?? $brief->service_type );
+	private function build_brief_display_title( object $brief, array $services = array() ): string {
+		$service_label = isset( $services[ $brief->service_type ] )
+			? (string) $services[ $brief->service_type ]
+			: PortalHelpers::get_service_type_label( (string) $brief->service_type );
 		$business      = trim( (string) ( $brief->business_name ?? '' ) );
 
 		if ( '' !== $business ) {
@@ -4420,7 +4421,7 @@ final class DashboardViews {
 								<?php
 								$brief_id      = (int) $brief->id;
 								$title         = $this->build_brief_display_title( $brief, $services );
-								$service_label = (string) ( $services[ $brief->service_type ] ?? $brief->service_type );
+								$service_label = PortalHelpers::get_service_type_label( (string) $brief->service_type );
 								$submitted_lbl = PortalHelpers::format_date( $brief->created_at ?? null, false );
 								$updated_lbl   = PortalHelpers::format_date( $brief->updated_at ?? null, false );
 								$badge         = $this->get_brief_display_style( (string) $brief->status );
@@ -4458,7 +4459,7 @@ final class DashboardViews {
 						<?php
 						$brief_id      = (int) $brief->id;
 						$title         = $this->build_brief_display_title( $brief, $services );
-						$service_label = (string) ( $services[ $brief->service_type ] ?? $brief->service_type );
+						$service_label = PortalHelpers::get_service_type_label( (string) $brief->service_type );
 						$submitted_lbl = PortalHelpers::format_date( $brief->created_at ?? null, false );
 						$updated_lbl   = PortalHelpers::format_date( $brief->updated_at ?? null, false );
 						$badge         = $this->get_brief_display_style( (string) $brief->status );
@@ -4537,7 +4538,7 @@ final class DashboardViews {
 						$req_id        = (int) $req->id;
 						$req_badge     = $this->get_request_display_style( (string) $req->status );
 						$req_date      = PortalHelpers::format_date( $req->created_at ?? null, false );
-						$req_service   = (string) ( $services[ $req->service_type ] ?? $req->service_type );
+						$req_service   = PortalHelpers::get_service_type_label( (string) $req->service_type );
 						$linked_bid    = isset( $req->brief_id ) ? (int) $req->brief_id : 0;
 						$context_label = ( $linked_bid > 0 && isset( $brief_map[ $linked_bid ] ) )
 							? sprintf(
@@ -4643,14 +4644,11 @@ final class DashboardViews {
 		}
 
 		$services       = PortalHelpers::get_service_types();
-		$budgets        = PortalHelpers::get_budget_options();
 		$timelines      = PortalHelpers::get_timeline_options();
 		$badge          = $this->get_brief_display_style( (string) $brief->status );
 		$brief_title    = $this->build_brief_display_title( $brief, $services );
-		$service_label  = (string) ( $services[ $brief->service_type ] ?? $brief->service_type );
-		$budget_label   = '' !== (string) ( $brief->budget_estimate ?? '' )
-			? (string) ( $budgets[ $brief->budget_estimate ] ?? $brief->budget_estimate )
-			: '—';
+		$service_label  = PortalHelpers::get_service_type_label( (string) $brief->service_type );
+		$budget_label   = PortalHelpers::get_budget_label( (string) ( $brief->budget_estimate ?? '' ) );
 		$timeline_label = '' !== (string) ( $brief->target_timeline ?? '' )
 			? (string) ( $timelines[ $brief->target_timeline ] ?? $brief->target_timeline )
 			: '—';
@@ -5011,7 +5009,7 @@ final class DashboardViews {
 							<select id="ad-req-brief" name="brief_id" class="ad-select" required>
 								<?php foreach ( $my_briefs as $b ) : ?>
 									<option value="<?php echo esc_attr( (string) $b->id ); ?>" <?php selected( $from_brief, (int) $b->id ); ?>>
-										<?php echo esc_html( $b->reference_code . ' — ' . ( $services[ $b->service_type ] ?? $b->service_type ) ); ?>
+										<?php echo esc_html( $b->reference_code . ' — ' . PortalHelpers::get_service_type_label( (string) $b->service_type ) ); ?>
 									</option>
 								<?php endforeach; ?>
 							</select>
@@ -5065,7 +5063,7 @@ final class DashboardViews {
 										sprintf(
 											/* translators: 1: service label, 2: date */
 											__( 'Layanan: %1$s · Tanggal: %2$s', 'archondigital-client-portal' ),
-											$services[ $req->service_type ] ?? $req->service_type,
+											PortalHelpers::get_service_type_label( (string) $req->service_type ),
 											PortalHelpers::format_date( $req->created_at )
 										)
 									);
@@ -5576,7 +5574,6 @@ final class DashboardViews {
 		$staging_url  = PortalHelpers::sanitize_http_url( (string) ( $prj->staging_url ?? '' ) );
 		$updates      = $this->projects->get_updates( (int) $prj->id );
 		$statuses     = PortalHelpers::get_project_statuses();
-		$services     = PortalHelpers::get_service_types();
 		$discuss_url  = PortalHelpers::get_portal_url(
 			array(
 				'tab'          => 'messages',
@@ -5597,7 +5594,7 @@ final class DashboardViews {
 				$linked_request_ref = trim( (string) ( $req->reference_code ?? '' ) );
 				$stype              = (string) ( $req->service_type ?? '' );
 				if ( '' !== $stype ) {
-					$service_label = $services[ $stype ] ?? $stype;
+					$service_label = PortalHelpers::get_service_type_label( $stype );
 				}
 			}
 		}
@@ -5611,7 +5608,7 @@ final class DashboardViews {
 				if ( '' === $service_label ) {
 					$stype = (string) ( $brf->service_type ?? '' );
 					if ( '' !== $stype ) {
-						$service_label = $services[ $stype ] ?? $stype;
+						$service_label = PortalHelpers::get_service_type_label( $stype );
 					}
 				}
 			}
@@ -6020,7 +6017,6 @@ final class DashboardViews {
 		$my_projects = $this->projects->get_by_user( $user_id );
 		$my_requests = $this->requests->get_by_user( $user_id );
 		$my_briefs   = $this->briefs->get_by_user( $user_id );
-		$services    = PortalHelpers::get_service_types();
 		$messages_url = PortalHelpers::get_portal_url( array( 'tab' => 'messages' ) );
 
 		$current_user       = get_userdata( $user_id );
@@ -6143,7 +6139,7 @@ final class DashboardViews {
 
 		foreach ( $my_briefs as $brf ) {
 			$bid           = (int) $brf->id;
-			$service_label = $services[ (string) $brf->service_type ] ?? (string) $brf->service_type;
+			$service_label = PortalHelpers::get_service_type_label( (string) $brf->service_type );
 			$brief_title   = ! empty( $brf->business_name )
 				? sprintf( '%s — %s', (string) $brf->business_name, $service_label )
 				: $service_label;
