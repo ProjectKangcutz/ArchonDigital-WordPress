@@ -2080,10 +2080,13 @@ final class DashboardViews {
 												<?php else : ?>
 													<span class="ad-downloads-disabled-text">
 														<?php
+														$status_reason = (string) ( $evaluated['status_reason'] ?? '' );
 														if ( $is_expired ) {
 															echo esc_html__( 'Izin Kedaluwarsa', 'archondigital-client-portal' );
 														} elseif ( $is_exhausted ) {
 															echo esc_html__( 'Kuota Unduhan Habis', 'archondigital-client-portal' );
+														} elseif ( 'file_unavailable' === $status_reason ) {
+															echo esc_html__( 'File Produk Tidak Tersedia', 'archondigital-client-portal' );
 														} else {
 															echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' );
 														}
@@ -2919,14 +2922,15 @@ final class DashboardViews {
 			}
 
 			$normalized_items[] = array(
-				'file_name'    => (string) $evaluated['file_name'],
-				'sub_label'    => (string) $evaluated['sub_label'],
-				'order_ref'    => (string) $evaluated['order_ref'],
-				'order_url'    => (string) $evaluated['order_url'],
-				'quota_label'  => (string) $evaluated['quota_label'],
-				'expiry_label' => (string) $evaluated['expiry_label'],
-				'is_permitted' => (bool) $evaluated['is_permitted'],
-				'download_url' => (string) $evaluated['download_url'],
+				'file_name'     => (string) $evaluated['file_name'],
+				'sub_label'     => (string) $evaluated['sub_label'],
+				'order_ref'     => (string) $evaluated['order_ref'],
+				'order_url'     => (string) $evaluated['order_url'],
+				'quota_label'   => (string) $evaluated['quota_label'],
+				'expiry_label'  => (string) $evaluated['expiry_label'],
+				'is_permitted'  => (bool) $evaluated['is_permitted'],
+				'status_reason' => (string) $evaluated['status_reason'],
+				'download_url'  => (string) $evaluated['download_url'],
 			);
 		}
 
@@ -3121,7 +3125,18 @@ final class DashboardViews {
 													</a>
 												<?php else : ?>
 													<span class="ad-downloads-disabled-text">
-														<?php echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' ); ?>
+														<?php
+														$item_reason = (string) ( $item['status_reason'] ?? '' );
+														if ( 'expired' === $item_reason ) {
+															echo esc_html__( 'Izin Kedaluwarsa', 'archondigital-client-portal' );
+														} elseif ( 'exhausted' === $item_reason ) {
+															echo esc_html__( 'Kuota Unduhan Habis', 'archondigital-client-portal' );
+														} elseif ( 'file_unavailable' === $item_reason ) {
+															echo esc_html__( 'File Produk Tidak Tersedia', 'archondigital-client-portal' );
+														} else {
+															echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' );
+														}
+														?>
 													</span>
 												<?php endif; ?>
 											</td>
@@ -3188,7 +3203,18 @@ final class DashboardViews {
 											</a>
 										<?php else : ?>
 											<span class="ad-downloads-disabled-text">
-												<?php echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' ); ?>
+												<?php
+												$item_reason = (string) ( $item['status_reason'] ?? '' );
+												if ( 'expired' === $item_reason ) {
+													echo esc_html__( 'Izin Kedaluwarsa', 'archondigital-client-portal' );
+												} elseif ( 'exhausted' === $item_reason ) {
+													echo esc_html__( 'Kuota Unduhan Habis', 'archondigital-client-portal' );
+												} elseif ( 'file_unavailable' === $item_reason ) {
+													echo esc_html__( 'File Produk Tidak Tersedia', 'archondigital-client-portal' );
+												} else {
+													echo esc_html__( 'Izin Unduhan Tidak Aktif', 'archondigital-client-portal' );
+												}
+												?>
 											</span>
 										<?php endif; ?>
 									</div>

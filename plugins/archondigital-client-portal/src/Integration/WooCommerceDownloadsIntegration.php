@@ -37,6 +37,8 @@ final class WooCommerceDownloadsIntegration {
 		add_filter( 'woocommerce_customer_available_downloads', array( $this, 'filter_customer_available_downloads' ), 20, 2 );
 		add_filter( 'woocommerce_customer_get_downloadable_products', array( $this, 'normalize_downloadable_items' ), 20, 1 );
 		add_filter( 'woocommerce_get_item_downloads', array( $this, 'normalize_order_item_downloads' ), 20, 3 );
+		add_filter( 'woocommerce_product_get_downloads', array( $this, 'filter_product_downloads' ), 20, 2 );
+		add_filter( 'woocommerce_product_variation_get_downloads', array( $this, 'filter_product_downloads' ), 20, 2 );
 		add_filter( 'woocommerce_get_order_id_by_order_key', array( $this, 'resolve_hpos_order_id_by_order_key' ), 10, 2 );
 		add_action( 'init', array( $this, 'prepare_hpos_download_request' ), 9 );
 	}
@@ -258,7 +260,7 @@ final class WooCommerceDownloadsIntegration {
 		}
 
 		$file_obj = $product->get_file( $download_id );
-		if ( is_object( $file_obj ) && method_exists( $file_obj, 'get_enabled' ) && ! $file_obj->get_enabled() ) {
+		if ( ! self::is_download_file_enabled( $file_obj ) ) {
 			return;
 		}
 
@@ -462,6 +464,296 @@ final class WooCommerceDownloadsIntegration {
 	}
 
 	/**
+	 * Ensure `WC_Product_Download` items belonging to verified local WordPress upload paths
+	 * (or explicitly approved WooCommerce download directories) are enabled when read for
+	 * customer display or `WC_Download_Handler` delivery, without permitting unsafe external
+	 * URLs, executables, or path-traversal targets.
+	 *
+	 * @param mixed $downloads Product download objects keyed by download ID.
+	 * @param mixed $product   Product object.
+	 * @return mixed
+	 */
+	public function filter_product_downloads( $downloads, $product = null ) {
+		if ( ! is_array( $downloads ) ) {
+			return $downloads;
+		}
+
+		foreach ( $downloads as $download ) {
+			if ( is_object( $download ) ) {
+				self::is_download_file_enabled( $download );
+			}
+		}
+
+		return $downloads;
+	}
+
+	/**
+	 * Check whether a `WC_Product_Download` object is enabled, safely re-enabling it in memory
+	 * ONLY if it passes strict path-traversal, filetype, and site upload/ApprovedDirectories checks.
+	 *
+	 * @param mixed $download `WC_Product_Download` instance or stub object.
+	 */
+	public static function is_download_file_enabled( $download ): bool {
+		if ( ! is_object( $download ) ) {
+			return false;
+		}
+
+		if ( ! method_exists( $download, 'get_enabled' ) || $download->get_enabled() ) {
+			return true;
+		}
+
+		if ( ! self::can_safely_enable_download( $download ) ) {
+			return false;
+		}
+
+		if ( method_exists( $download, 'set_enabled' ) ) {
+			$download->set_enabled( true );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Strictly validate a disabled `WC_Product_Download` before allowing in-memory activation.
+	 *
+	 * Blocks control chars, path traversal (`..`), disallowed schemes, dangerous/executable
+	 * filetypes, and arbitrary local paths outside `wp_upload_dir()['basedir']`.
+	 *
+	 * @param object $download `WC_Product_Download` instance or stub object.
+	 */
+	public static function can_safely_enable_download( object $download ): bool {
+		if ( ! method_exists( $download, 'get_file' ) ) {
+			return false;
+		}
+
+		$raw_file = trim( (string) $download->get_file() );
+		if ( '' === $raw_file || 1 === preg_match( '/[\x00-\x1F\x7F]/', $raw_file ) ) {
+			return false;
+		}
+
+		// Decode percent-encoding repeatedly (up to 3 passes) to catch obfuscated `..` segments or schemes.
+		$decoded = $raw_file;
+		for ( $i = 0; $i < 3; $i++ ) {
+			$next = rawurldecode( $decoded );
+			if ( $next === $decoded ) {
+				break;
+			}
+			$decoded = $next;
+			if ( 1 === preg_match( '/[\x00-\x1F\x7F]/', $decoded ) ) {
+				return false;
+			}
+		}
+
+		$normalized_check = str_replace( '\\', '/', $decoded );
+		if ( 1 === preg_match( '/(?:^|\/)\.\.(?:\/|$)/', $normalized_check ) ) {
+			return false;
+		}
+
+		// Reject disallowed URI schemes (allow only http/https URLs, relative paths, or Windows drive paths).
+		$scheme = '';
+		if ( 1 === preg_match( '/^([a-z][a-z0-9+.-]*):/i', $raw_file, $scheme_match ) ) {
+			$candidate_scheme = strtolower( $scheme_match[1] );
+			$is_windows_drive = ( 1 === strlen( $candidate_scheme ) && 1 === preg_match( '/^[a-z]:[\/\\\\]/i', $raw_file ) );
+			if ( ! $is_windows_drive ) {
+				if ( ! in_array( $candidate_scheme, array( 'http', 'https' ), true ) ) {
+					return false;
+				}
+				$scheme = $candidate_scheme;
+			}
+		}
+
+		$parse_url_fn = function_exists( 'wp_parse_url' ) ? 'wp_parse_url' : 'parse_url';
+		$parsed_url   = ( '' !== $scheme || 0 === strpos( $raw_file, '//' ) ) ? $parse_url_fn( $raw_file ) : false;
+		$path_for_ext = is_array( $parsed_url ) && isset( $parsed_url['path'] )
+			? (string) $parsed_url['path']
+			: (string) strtok( $raw_file, '?#' );
+
+		$ext = strtolower( (string) pathinfo( $path_for_ext, PATHINFO_EXTENSION ) );
+		$blocked_extensions = array(
+			'php',
+			'phtml',
+			'php3',
+			'php4',
+			'php5',
+			'php7',
+			'php8',
+			'phar',
+			'pht',
+			'pgif',
+			'shtml',
+			'inc',
+			'htaccess',
+			'htpasswd',
+			'ini',
+			'env',
+			'sql',
+			'sh',
+			'bash',
+			'bat',
+			'cmd',
+			'com',
+			'exe',
+			'msi',
+			'ps1',
+			'vbs',
+			'cgi',
+			'pl',
+			'py',
+			'rb',
+			'jsp',
+			'asp',
+			'aspx',
+		);
+
+		if ( '' === $ext || in_array( $ext, $blocked_extensions, true ) ) {
+			return false;
+		}
+
+		if ( method_exists( $download, 'is_allowed_filetype' ) && ! $download->is_allowed_filetype() ) {
+			return false;
+		}
+
+		// 1) Respect WooCommerce's Approved Download Directories registry when it explicitly permits the path.
+		if (
+			class_exists( '\Automattic\WooCommerce\Internal\ProductDownloads\ApprovedDirectories\Register' )
+			&& function_exists( 'wc_get_container' )
+		) {
+			try {
+				$register = wc_get_container()->get( \Automattic\WooCommerce\Internal\ProductDownloads\ApprovedDirectories\Register::class );
+				if ( is_object( $register ) ) {
+					if ( method_exists( $register, 'get_mode' ) && 'disabled' === (string) $register->get_mode() ) {
+						return true;
+					}
+					if ( method_exists( $register, 'is_valid_path' ) && $register->is_valid_path( $raw_file ) ) {
+						return true;
+					}
+				}
+			} catch ( \Throwable $e ) {
+				// Fall through to strict WordPress uploads confinement check below.
+			}
+		}
+
+		// 2) Verify strict confinement inside the active WordPress site's uploads directory.
+		$uploads = function_exists( 'wp_upload_dir' ) ? wp_upload_dir( null, false ) : array();
+		if ( ! is_array( $uploads ) ) {
+			return false;
+		}
+
+		$basedir = self::normalize_fs_path( (string) ( $uploads['basedir'] ?? '' ) );
+		$baseurl = trim( (string) ( $uploads['baseurl'] ?? '' ) );
+
+		// Local filesystem path (non-URL): must resolve strictly inside `wp_upload_dir()['basedir']`.
+		if ( '' === $scheme && 0 !== strpos( $raw_file, '//' ) && 0 !== strpos( $raw_file, '/' ) ) {
+			return self::is_existing_file_inside_basedir( $raw_file, $basedir );
+		}
+
+		// Root-relative `/...` could be either a Linux filesystem path or a site-relative URL path.
+		if ( '' === $scheme && 0 === strpos( $raw_file, '/' ) && 0 !== strpos( $raw_file, '//' ) ) {
+			if ( self::is_existing_file_inside_basedir( $raw_file, $basedir ) ) {
+				return true;
+			}
+		}
+
+		if ( '' === $baseurl ) {
+			return false;
+		}
+
+		$base_parts = $parse_url_fn( $baseurl );
+		if ( ! is_array( $base_parts ) || empty( $base_parts['path'] ) ) {
+			return false;
+		}
+
+		$file_parts = is_array( $parsed_url ) ? $parsed_url : $parse_url_fn( $raw_file );
+		if ( ! is_array( $file_parts ) || empty( $file_parts['path'] ) ) {
+			return false;
+		}
+
+		if ( ! empty( $file_parts['host'] ) ) {
+			$allowed_hosts = array();
+			foreach (
+				array(
+					$baseurl,
+					function_exists( 'home_url' ) ? (string) home_url( '/' ) : '',
+					function_exists( 'site_url' ) ? (string) site_url( '/' ) : '',
+				) as $candidate_url
+			) {
+				$host = '' !== $candidate_url ? (string) $parse_url_fn( $candidate_url, PHP_URL_HOST ) : '';
+				if ( '' !== $host ) {
+					$allowed_hosts[] = strtolower( $host );
+				}
+			}
+
+			$file_host = strtolower( (string) $file_parts['host'] );
+			if ( empty( $allowed_hosts ) || ! in_array( $file_host, $allowed_hosts, true ) ) {
+				return false;
+			}
+		}
+
+		$base_url_path = rtrim( self::normalize_fs_path( (string) $base_parts['path'] ), '/' );
+		$file_url_path = self::normalize_fs_path( rawurldecode( (string) $file_parts['path'] ) );
+
+		if ( '' === $base_url_path || 0 !== strpos( $file_url_path, $base_url_path . '/' ) ) {
+			return false;
+		}
+
+		$relative = ltrim( substr( $file_url_path, strlen( $base_url_path ) ), '/' );
+		if ( '' === $relative || 1 === preg_match( '/(?:^|\/)\.\.(?:\/|$)/', $relative ) ) {
+			return false;
+		}
+
+		// When `wp_upload_dir()['basedir']` exists on disk, confirm realpath confinement & readable file.
+		if ( '' !== $basedir && is_dir( $basedir ) ) {
+			return self::is_existing_file_inside_basedir( $basedir . '/' . $relative, $basedir );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Normalize path separators and trim trailing slashes for directory boundary checks.
+	 *
+	 * @param string $path Raw filesystem or URL path.
+	 */
+	private static function normalize_fs_path( string $path ): string {
+		$normalized = str_replace( '\\', '/', trim( $path ) );
+		$normalized = (string) preg_replace( '#/+#', '/', $normalized );
+		return rtrim( $normalized, '/' );
+	}
+
+	/**
+	 * Verify via `realpath()` that `$candidate_path` is an existing readable regular file
+	 * strictly inside `$basedir` (with directory separator boundary check).
+	 *
+	 * @param string $candidate_path Target file path.
+	 * @param string $basedir        Normalized base directory path.
+	 */
+	private static function is_existing_file_inside_basedir( string $candidate_path, string $basedir ): bool {
+		if ( '' === $candidate_path || '' === $basedir || ! is_dir( $basedir ) ) {
+			return false;
+		}
+
+		$real_base_raw = realpath( $basedir );
+		$real_file_raw = realpath( $candidate_path );
+		if ( false === $real_base_raw || false === $real_file_raw ) {
+			return false;
+		}
+
+		$real_base = self::normalize_fs_path( $real_base_raw );
+		$real_file = self::normalize_fs_path( $real_file_raw );
+
+		if ( '' === $real_base || '' === $real_file ) {
+			return false;
+		}
+
+		$prefix = $real_base . '/';
+		$inside = ( '\\' === DIRECTORY_SEPARATOR )
+			? ( 0 === stripos( $real_file, $prefix ) )
+			: ( 0 === strpos( $real_file, $prefix ) );
+
+		return $inside && is_file( $real_file_raw ) && is_readable( $real_file_raw );
+	}
+
+	/**
 	 * Return all verified WooCommerce downloadable items for `$customer_id`,
 	 * reconciling `existing_downloads` with active rows in `wp_woocommerce_downloadable_product_permissions`
 	 * strictly validated through `wc_get_order()`, `wc_get_product()`, ownership, quota, and expiry rules.
@@ -601,7 +893,7 @@ final class WooCommerceDownloadsIntegration {
 			}
 
 			$download_file = $product->get_file( $download_id );
-			if ( ! is_object( $download_file ) || ( method_exists( $download_file, 'get_enabled' ) && ! $download_file->get_enabled() ) ) {
+			if ( ! self::is_download_file_enabled( $download_file ) ) {
 				continue;
 			}
 
@@ -792,7 +1084,7 @@ final class WooCommerceDownloadsIntegration {
 					$file_enabled = false;
 				} elseif ( method_exists( $product, 'get_file' ) ) {
 					$file_obj = $product->get_file( $download_id );
-					if ( is_object( $file_obj ) && method_exists( $file_obj, 'get_enabled' ) && ! $file_obj->get_enabled() ) {
+					if ( ! self::is_download_file_enabled( $file_obj ) ) {
 						$file_enabled = false;
 					}
 				}

@@ -142,6 +142,10 @@ namespace {
 				return $this->enabled;
 			}
 
+			public function set_enabled( bool $enabled ): void {
+				$this->enabled = $enabled;
+			}
+
 			public function get_name(): string {
 				return $this->name;
 			}
@@ -493,6 +497,21 @@ namespace {
 		}
 	}
 
+	if ( ! function_exists( 'site_url' ) ) {
+		function site_url( string $path = '/' ): string {
+			return 'https://example.test' . $path;
+		}
+	}
+
+	if ( ! function_exists( 'wp_upload_dir' ) ) {
+		function wp_upload_dir( $time = null, bool $create_dir = true ): array {
+			return array(
+				'basedir' => $GLOBALS['ad_dl_test_upload_basedir'] ?? '',
+				'baseurl' => $GLOBALS['ad_dl_test_upload_baseurl'] ?? 'https://example.test/wp-content/uploads',
+			);
+		}
+	}
+
 	if ( ! function_exists( 'add_query_arg' ) ) {
 		function add_query_arg( array $args, string $url ): string {
 			$sep = false === strpos( $url, '?' ) ? '?' : '&';
@@ -829,6 +848,69 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 				$this->assertFalse( $cancelled_eval['order_permitted'] );
 				$this->assertFalse( $cancelled_eval['is_permitted'] );
 			}
+
+			public function test_disabled_verified_upload_is_recovered_while_unsafe_paths_stay_blocked(): void {
+				$disabled_valid_file = new \WC_Product_Download_Stub(
+					false,
+					'wp theme',
+					'https://example.test/wp-content/uploads/woocommerce_uploads/2026/12/wp-theme.zip'
+				);
+				$GLOBALS['ad_dl_test_products'][40] = new \WC_Product(
+					40,
+					'Wordpress Theme Disabled Meta',
+					true,
+					-1,
+					array( 'dl-valid' => $disabled_valid_file )
+				);
+				$GLOBALS['ad_dl_test_permissions'][7] = (object) array(
+					'permission_id'       => 7,
+					'download_id'         => 'dl-valid',
+					'product_id'          => 40,
+					'order_id'            => 58,
+					'order_key'           => 'wc_order_WDy5nzjKSEqVF',
+					'user_email'          => 'kangcutz46@gmail.com',
+					'user_id'             => 2,
+					'downloads_remaining' => null,
+					'access_granted'      => '2026-12-01 00:00:00',
+					'access_expires'      => null,
+					'download_count'      => 0,
+				);
+
+				$entry = array(
+					'download_url'        => 'https://example.test/?download_file=40&order=wc_order_WDy5nzjKSEqVF&key=dl-valid',
+					'download_id'         => 'dl-valid',
+					'product_id'          => 40,
+					'product_name'        => 'Wordpress Theme Disabled Meta',
+					'download_name'       => 'wp theme',
+					'order_id'            => 58,
+					'order_key'           => 'wc_order_WDy5nzjKSEqVF',
+					'downloads_remaining' => null,
+					'access_expires'      => null,
+				);
+
+				$eval_valid = WooCommerceDownloadsIntegration::evaluate_download_entry(
+					$entry,
+					2,
+					$GLOBALS['ad_dl_test_orders'][58],
+					$GLOBALS['ad_dl_test_products'][40]
+				);
+				$this->assertTrue( $eval_valid['file_enabled'] );
+				$this->assertTrue( $eval_valid['is_permitted'] );
+				$this->assertTrue( $disabled_valid_file->get_enabled() );
+
+				// Path traversal, PHP scripts, and untrusted external URLs must stay strictly disabled.
+				$unsafe_cases = array(
+					'https://example.test/wp-content/uploads/../../../wp-config.php',
+					'https://example.test/wp-content/uploads/%2e%2e/secret.zip',
+					'https://example.test/wp-content/uploads/shell.php',
+					'https://evil.example/downloads/theme.zip',
+				);
+				foreach ( $unsafe_cases as $unsafe_url ) {
+					$stub = new \WC_Product_Download_Stub( false, 'unsafe', $unsafe_url );
+					$this->assertFalse( WooCommerceDownloadsIntegration::is_download_file_enabled( $stub ) );
+					$this->assertFalse( $stub->get_enabled() );
+				}
+			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
 		$assert = static function ( bool $cond, string $label ): void {
@@ -872,6 +954,15 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 
 		$available = apply_filters( 'woocommerce_customer_available_downloads', array(), '2' );
 		$assert( 1 === count( $available ) && 58 === $available[0]['order_id'] && WooCommerceDownloadsTestHarness::order58_url() === $available[0]['download_url'], 'downloads: reconciles empty WC available downloads cleanly' );
+
+		$disabled_valid = new \WC_Product_Download_Stub( false, 'wp theme', 'https://example.test/wp-content/uploads/woocommerce_uploads/theme.zip' );
+		$assert( WooCommerceDownloadsIntegration::is_download_file_enabled( $disabled_valid ) && $disabled_valid->get_enabled(), 'uploads: safely recovers disabled local WP upload zip' );
+
+		$traversal_stub = new \WC_Product_Download_Stub( false, 'bad', 'https://example.test/wp-content/uploads/%2e%2e/wp-config.php' );
+		$assert( ! WooCommerceDownloadsIntegration::is_download_file_enabled( $traversal_stub ) && ! $traversal_stub->get_enabled(), 'security: blocks path traversal in disabled download' );
+
+		$external_stub = new \WC_Product_Download_Stub( false, 'ext', 'https://evil.example/theme.zip' );
+		$assert( ! WooCommerceDownloadsIntegration::is_download_file_enabled( $external_stub ) && ! $external_stub->get_enabled(), 'security: keeps unapproved external URL disabled' );
 
 		fwrite( STDOUT, "All WooCommerceDownloadsIntegration tests passed.\n" );
 	}
