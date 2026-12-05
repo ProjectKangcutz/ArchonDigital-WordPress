@@ -1,42 +1,59 @@
 <?php
 /**
- * Title: CTA Penutup Dark Surface
+ * Title: CTA Penutup Dark Navy
  * Slug: archondigital-theme/cta-closing
  * Categories: archondigital
- * Description: Blok ajakan penutup menuju halaman Client Brief dan Kontak.
+ * Description: Blok ajakan penutup dark navy dengan tombol konsultasi WhatsApp resmi dan Client Brief.
  *
  * @package ArchonDigital\Theme
  */
 
 defined( 'ABSPATH' ) || exit;
+
+$whatsapp_url = function_exists( 'ArchonDigital\\Theme\\get_whatsapp_consultation_url' )
+	? \ArchonDigital\Theme\get_whatsapp_consultation_url(
+		__( 'Halo ArchonDigital, saya ingin konsultasi gratis mengenai pembuatan website bisnis.', 'archondigital-theme' )
+	)
+	: 'https://wa.me/6285159117451';
+
+$client_brief_url = function_exists( 'ArchonDigital\\Theme\\resolve_page_url' )
+	? \ArchonDigital\Theme\resolve_page_url( 'client-brief', '/client-brief/' )
+	: home_url( '/client-brief/' );
+
+$chat_icon = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+	? \ArchonDigital\Theme\get_icon_svg( 'message', 18 )
+	: '';
 ?>
-<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"dark-surface","textColor":"white","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull ad-section has-white-color has-dark-surface-background-color has-text-color has-background">
-	<!-- wp:group {"className":"ad-container-prose","layout":{"type":"default"}} -->
-	<div class="wp-block-group ad-container-prose">
-		<!-- wp:paragraph {"align":"center","className":"ad-eyebrow","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}}} -->
-		<p class="has-text-align-center ad-eyebrow" style="margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'LANGKAH SELANJUTNYA', 'archondigital-theme' ); ?></p>
-		<!-- /wp:paragraph -->
+<!-- wp:group {"align":"full","className":"ad-hero-cinematic ad-section","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull ad-hero-cinematic ad-section" id="konsultasi">
+	<!-- wp:group {"className":"ad-container-narrow","layout":{"type":"default"}} -->
+	<div class="wp-block-group ad-container-narrow">
+		<!-- wp:html -->
+		<div style="text-align:center;max-width:720px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:18px;">
+			<span class="ad-eyebrow"><?php echo esc_html__( 'Langkah Selanjutnya', 'archondigital-theme' ); ?></span>
+			<h2 class="ad-section-title ad-section-title--dark" style="margin:0;">
+				<?php echo esc_html__( 'Siap Membangun Website Profesional Bisnis Anda?', 'archondigital-theme' ); ?>
+			</h2>
+			<p class="ad-section-lead ad-section-lead--dark" style="max-width:620px;">
+				<?php echo esc_html__( 'Diskusikan kebutuhan digital Anda bersama tim ArchonDigital melalui WhatsApp resmi atau isi Client Brief proyek untuk mendapatkan rekomendasi arsitektur terbaik.', 'archondigital-theme' ); ?>
+			</p>
+			<div class="ad-hero-actions" style="justify-content:center;padding-top:8px;">
+				<a
+					class="ad-btn ad-btn-cyan"
+					href="<?php echo esc_url( $whatsapp_url ); ?>"
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					<?php echo $chat_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?>
+					<span><?php echo esc_html__( 'Konsultasi Gratis via WhatsApp', 'archondigital-theme' ); ?></span>
+				</a>
 
-		<!-- wp:heading {"textAlign":"center","level":2,"textColor":"white","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|30"}}}} -->
-		<h2 class="wp-block-heading has-text-align-center has-white-color has-text-color" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--30)"><?php echo esc_html__( 'Siap Mendiskusikan Kebutuhan Website atau Sistem Bisnis Anda?', 'archondigital-theme' ); ?></h2>
-		<!-- /wp:heading -->
-
-		<!-- wp:paragraph {"align":"center","textColor":"on-dark-secondary","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}}} -->
-		<p class="has-text-align-center has-on-dark-secondary-color has-text-color" style="margin-bottom:var(--wp--preset--spacing--50)"><?php echo esc_html__( 'Jelaskan ruang lingkup awal melalui rancangan Client Brief atau hubungi kami untuk diskusi teknis tanpa komitmen.', 'archondigital-theme' ); ?></p>
-		<!-- /wp:paragraph -->
-
-		<!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center"},"style":{"spacing":{"blockGap":"var:preset|spacing|25"}}} -->
-		<div class="wp-block-buttons">
-			<!-- wp:button {"className":"is-style-ad-accent-cyan"} -->
-			<div class="wp-block-button is-style-ad-accent-cyan"><a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( home_url( '/client-brief/' ) ); ?>"><?php echo esc_html__( 'Isi Client Brief', 'archondigital-theme' ); ?></a></div>
-			<!-- /wp:button -->
-
-			<!-- wp:button {"className":"is-style-outline"} -->
-			<div class="wp-block-button is-style-outline"><a class="wp-block-button__link ad-btn-outline-dark wp-element-button" href="<?php echo esc_url( home_url( '/contact/' ) ); ?>"><?php echo esc_html__( 'Hubungi Kami', 'archondigital-theme' ); ?></a></div>
-			<!-- /wp:button -->
+				<a class="ad-btn ad-btn-outline-dark" href="<?php echo esc_url( $client_brief_url ); ?>">
+					<span><?php echo esc_html__( 'Isi Client Brief Proyek', 'archondigital-theme' ); ?></span>
+				</a>
+			</div>
 		</div>
-		<!-- /wp:buttons -->
+		<!-- /wp:html -->
 	</div>
 	<!-- /wp:group -->
 </div>

@@ -12,6 +12,11 @@ namespace ArchonDigital\Theme;
 defined( 'ABSPATH' ) || exit;
 
 /**
+ * Official ArchonDigital business WhatsApp number (international format without +).
+ */
+const OFFICIAL_WHATSAPP_NUMBER = '6285159117451';
+
+/**
  * Set up theme defaults and register support for WordPress features.
  */
 function setup_theme(): void {
@@ -171,7 +176,6 @@ add_action( 'init', __NAMESPACE__ . '\\register_block_styles' );
 
 /**
  * Register optional appearance settings for official contact details.
- * No phone numbers or emails are fabricated by default.
  *
  * @param \WP_Customize_Manager $wp_customize Customizer instance.
  */
@@ -180,7 +184,7 @@ function register_contact_customizer( \WP_Customize_Manager $wp_customize ): voi
 		'archondigital_contact_options',
 		array(
 			'title'       => __( 'ArchonDigital — Kontak Resmi', 'archondigital-theme' ),
-			'description' => __( 'Opsional: isi hanya jika saluran kontak resmi sudah aktif.', 'archondigital-theme' ),
+			'description' => __( 'Atur saluran kontak resmi ArchonDigital. Nomor WhatsApp default mengarah ke 6285159117451.', 'archondigital-theme' ),
 			'priority'    => 160,
 		)
 	);
@@ -205,7 +209,7 @@ function register_contact_customizer( \WP_Customize_Manager $wp_customize ): voi
 	$wp_customize->add_setting(
 		'archondigital_whatsapp_url',
 		array(
-			'default'           => '',
+			'default'           => 'https://wa.me/' . OFFICIAL_WHATSAPP_NUMBER,
 			'sanitize_callback' => 'esc_url_raw',
 		)
 	);
@@ -213,9 +217,9 @@ function register_contact_customizer( \WP_Customize_Manager $wp_customize ): voi
 	$wp_customize->add_control(
 		'archondigital_whatsapp_url',
 		array(
-			'label'       => __( 'URL WhatsApp Resmi (mis. https://wa.me/62...)', 'archondigital-theme' ),
-			'section'     => 'archondigital_contact_options',
-			'type'        => 'url',
+			'label'   => __( 'URL WhatsApp Resmi (mis. https://wa.me/6285159117451)', 'archondigital-theme' ),
+			'section' => 'archondigital_contact_options',
+			'type'    => 'url',
 		)
 	);
 }
@@ -230,11 +234,35 @@ function get_official_email(): string {
 }
 
 /**
- * Get configured official WhatsApp URL or empty string if unconfigured.
+ * Get configured official WhatsApp base URL, falling back to official 6285159117451 link.
  */
 function get_official_whatsapp_url(): string {
-	$url = (string) get_theme_mod( 'archondigital_whatsapp_url', '' );
-	return '' !== $url ? esc_url_raw( $url ) : '';
+	$url = trim( (string) get_theme_mod( 'archondigital_whatsapp_url', '' ) );
+	if ( '' === $url ) {
+		return 'https://wa.me/' . OFFICIAL_WHATSAPP_NUMBER;
+	}
+
+	return esc_url_raw( $url );
+}
+
+/**
+ * Build contextual WhatsApp consultation link with prefilled message.
+ *
+ * @param string $message Optional prefilled WhatsApp message.
+ * @return string Escaped WhatsApp URL.
+ */
+function get_whatsapp_consultation_url( string $message = '' ): string {
+	$base_url = get_official_whatsapp_url();
+	if ( '' === trim( $message ) ) {
+		return $base_url;
+	}
+
+	return add_query_arg(
+		array(
+			'text' => $message,
+		),
+		$base_url
+	);
 }
 
 /**
@@ -255,6 +283,23 @@ function resolve_page_url( string $slug, string $fallback_path = '' ): string {
 
 	$path = '' !== $fallback_path ? $fallback_path : '/' . trim( $slug, '/' ) . '/';
 	return home_url( $path );
+}
+
+/**
+ * Resolve the Pricing / Paket page URL safely (supports 'pricing' or 'paket' page slugs).
+ */
+function get_pricing_url(): string {
+	foreach ( array( 'pricing', 'paket' ) as $slug ) {
+		$page = get_page_by_path( $slug );
+		if ( $page instanceof \WP_Post && 'publish' === $page->post_status ) {
+			$permalink = get_permalink( $page );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				return $permalink;
+			}
+		}
+	}
+
+	return home_url( '/pricing/' );
 }
 
 /**
@@ -312,21 +357,74 @@ function get_my_account_url(): string {
 }
 
 /**
- * Resolve the header "Konsultasi" primary CTA target (WhatsApp when configured, Contact fallback otherwise).
+ * Resolve the header "Konsultasikan Proyek" primary CTA target using official WhatsApp number.
  *
  * @return array{label: string, url: string, is_external: bool, aria_label: string}
  */
 function get_consultation_cta_data(): array {
-	$whatsapp_url = get_official_whatsapp_url();
-	$is_external  = '' !== $whatsapp_url;
+	$whatsapp_url = get_whatsapp_consultation_url(
+		__( 'Halo ArchonDigital, saya ingin konsultasi mengenai pembuatan website bisnis.', 'archondigital-theme' )
+	);
 
 	return array(
-		'label'       => __( 'Konsultasi', 'archondigital-theme' ),
-		'url'         => $is_external ? $whatsapp_url : resolve_page_url( 'contact', '/contact/' ),
-		'is_external' => $is_external,
-		'aria_label'  => $is_external
-			? __( 'Konsultasi via WhatsApp ArchonDigital (buka di tab baru)', 'archondigital-theme' )
-			: __( 'Konsultasi dengan tim ArchonDigital', 'archondigital-theme' ),
+		'label'       => __( 'Konsultasikan Proyek', 'archondigital-theme' ),
+		'url'         => $whatsapp_url,
+		'is_external' => true,
+		'aria_label'  => __( 'Konsultasikan proyek via WhatsApp resmi ArchonDigital (buka di tab baru)', 'archondigital-theme' ),
+	);
+}
+
+/**
+ * Render clean inline Lucide-compatible SVG icon without external icon font CDNs.
+ *
+ * @param string $name  Icon identifier.
+ * @param int    $size  Icon width/height in pixels.
+ * @param string $class Optional CSS class.
+ * @return string Safe SVG markup.
+ */
+function get_icon_svg( string $name, int $size = 20, string $class = '' ): string {
+	$paths = array(
+		'brand'        => '<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+		'arrow-right'  => '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+		'check-circle' => '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+		'verified'     => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
+		'cpu'          => '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+		'devices'      => '<rect width="14" height="10" x="2" y="4" rx="2"/><path d="M2 14h14"/><rect width="6" height="10" x="16" y="10" rx="1"/>',
+		'layers'       => '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+		'shield'       => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>',
+		'layout'       => '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+		'sitemap'      => '<rect width="6" height="4" x="9" y="2" rx="1"/><rect width="6" height="4" x="2" y="18" rx="1"/><rect width="6" height="4" x="16" y="18" rx="1"/><path d="M12 6v6"/><path d="M5 18v-3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/>',
+		'file-check'   => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/>',
+		'headphones'   => '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+		'store'        => '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/>',
+		'building'     => '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+		'shopping-bag' => '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+		'terminal'     => '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+		'code'         => '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+		'target'       => '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+		'message'      => '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+		'trending-up'  => '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+		'clock'        => '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+		'rocket'       => '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+		'key'          => '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+		'bug'          => '<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6Z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>',
+		'x-circle'     => '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+		'minus'        => '<path d="M5 12h14"/>',
+		'external'     => '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+		'file-text'    => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+		'play-circle'  => '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>',
+		'chevron-right'=> '<path d="m9 18 6-6-6-6"/>',
+		'chevron-down' => '<path d="m6 9 6 6 6-6"/>',
+	);
+
+	$body = $paths[ $name ] ?? $paths['check-circle'];
+	$cls  = '' !== $class ? ' class="' . esc_attr( $class ) . '"' : '';
+
+	return sprintf(
+		'<svg%1$s width="%2$d" height="%2$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%3$s</svg>',
+		$cls,
+		max( 12, $size ),
+		$body
 	);
 }
 
@@ -352,6 +450,8 @@ function get_header_navigation_items(): array {
 		|| is_post_type_archive( 'ad_portfolio' )
 		|| is_singular( 'ad_portfolio' );
 
+	$is_pricing_active = is_page( array( 'pricing', 'paket' ) );
+
 	$is_articles_active = ( is_home() && ! is_front_page() )
 		|| is_page( 'articles' )
 		|| is_singular( 'post' )
@@ -361,6 +461,7 @@ function get_header_navigation_items(): array {
 		|| ( is_date() && ! is_post_type_archive() );
 
 	$is_client_brief_active = is_page( 'client-brief' );
+	$is_contact_active      = is_page( 'contact' );
 	$is_dashboard_active    = ( function_exists( 'is_account_page' ) && is_account_page() )
 		|| is_page( array( 'my-account', 'client-portal' ) );
 
@@ -373,15 +474,30 @@ function get_header_navigation_items(): array {
 		),
 		array(
 			'id'        => 'client-dashboard',
-			'label'     => __( 'Dashboard Klien', 'archondigital-theme' ),
+			'label'     => is_user_logged_in()
+				? __( 'Dashboard Klien', 'archondigital-theme' )
+				: __( 'Login & Dashboard Klien', 'archondigital-theme' ),
 			'url'       => get_my_account_url(),
 			'is_active' => $is_dashboard_active,
 		),
+		array(
+			'id'        => 'contact',
+			'label'     => __( 'Kontak Resmi', 'archondigital-theme' ),
+			'url'       => resolve_page_url( 'contact', '/contact/' ),
+			'is_active' => $is_contact_active,
+		),
 	);
 
-	$is_client_area_active = $is_client_brief_active || $is_dashboard_active;
+	$is_client_area_active = $is_client_brief_active || $is_dashboard_active || $is_contact_active;
 
 	return array(
+		array(
+			'id'        => 'home',
+			'label'     => __( 'Beranda', 'archondigital-theme' ),
+			'url'       => home_url( '/' ),
+			'is_active' => is_front_page(),
+			'children'  => array(),
+		),
 		array(
 			'id'        => 'services',
 			'label'     => __( 'Layanan', 'archondigital-theme' ),
@@ -391,30 +507,30 @@ function get_header_navigation_items(): array {
 		),
 		array(
 			'id'        => 'portfolio',
-			'label'     => __( 'Portofolio', 'archondigital-theme' ),
+			'label'     => __( 'Portfolio', 'archondigital-theme' ),
 			'url'       => get_portfolio_url(),
 			'is_active' => $is_portfolio_active,
 			'children'  => array(),
 		),
 		array(
-			'id'        => 'articles',
-			'label'     => __( 'Artikel', 'archondigital-theme' ),
-			'url'       => get_articles_url(),
-			'is_active' => $is_articles_active,
+			'id'        => 'pricing',
+			'label'     => __( 'Paket', 'archondigital-theme' ),
+			'url'       => get_pricing_url(),
+			'is_active' => $is_pricing_active,
 			'children'  => array(),
 		),
 		array(
 			'id'        => 'shop',
-			'label'     => __( 'Toko', 'archondigital-theme' ),
+			'label'     => __( 'Produk', 'archondigital-theme' ),
 			'url'       => $shop_url,
 			'is_active' => $is_shop_active,
 			'children'  => array(),
 		),
 		array(
-			'id'        => 'contact',
-			'label'     => __( 'Kontak', 'archondigital-theme' ),
-			'url'       => resolve_page_url( 'contact', '/contact/' ),
-			'is_active' => is_page( 'contact' ),
+			'id'        => 'articles',
+			'label'     => __( 'Blog', 'archondigital-theme' ),
+			'url'       => get_articles_url(),
+			'is_active' => $is_articles_active,
 			'children'  => array(),
 		),
 		array(

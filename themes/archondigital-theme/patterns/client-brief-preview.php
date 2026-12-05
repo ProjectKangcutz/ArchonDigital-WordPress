@@ -71,10 +71,7 @@ defined( 'ABSPATH' ) || exit;
 							<option><?php echo esc_html__( 'Website UMKM & Landing Page', 'archondigital-theme' ); ?></option>
 							<option><?php echo esc_html__( 'Company Profile', 'archondigital-theme' ); ?></option>
 							<option><?php echo esc_html__( 'Website E-Commerce', 'archondigital-theme' ); ?></option>
-							<option><?php echo esc_html__( 'Sistem Web Custom', 'archondigital-theme' ); ?></option>
-							<option><?php echo esc_html__( 'SEO Optimization', 'archondigital-theme' ); ?></option>
-							<option><?php echo esc_html__( 'VPS & Server Management', 'archondigital-theme' ); ?></option>
-							<option><?php echo esc_html__( 'Digital Automation', 'archondigital-theme' ); ?></option>
+							<option><?php echo esc_html__( 'Custom Web Development', 'archondigital-theme' ); ?></option>
 						</select>
 					</div>
 					<div style="display:flex;justify-content:flex-end;padding-top:8px;">

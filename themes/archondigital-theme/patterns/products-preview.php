@@ -10,7 +10,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$wc_active = class_exists( 'WooCommerce' ) && function_exists( 'wc_get_products' );
+$wc_active    = class_exists( 'WooCommerce' ) && function_exists( 'wc_get_products' );
 $raw_products = $wc_active
 	? wc_get_products(
 		array(
@@ -39,33 +39,34 @@ foreach ( $raw_products as $candidate ) {
 $shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
 	? \ArchonDigital\Theme\WooCommerce\get_shop_url()
 	: home_url( '/products/' );
+
+$brief_url = function_exists( 'ArchonDigital\\Theme\\resolve_page_url' )
+	? \ArchonDigital\Theme\resolve_page_url( 'client-brief', '/client-brief/' )
+	: home_url( '/client-brief/' );
+
+$arrow_icon = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+	? \ArchonDigital\Theme\get_icon_svg( 'arrow-right', 18 )
+	: '';
 ?>
-<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"surface","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull ad-section has-surface-background-color has-background">
+<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"white","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull ad-section has-white-background-color has-background" id="produk">
 	<!-- wp:group {"className":"ad-container-wide","layout":{"type":"default"}} -->
 	<div class="wp-block-group ad-container-wide">
-		<!-- wp:group {"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between","verticalAlignment":"bottom"}} -->
-		<div class="wp-block-group" style="margin-bottom:var(--wp--preset--spacing--50)">
-			<!-- wp:group {"layout":{"type":"default"}} -->
-			<div class="wp-block-group">
-				<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-				<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)"><?php echo esc_html__( 'PRODUK DIGITAL ARCHONDIGITAL', 'archondigital-theme' ); ?></p>
-				<!-- /wp:paragraph -->
-
-				<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
-				<h2 class="wp-block-heading" style="margin-top:0;margin-bottom:0"><?php echo esc_html__( 'Katalog Template, Utilitas & Panduan Teknis', 'archondigital-theme' ); ?></h2>
-				<!-- /wp:heading -->
+		<!-- wp:html -->
+		<div class="ad-section-header ad-section-header--split">
+			<div>
+				<span class="ad-eyebrow ad-eyebrow--light"><?php echo esc_html__( 'Produk Digital', 'archondigital-theme' ); ?></span>
+				<h2 class="ad-section-title"><?php echo esc_html__( 'Tema & Template Siap Pakai', 'archondigital-theme' ); ?></h2>
 			</div>
-			<!-- /wp:group -->
 
-			<!-- wp:paragraph {"style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-			<p style="margin-bottom:0"><a href="<?php echo esc_url( $shop_url ); ?>"><?php echo esc_html__( 'Lihat katalog produk →', 'archondigital-theme' ); ?></a></p>
-			<!-- /wp:paragraph -->
+			<a href="<?php echo esc_url( $shop_url ); ?>" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:0.875rem;font-weight:600;color:var(--ad-cyan-ink);text-decoration:none;">
+				<span><?php echo esc_html__( 'Lihat Katalog Produk', 'archondigital-theme' ); ?></span>
+				<?php echo $arrow_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?>
+			</a>
 		</div>
-		<!-- /wp:group -->
 
 		<?php if ( ! empty( $products ) ) : ?>
-			<div class="ad-grid-3">
+			<div class="<?php echo count( $products ) === 2 ? 'ad-grid-2' : 'ad-grid-3'; ?>">
 				<?php foreach ( $products as $product ) : ?>
 					<?php
 					$terms      = get_the_terms( $product->get_id(), 'product_cat' );
@@ -73,7 +74,7 @@ $shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
 					$summary    = wp_trim_words( wp_strip_all_tags( $product->get_short_description() ? $product->get_short_description() : $product->get_description() ), 22 );
 					$price_html = $product->get_price_html();
 					?>
-					<article class="ad-card ad-wc-preview-card">
+					<article class="ad-card ad-wc-preview-card ad-card--hoverable">
 						<a class="ad-card-media-4x3" href="<?php echo esc_url( $product->get_permalink() ); ?>">
 							<?php echo wp_kses_post( $product->get_image( 'archondigital-card', array( 'alt' => $product->get_name(), 'loading' => 'lazy' ) ) ); ?>
 						</a>
@@ -112,10 +113,11 @@ $shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
 				<p><?php echo esc_html__( 'Belum ada produk digital yang dipublikasikan di WooCommerce saat ini. Produk yang ditambahkan administrator akan muncul otomatis di halaman ini dan halaman Produk.', 'archondigital-theme' ); ?></p>
 				<div class="ad-wc-empty-state__actions">
 					<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( $shop_url ); ?>"><?php echo esc_html__( 'Buka Halaman Produk', 'archondigital-theme' ); ?></a>
-					<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( home_url( '/client-brief/' ) ); ?>"><?php echo esc_html__( 'Ajukan Kebutuhan Proyek', 'archondigital-theme' ); ?></a>
+					<a class="ad-btn ad-btn-outline-light" href="<?php echo esc_url( $brief_url ); ?>"><?php echo esc_html__( 'Ajukan Kebutuhan Proyek', 'archondigital-theme' ); ?></a>
 				</div>
 			</div>
 		<?php endif; ?>
+		<!-- /wp:html -->
 	</div>
 	<!-- /wp:group -->
 </div>

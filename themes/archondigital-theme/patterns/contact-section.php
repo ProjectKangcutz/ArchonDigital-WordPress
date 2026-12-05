@@ -50,7 +50,7 @@ $whatsapp_url   = function_exists( 'ArchonDigital\\Theme\\get_official_whatsapp_
 			<div class="ad-card" style="padding:32px;">
 				<p class="ad-mono-meta" style="margin:0 0 8px;"><?php echo esc_html__( 'INFORMASI SALURAN RESMI', 'archondigital-theme' ); ?></p>
 				<h2 style="margin:0 0 16px;font-size:1.375rem;color:var(--ad-navy);"><?php echo esc_html__( 'Terhubung dengan ArchonDigital', 'archondigital-theme' ); ?></h2>
-				<p style="margin:0 0 24px;color:var(--ad-slate);"><?php echo esc_html__( 'Kami melayani konsultasi website UMKM, company profile, WooCommerce, sistem web custom, SEO teknis, manajemen VPS, dan otomasi alur kerja.', 'archondigital-theme' ); ?></p>
+				<p style="margin:0 0 24px;color:var(--ad-slate);"><?php echo esc_html__( 'Kami melayani konsultasi website UMKM & landing page, company profile, WooCommerce, dan custom web development.', 'archondigital-theme' ); ?></p>
 
 				<dl style="margin:0;display:flex;flex-direction:column;gap:16px;">
 					<div style="padding-bottom:14px;border-bottom:1px solid var(--ad-border);">
@@ -73,7 +73,7 @@ $whatsapp_url   = function_exists( 'ArchonDigital\\Theme\\get_official_whatsapp_
 						<dt style="font-size:0.75rem;font-weight:600;color:var(--ad-muted);text-transform:uppercase;letter-spacing:0.06em;"><?php echo esc_html__( 'WhatsApp Bisnis', 'archondigital-theme' ); ?></dt>
 						<dd style="margin:6px 0 0;">
 							<?php if ( '' !== $whatsapp_url ) : ?>
-								<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( $whatsapp_url ); ?>" rel="noopener noreferrer"><?php echo esc_html__( 'Buka Tautan WhatsApp Resmi', 'archondigital-theme' ); ?></a>
+								<a class="ad-btn ad-btn-primary" href="<?php echo esc_url( $whatsapp_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'Buka Tautan WhatsApp Resmi', 'archondigital-theme' ); ?></a>
 							<?php else : ?>
 								<span style="font-size:0.875rem;color:var(--ad-slate);"><?php echo esc_html__( 'Tautan WhatsApp resmi dapat diaktifkan melalui Tampilan > Sesuaikan > ArchonDigital — Kontak Resmi.', 'archondigital-theme' ); ?></span>
 							<?php endif; ?>
@@ -112,10 +112,7 @@ $whatsapp_url   = function_exists( 'ArchonDigital\\Theme\\get_official_whatsapp_
 							<option value="umkm-landing"><?php echo esc_html__( 'Website UMKM & Landing Page', 'archondigital-theme' ); ?></option>
 							<option value="company-profile"><?php echo esc_html__( 'Company Profile', 'archondigital-theme' ); ?></option>
 							<option value="ecommerce"><?php echo esc_html__( 'Website E-Commerce', 'archondigital-theme' ); ?></option>
-							<option value="custom-web"><?php echo esc_html__( 'Sistem Web Custom', 'archondigital-theme' ); ?></option>
-							<option value="seo-optimization"><?php echo esc_html__( 'SEO Optimization', 'archondigital-theme' ); ?></option>
-							<option value="vps-server"><?php echo esc_html__( 'VPS & Server Management', 'archondigital-theme' ); ?></option>
-							<option value="digital-automation"><?php echo esc_html__( 'Digital Automation', 'archondigital-theme' ); ?></option>
+							<option value="custom-web"><?php echo esc_html__( 'Custom Web Development', 'archondigital-theme' ); ?></option>
 						</select>
 					</div>
 

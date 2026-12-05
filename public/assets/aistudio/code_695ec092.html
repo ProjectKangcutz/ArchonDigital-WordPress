@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+
+<html class="scroll-smooth" lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Pilihan Paket &amp; Investasi Website — ArchonDigital</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "glow-cyan": "rgba(41, 213, 232, 0.25)",
+            "on-primary-fixed-variant": "#354861",
+            "on-surface": "#131b2e",
+            "primary-fixed-dim": "#b5c8e6",
+            "primary-container": "#10243b",
+            "secondary-fixed-dim": "#32daed",
+            "surface-dim": "#d2d9f4",
+            "on-background": "#131b2e",
+            "surface-tint": "#4d6079",
+            "surface-white": "#FFFFFF",
+            "on-tertiary-fixed": "#011d36",
+            "on-secondary-fixed": "#001f23",
+            "border-light": "#E2E8F0",
+            "secondary-fixed": "#92f1ff",
+            "tertiary-fixed-dim": "#b1c8e9",
+            "secondary-container": "#4eebfe",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#44474d",
+            "background": "#faf8ff",
+            "on-secondary-fixed-variant": "#004f57",
+            "inverse-primary": "#b5c8e6",
+            "surface-container-highest": "#dae2fd",
+            "primary-fixed": "#d3e4ff",
+            "border-dark-subtle": "rgba(255, 255, 255, 0.08)",
+            "tertiary": "#000e1f",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#798ca7",
+            "surface": "#faf8ff",
+            "text-muted": "#64748B",
+            "tertiary-container": "#0a243e",
+            "surface-container-low": "#f2f3ff",
+            "outline": "#74777e",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#eef0ff",
+            "on-secondary": "#ffffff",
+            "surface-variant": "#dae2fd",
+            "secondary": "#006973",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "surface-light": "#F3F6FA",
+            "surface-container": "#eaedff",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#d2e4ff",
+            "on-tertiary-fixed-variant": "#324863",
+            "outline-variant": "#c4c6cd",
+            "on-primary-fixed": "#071c33",
+            "surface-container-high": "#e2e7ff",
+            "primary": "#000e20",
+            "surface-navy-elevated": "#172F49",
+            "on-secondary-container": "#006772",
+            "on-tertiary-container": "#758caa",
+            "inverse-surface": "#283044",
+            "surface-bright": "#faf8ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "gutter": "1.5rem",
+            "margin": "1.25rem",
+            "space-md": "1rem",
+            "margin-desktop": "4rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "margin-tablet": "2rem",
+            "gutter-desktop": "2rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Inter"],
+            "headline-md": ["Manrope"],
+            "headline-sm": ["Manrope"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "display": ["Manrope"],
+            "headline-lg": ["Manrope"],
+            "headline-lg-mobile": ["Manrope"],
+            "headline-md-mobile": ["Manrope"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "display-mobile": ["Manrope"],
+            "title-md": ["Manrope"]
+          },
+          "fontSize": {
+            "label-lg": ["0.875rem", { "lineHeight": "1.4", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-md": ["2rem", { "lineHeight": "1.25", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["1.25rem", { "lineHeight": "1.4", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["1rem", { "lineHeight": "1.6", "fontWeight": "400" }],
+            "body-sm": ["0.875rem", { "lineHeight": "1.5", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "display": ["3.75rem", { "lineHeight": "1.1", "letterSpacing": "-0.03em", "fontWeight": "800" }],
+            "headline-lg": ["3rem", { "lineHeight": "1.15", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["2rem", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md-mobile": ["1.5rem", { "lineHeight": "1.3", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1.3", "letterSpacing": "0.05em", "fontWeight": "600" }],
+            "body-lg": ["1.125rem", { "lineHeight": "1.6", "fontWeight": "400" }],
+            "display-mobile": ["2.5rem", { "lineHeight": "1.15", "letterSpacing": "-0.025em", "fontWeight": "800" }],
+            "title-md": ["1.125rem", { "lineHeight": "1.45", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .card-light-shadow {
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+    }
+    .card-dark-glow {
+      box-shadow: 0 0 24px -4px rgba(41, 213, 232, 0.12);
+    }
+    .btn-cyan-aura:hover {
+      box-shadow: 0 0 16px rgba(41, 213, 232, 0.4);
+    }
+  </style>
+</head>
+<body class="bg-surface-light text-on-surface font-body-md text-body-md antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopNavBar -->
+<header class="bg-surface/80 dark:bg-primary/80 backdrop-blur-md docked full-width top-0 sticky z-50 border-b border-border-light dark:border-border-dark-subtle">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-8 py-4">
+<a class="text-headline-sm font-headline-sm font-extrabold text-primary dark:text-on-primary tracking-tight flex items-center gap-2" href="#">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-fixed-dim inline-block"></span>
+<span>ArchonDigital</span>
+</a>
+<nav aria-label="Navigasi Utama" class="hidden md:flex items-center gap-8">
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Beranda</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Layanan</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Portfolio</a>
+<a aria-current="page" class="text-label-lg font-label-lg text-secondary dark:text-secondary-fixed-dim font-semibold transition-colors duration-200" href="#">Paket</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Produk</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Blog</a>
+</nav>
+<div class="flex items-center gap-4">
+<a class="bg-secondary-fixed-dim text-on-secondary-fixed font-label-lg text-label-lg px-5 py-2.5 rounded-lg btn-cyan-aura hover:brightness-105 active:scale-[0.98] transition-all duration-200" href="#konsultasi">
+          Konsultasikan Proyek
+        </a>
+</div>
+</div>
+</header>
+<main>
+<!-- Header Section -->
+<section class="pt-20 pb-14 px-8 max-w-7xl mx-auto">
+<div class="max-w-3xl mx-auto text-center">
+<!-- Status Indicator Chip -->
+<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-glow-cyan border border-secondary-fixed-dim/30 mb-6">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary-fixed-dim opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-secondary-fixed-dim"></span>
+</span>
+<span class="font-label-sm text-label-sm text-secondary tracking-wider">TRANSPARANSI FINANSIAL 100%</span>
+</div>
+<h1 class="font-display text-display text-primary mb-5">
+          Pilihan Paket &amp; Investasi Website
+        </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mx-auto mb-10">
+          Struktur biaya yang dirancang presisi tanpa biaya tersembunyi. Pilih fondasi digital yang paling sesuai dengan skala bisnis dan target pertumbuhan Anda.
+        </p>
+<!-- 3 Metrik Kepercayaan -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-3xl mx-auto mb-12">
+<div class="bg-surface-white border border-border-light rounded-xl px-5 py-4 flex items-center justify-center gap-3 card-light-shadow">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="verified_user">verified_user</span>
+<span class="font-label-lg text-label-lg text-primary">0% Biaya Siluman</span>
+</div>
+<div class="bg-surface-white border border-border-light rounded-xl px-5 py-4 flex items-center justify-center gap-3 card-light-shadow">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="key">key</span>
+<span class="font-label-lg text-label-lg text-primary">100% Milik Anda</span>
+</div>
+<div class="bg-surface-white border border-border-light rounded-xl px-5 py-4 flex items-center justify-center gap-3 card-light-shadow">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="bug_report">bug_report</span>
+<span class="font-label-lg text-label-lg text-primary">30 Hari Garansi Bebas Bug</span>
+</div>
+</div>
+<!-- Tab Toggle -->
+<div aria-label="Kategori Paket" class="inline-flex p-1.5 bg-surface-white border border-border-light rounded-xl card-light-shadow" role="tablist">
+<button aria-selected="true" class="px-6 py-2.5 rounded-lg font-label-lg text-label-lg bg-primary-container text-on-primary transition-all duration-200" id="tab-baru" role="tab" type="button">
+            Paket Pembuatan Baru
+          </button>
+<button aria-selected="false" class="px-6 py-2.5 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-primary transition-all duration-200" id="tab-maintenance" role="tab" type="button">
+            Maintenance &amp; Add-On
+          </button>
+</div>
+</div>
+</section>
+<!-- Pricing Grid Section (Paket Pembuatan Baru) -->
+<section class="pb-24 px-8 max-w-7xl mx-auto" id="panel-baru">
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
+<!-- Card 1: STARTER UMKM -->
+<article class="bg-surface-white border border-border-light rounded-2xl p-7 flex flex-col justify-between card-light-shadow hover:border-secondary-fixed-dim/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-4">
+<span class="font-label-sm text-label-sm text-text-muted tracking-wider">STARTER UMKM</span>
+<span class="material-symbols-outlined text-text-muted" data-icon="rocket_launch">rocket_launch</span>
+</div>
+<div class="mb-2">
+<span class="font-headline-md text-headline-md text-primary">Rp500.000</span>
+</div>
+<div class="inline-flex items-center gap-1.5 text-body-sm font-body-sm text-secondary mb-6">
+<span class="material-symbols-outlined text-base" data-icon="schedule">schedule</span>
+<span>2-4 Hari Kerja</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6 pb-6 border-b border-border-light">
+              Solusi cepat untuk UMKM dan personal branding yang membutuhkan kehadiran digital profesional.
+            </p>
+<ul class="space-y-3.5 mb-8">
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>1 Halaman Landing Page Responsif</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Gratis Domain .my.id &amp; Hosting 1 Tahun</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Integrasi Tombol WhatsApp Langsung</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>SSL Security &amp; Optimasi Dasar</span>
+</li>
+</ul>
+</div>
+<a class="w-full text-center bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg py-3 px-4 rounded-lg hover:bg-surface-light active:scale-[0.98] transition-all duration-200" href="#konsultasi">
+            Pilih Starter UMKM
+          </a>
+</article>
+<!-- Card 2: BUSINESS PROFESSIONAL (Dark Navy Card - Paling Diminati) -->
+<article class="bg-primary-container border border-secondary-fixed-dim/40 rounded-2xl p-7 flex flex-col justify-between card-dark-glow relative overflow-hidden">
+<div class="absolute top-0 right-0 px-3.5 py-1 bg-secondary-fixed-dim text-on-secondary-fixed font-label-sm text-label-sm rounded-bl-xl">
+            Paling Diminati
+          </div>
+<div>
+<div class="flex items-center justify-between mb-4 mt-2">
+<span class="font-label-sm text-label-sm text-secondary-fixed-dim tracking-wider">BUSINESS PROFESSIONAL</span>
+</div>
+<div class="mb-2">
+<span class="font-headline-md text-headline-md text-on-primary">Rp1.500.000</span>
+</div>
+<div class="inline-flex items-center gap-1.5 text-body-sm font-body-sm text-secondary-fixed-dim mb-6">
+<span class="material-symbols-outlined text-base" data-icon="schedule">schedule</span>
+<span>5-7 Hari Kerja</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-primary-container mb-6 pb-6 border-b border-border-dark-subtle">
+              Dirancang untuk perusahaan berkembang yang mengutamakan kredibilitas korporat dan konversi tinggi.
+            </p>
+<ul class="space-y-3.5 mb-8">
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-primary">
+<span class="material-symbols-outlined text-secondary-fixed-dim text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Hingga 5 Halaman Kustom</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-primary">
+<span class="material-symbols-outlined text-secondary-fixed-dim text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Gratis Domain .com &amp; Cloud Hosting</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-primary">
+<span class="material-symbols-outlined text-secondary-fixed-dim text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>2 Email Bisnis Resmi (@domainanda)</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-primary">
+<span class="material-symbols-outlined text-secondary-fixed-dim text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>SEO On-Page &amp; Google Analytics</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-primary">
+<span class="material-symbols-outlined text-secondary-fixed-dim text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>30 Hari Garansi Perbaikan Bug</span>
+</li>
+</ul>
+</div>
+<a class="w-full text-center bg-secondary-fixed-dim text-on-secondary-fixed font-label-lg text-label-lg py-3 px-4 rounded-lg btn-cyan-aura hover:brightness-105 active:scale-[0.98] transition-all duration-200" href="#konsultasi">
+            Pilih Business Pro
+          </a>
+</article>
+<!-- Card 3: E-COMMERCE GROWTH -->
+<article class="bg-surface-white border border-border-light rounded-2xl p-7 flex flex-col justify-between card-light-shadow hover:border-secondary-fixed-dim/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-4">
+<span class="font-label-sm text-label-sm text-text-muted tracking-wider">E-COMMERCE GROWTH</span>
+<span class="material-symbols-outlined text-text-muted" data-icon="shopping_bag">shopping_bag</span>
+</div>
+<div class="mb-2">
+<span class="font-headline-md text-headline-md text-primary">Rp2.500.000</span>
+</div>
+<div class="inline-flex items-center gap-1.5 text-body-sm font-body-sm text-secondary mb-6">
+<span class="material-symbols-outlined text-base" data-icon="schedule">schedule</span>
+<span>7-12 Hari Kerja</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6 pb-6 border-b border-border-light">
+              Toko online siap transaksi dengan manajemen katalog, pembayaran otomatis, dan kalkulasi ongkir.
+            </p>
+<ul class="space-y-3.5 mb-8">
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Hingga 10 Halaman + Katalog Produk</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Payment Gateway (QRIS, VA, E-Wallet)</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Integrasi Cek Ongkir Otomatis</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>5 Email Bisnis Resmi &amp; Hak Akses Penuh</span>
+</li>
+</ul>
+</div>
+<a class="w-full text-center bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg py-3 px-4 rounded-lg hover:bg-surface-light active:scale-[0.98] transition-all duration-200" href="#konsultasi">
+            Pilih E-Commerce
+          </a>
+</article>
+<!-- Card 4: CUSTOM SOLUTION -->
+<article class="bg-surface-white border border-border-light rounded-2xl p-7 flex flex-col justify-between card-light-shadow hover:border-secondary-fixed-dim/60 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-4">
+<span class="font-label-sm text-label-sm text-text-muted tracking-wider">CUSTOM SOLUTION</span>
+<span class="material-symbols-outlined text-text-muted" data-icon="architecture">architecture</span>
+</div>
+<div class="mb-2">
+<span class="font-headline-sm text-headline-sm font-bold text-primary">Sesuai Ruang Lingkup</span>
+</div>
+<div class="inline-flex items-center gap-1.5 text-body-sm font-body-sm text-secondary mb-6">
+<span class="material-symbols-outlined text-base" data-icon="schedule">schedule</span>
+<span>Jadwal Terukur</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6 pb-6 border-b border-border-light">
+              Arsitektur sistem web enterprise, SaaS, atau portal internal dengan kebutuhan teknis spesifik.
+            </p>
+<ul class="space-y-3.5 mb-8">
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Halaman &amp; Fitur Tanpa Batas</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Integrasi API Pihak Ketiga / ERP</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>Dedicated Cloud Infrastructure</span>
+</li>
+<li class="flex items-start gap-2.5 font-body-sm text-body-sm text-on-surface">
+<span class="material-symbols-outlined text-secondary text-lg shrink-0" data-icon="check_circle">check_circle</span>
+<span>SLA Prioritas &amp; Source Code Penuh</span>
+</li>
+</ul>
+</div>
+<a class="w-full text-center bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg py-3 px-4 rounded-lg hover:bg-surface-light active:scale-[0.98] transition-all duration-200" href="#konsultasi">
+            Diskusikan Kebutuhan
+          </a>
+</article>
+</div>
+</section>
+<!-- Maintenance & Add-On Panel (Hidden by default, toggled via JS) -->
+<section class="pb-24 px-8 max-w-7xl mx-auto hidden" id="panel-maintenance">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<article class="bg-surface-white border border-border-light rounded-2xl p-8 card-light-shadow">
+<span class="font-label-sm text-label-sm text-secondary tracking-wider block mb-3">MAINTENANCE BULANAN</span>
+<h3 class="font-headline-sm text-headline-sm text-primary mb-2">Care &amp; Security Plan</h3>
+<p class="font-headline-md text-headline-md text-primary mb-4">Rp350.000<span class="font-body-sm text-body-sm text-text-muted"> / bulan</span></p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">Pembaruan sistem berkala, backup mingguan ke cloud terpisah, dan pemantauan uptime 24/7.</p>
+<a class="inline-block w-full text-center bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg py-3 px-4 rounded-lg hover:bg-surface-light transition-all" href="#konsultasi">Tambah Layanan</a>
+</article>
+<article class="bg-surface-white border border-border-light rounded-2xl p-8 card-light-shadow">
+<span class="font-label-sm text-label-sm text-secondary tracking-wider block mb-3">ADD-ON KONTEN</span>
+<h3 class="font-headline-sm text-headline-sm text-primary mb-2">Copywriting &amp; SEO Pack</h3>
+<p class="font-headline-md text-headline-md text-primary mb-4">Rp450.000<span class="font-body-sm text-body-sm text-text-muted"> / paket</span></p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">Penulisan naskah persuasif untuk 5 halaman utama dengan riset kata kunci kompetitor.</p>
+<a class="inline-block w-full text-center bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg py-3 px-4 rounded-lg hover:bg-surface-light transition-all" href="#konsultasi">Tambah Layanan</a>
+</article>
+<article class="bg-surface-white border border-border-light rounded-2xl p-8 card-light-shadow">
+<span class="font-label-sm text-label-sm text-secondary tracking-wider block mb-3">ADD-ON PERFORMA</span>
+<h3 class="font-headline-sm text-headline-sm text-primary mb-2">Speed &amp; Core Web Vitals</h3>
+<p class="font-headline-md text-headline-md text-primary mb-4">Rp600.000<span class="font-body-sm text-body-sm text-text-muted"> / sekali</span></p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">Optimasi aset, caching tingkat lanjut, dan konfigurasi CDN untuk skor Lighthouse 90+.</p>
+<a class="inline-block w-full text-center bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg py-3 px-4 rounded-lg hover:bg-surface-light transition-all" href="#konsultasi">Tambah Layanan</a>
+</article>
+</div>
+</section>
+<!-- Tabel Spesifikasi Fitur -->
+<section class="py-20 px-8 max-w-7xl mx-auto">
+<div class="mb-10">
+<span class="font-label-sm text-label-sm text-secondary tracking-wider block mb-2">KOMPARASI DETAIL</span>
+<h2 class="font-headline-md text-headline-md text-primary">Tabel Spesifikasi Fitur</h2>
+</div>
+<div class="bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-light border-b border-border-light">
+<th class="py-5 px-6 font-title-md text-title-md text-primary w-1/4">Spesifikasi Fitur</th>
+<th class="py-5 px-6 font-label-lg text-label-lg text-primary text-center">Starter UMKM</th>
+<th class="py-5 px-6 font-label-lg text-label-lg text-on-primary bg-primary-container text-center">Business Professional</th>
+<th class="py-5 px-6 font-label-lg text-label-lg text-primary text-center">E-Commerce Growth</th>
+<th class="py-5 px-6 font-label-lg text-label-lg text-primary text-center">Custom Solution</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border-light font-body-sm text-body-sm">
+<tr class="hover:bg-surface-light/60 transition-colors">
+<td class="py-4 px-6 font-label-lg text-label-lg text-primary">Jumlah Halaman</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">1 Halaman</td>
+<td class="py-4 px-6 text-center bg-primary-container/5 font-semibold text-primary">Hingga 5 Halaman</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">Hingga 10 Halaman + Katalog</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">Tanpa Batas</td>
+</tr>
+<tr class="hover:bg-surface-light/60 transition-colors">
+<td class="py-4 px-6 font-label-lg text-label-lg text-primary">Gratis Domain &amp; Host</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">.my.id (1 Tahun)</td>
+<td class="py-4 px-6 text-center bg-primary-container/5 font-semibold text-primary">.com / .id (1 Tahun)</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">.com / .id (1 Tahun)</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">Dedicated Cloud</td>
+</tr>
+<tr class="hover:bg-surface-light/60 transition-colors">
+<td class="py-4 px-6 font-label-lg text-label-lg text-primary">Email Bisnis Resmi</td>
+<td class="py-4 px-6 text-center text-text-muted">
+<span class="material-symbols-outlined text-text-muted text-lg" data-icon="remove">remove</span>
+</td>
+<td class="py-4 px-6 text-center bg-primary-container/5 font-semibold text-primary">2 Akun Email</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">5 Akun Email</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">Sesuai Kebutuhan</td>
+</tr>
+<tr class="hover:bg-surface-light/60 transition-colors">
+<td class="py-4 px-6 font-label-lg text-label-lg text-primary">Payment Gateway &amp; Ongkir</td>
+<td class="py-4 px-6 text-center text-text-muted">
+<span class="material-symbols-outlined text-text-muted text-lg" data-icon="remove">remove</span>
+</td>
+<td class="py-4 px-6 text-center bg-primary-container/5 text-text-muted">
+<span class="material-symbols-outlined text-text-muted text-lg" data-icon="remove">remove</span>
+</td>
+<td class="py-4 px-6 text-center text-secondary">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="check_circle">check_circle</span>
+</td>
+<td class="py-4 px-6 text-center text-secondary">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="check_circle">check_circle</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-light/60 transition-colors">
+<td class="py-4 px-6 font-label-lg text-label-lg text-primary">Garansi Perbaikan Bug</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">14 Hari</td>
+<td class="py-4 px-6 text-center bg-primary-container/5 font-semibold text-primary">30 Hari</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">30 Hari</td>
+<td class="py-4 px-6 text-center text-on-surface-variant">90 Hari (SLA)</td>
+</tr>
+<tr class="hover:bg-surface-light/60 transition-colors">
+<td class="py-4 px-6 font-label-lg text-label-lg text-primary">Hak Akses Penuh</td>
+<td class="py-4 px-6 text-center text-secondary">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="check_circle">check_circle</span>
+</td>
+<td class="py-4 px-6 text-center bg-primary-container/5 text-secondary">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="check_circle">check_circle</span>
+</td>
+<td class="py-4 px-6 text-center text-secondary">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="check_circle">check_circle</span>
+</td>
+<td class="py-4 px-6 text-center text-secondary">
+<span class="material-symbols-outlined text-secondary text-xl" data-icon="check_circle">check_circle</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- FAQ Khusus Biaya -->
+<section class="py-20 px-8 max-w-4xl mx-auto">
+<div class="text-center mb-12">
+<span class="font-label-sm text-label-sm text-secondary tracking-wider block mb-2">INFORMASI PEMBIAYAAN</span>
+<h2 class="font-headline-md text-headline-md text-primary">FAQ Khusus Biaya</h2>
+</div>
+<div class="space-y-4" id="faq-accordion">
+<!-- FAQ 1 -->
+<div class="bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow">
+<button aria-expanded="true" class="faq-trigger w-full px-6 py-5 text-left flex items-center justify-between gap-4 hover:bg-surface-light/50 transition-colors" type="button">
+<span class="font-title-md text-title-md text-primary">Apakah ada biaya tambahan di luar harga paket yang tertera?</span>
+<span class="material-symbols-outlined text-secondary faq-icon transition-transform duration-200 rotate-180" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content px-6 pb-5 font-body-md text-body-md text-on-surface-variant">
+            Tidak ada. Seluruh paket sudah mencakup biaya desain, pengembangan, domain tahun pertama, serta hosting sesuai spesifikasi paket. Biaya tambahan hanya berlaku jika Anda meminta fitur kustom di luar ruang lingkup awal.
+          </div>
+</div>
+<!-- FAQ 2 -->
+<div class="bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow">
+<button aria-expanded="false" class="faq-trigger w-full px-6 py-5 text-left flex items-center justify-between gap-4 hover:bg-surface-light/50 transition-colors" type="button">
+<span class="font-title-md text-title-md text-primary">Bagaimana skema pembayaran untuk pembuatan website baru?</span>
+<span class="material-symbols-outlined text-secondary faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 font-body-md text-body-md text-on-surface-variant">
+            Pembayaran dilakukan dalam dua tahap: 50% uang muka (DP) sebelum pengerjaan dimulai untuk registrasi domain dan setup server, serta 50% pelunasan setelah website selesai diuji dan siap dipublikasikan.
+          </div>
+</div>
+<!-- FAQ 3 -->
+<div class="bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow">
+<button aria-expanded="false" class="faq-trigger w-full px-6 py-5 text-left flex items-center justify-between gap-4 hover:bg-surface-light/50 transition-colors" type="button">
+<span class="font-title-md text-title-md text-primary">Berapa biaya perpanjangan domain dan hosting di tahun berikutnya?</span>
+<span class="material-symbols-outlined text-secondary faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 font-body-md text-body-md text-on-surface-variant">
+            Biaya perpanjangan tahunan bersifat transparan sesuai tarif penyedia infrastruktur (mulai dari Rp350.000/tahun untuk paket Starter hingga Rp750.000/tahun untuk paket Business/E-Commerce). Anda juga bebas mengelola perpanjangan secara mandiri karena hak akses penuh kami serahkan kepada Anda.
+          </div>
+</div>
+<!-- FAQ 4 -->
+<div class="bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow">
+<button aria-expanded="false" class="faq-trigger w-full px-6 py-5 text-left flex items-center justify-between gap-4 hover:bg-surface-light/50 transition-colors" type="button">
+<span class="font-title-md text-title-md text-primary">Apakah saya bisa melakukan upgrade paket di kemudian hari?</span>
+<span class="material-symbols-outlined text-secondary faq-icon transition-transform duration-200" data-icon="expand_more">expand_more</span>
+</button>
+<div class="faq-content hidden px-6 pb-5 font-body-md text-body-md text-on-surface-variant">
+            Tentu saja. Arsitektur website kami bersifat modular sehingga Anda dapat meningkatkan kapasitas halaman, menambahkan fitur e-commerce, atau bermigrasi ke infrastruktur kustom kapan saja tanpa perlu membangun ulang dari nol.
+          </div>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer -->
+<footer class="bg-primary dark:bg-primary text-on-primary dark:text-on-primary docked full-width bottom border-t border-border-dark-subtle dark:border-border-dark-subtle">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-8 py-10 gap-6">
+<div class="flex flex-col items-center md:items-start gap-2">
+<a class="text-headline-sm font-headline-sm font-extrabold text-on-primary dark:text-on-primary tracking-tight" href="#">ArchonDigital</a>
+<p class="text-body-sm font-body-sm text-on-primary-container">© 2025 ArchonDigital. All rights reserved.</p>
+</div>
+<nav aria-label="Navigasi Footer" class="flex flex-wrap justify-center items-center gap-6">
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Beranda</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Layanan</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Portfolio</a>
+<a aria-current="page" class="text-label-lg font-label-lg text-secondary-fixed-dim dark:text-secondary-fixed-dim font-semibold transition-colors duration-200" href="#">Paket</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Produk</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Blog</a>
+</nav>
+</div>
+</footer>
+<script>
+    // Tab Toggle Logic
+    const tabBaru = document.getElementById('tab-baru');
+    const tabMaintenance = document.getElementById('tab-maintenance');
+    const panelBaru = document.getElementById('panel-baru');
+    const panelMaintenance = document.getElementById('panel-maintenance');
+
+    tabBaru.addEventListener('click', () => {
+      tabBaru.classList.add('bg-primary-container', 'text-on-primary');
+      tabBaru.classList.remove('text-on-surface-variant');
+      tabBaru.setAttribute('aria-selected', 'true');
+
+      tabMaintenance.classList.remove('bg-primary-container', 'text-on-primary');
+      tabMaintenance.classList.add('text-on-surface-variant');
+      tabMaintenance.setAttribute('aria-selected', 'false');
+
+      panelBaru.classList.remove('hidden');
+      panelMaintenance.classList.add('hidden');
+    });
+
+    tabMaintenance.addEventListener('click', () => {
+      tabMaintenance.classList.add('bg-primary-container', 'text-on-primary');
+      tabMaintenance.classList.remove('text-on-surface-variant');
+      tabMaintenance.setAttribute('aria-selected', 'true');
+
+      tabBaru.classList.remove('bg-primary-container', 'text-on-primary');
+      tabBaru.classList.add('text-on-surface-variant');
+      tabBaru.setAttribute('aria-selected', 'false');
+
+      panelMaintenance.classList.remove('hidden');
+      panelBaru.classList.add('hidden');
+    });
+
+    // FAQ Accordion Logic
+    document.querySelectorAll('.faq-trigger').forEach(button => {
+      button.addEventListener('click', () => {
+        const content = button.nextElementSibling;
+        const icon = button.querySelector('.faq-icon');
+        const isExpanded = button.getAttribute('aria-expanded') === 'true';
+
+        button.setAttribute('aria-expanded', !isExpanded);
+        content.classList.toggle('hidden');
+        icon.classList.toggle('rotate-180');
+      });
+    });
+  </script>
+</body></html>

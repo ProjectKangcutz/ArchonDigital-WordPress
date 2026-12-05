@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Portfolio &amp; Studi Kasus — ArchonDigital</title>
+<!-- Google Fonts: Manrope & Inter -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Design System Tailwind Config -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "glow-cyan": "rgba(41, 213, 232, 0.25)",
+            "on-primary-fixed-variant": "#354861",
+            "on-surface": "#131b2e",
+            "primary-fixed-dim": "#b5c8e6",
+            "primary-container": "#10243b",
+            "secondary-fixed-dim": "#32daed",
+            "surface-dim": "#d2d9f4",
+            "on-background": "#131b2e",
+            "surface-tint": "#4d6079",
+            "surface-white": "#FFFFFF",
+            "on-tertiary-fixed": "#011d36",
+            "on-secondary-fixed": "#001f23",
+            "border-light": "#E2E8F0",
+            "secondary-fixed": "#92f1ff",
+            "tertiary-fixed-dim": "#b1c8e9",
+            "secondary-container": "#4eebfe",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#44474d",
+            "background": "#faf8ff",
+            "on-secondary-fixed-variant": "#004f57",
+            "inverse-primary": "#b5c8e6",
+            "surface-container-highest": "#dae2fd",
+            "primary-fixed": "#d3e4ff",
+            "border-dark-subtle": "rgba(255, 255, 255, 0.08)",
+            "tertiary": "#000e1f",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#798ca7",
+            "surface": "#faf8ff",
+            "text-muted": "#64748B",
+            "tertiary-container": "#0a243e",
+            "surface-container-low": "#f2f3ff",
+            "outline": "#74777e",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#eef0ff",
+            "on-secondary": "#ffffff",
+            "surface-variant": "#dae2fd",
+            "secondary": "#006973",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "surface-light": "#F3F6FA",
+            "surface-container": "#eaedff",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#d2e4ff",
+            "on-tertiary-fixed-variant": "#324863",
+            "outline-variant": "#c4c6cd",
+            "on-primary-fixed": "#071c33",
+            "surface-container-high": "#e2e7ff",
+            "primary": "#000e20",
+            "surface-navy-elevated": "#172F49",
+            "on-secondary-container": "#006772",
+            "on-tertiary-container": "#758caa",
+            "inverse-surface": "#283044",
+            "surface-bright": "#faf8ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "gutter": "1.5rem",
+            "margin": "1.25rem",
+            "space-md": "1rem",
+            "margin-desktop": "4rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "margin-tablet": "2rem",
+            "gutter-desktop": "2rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Inter"],
+            "headline-md": ["Manrope"],
+            "headline-sm": ["Manrope"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "display": ["Manrope"],
+            "headline-lg": ["Manrope"],
+            "headline-lg-mobile": ["Manrope"],
+            "headline-md-mobile": ["Manrope"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "display-mobile": ["Manrope"],
+            "title-md": ["Manrope"]
+          },
+          "fontSize": {
+            "label-lg": ["0.875rem", { "lineHeight": "1.4", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-md": ["2rem", { "lineHeight": "1.25", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["1.25rem", { "lineHeight": "1.4", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["1rem", { "lineHeight": "1.6", "fontWeight": "400" }],
+            "body-sm": ["0.875rem", { "lineHeight": "1.5", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "display": ["3.75rem", { "lineHeight": "1.1", "letterSpacing": "-0.03em", "fontWeight": "800" }],
+            "headline-lg": ["3rem", { "lineHeight": "1.15", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["2rem", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md-mobile": ["1.5rem", { "lineHeight": "1.3", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1.3", "letterSpacing": "0.05em", "fontWeight": "600" }],
+            "body-lg": ["1.125rem", { "lineHeight": "1.6", "fontWeight": "400" }],
+            "display-mobile": ["2.5rem", { "lineHeight": "1.15", "letterSpacing": "-0.025em", "fontWeight": "800" }],
+            "title-md": ["1.125rem", { "lineHeight": "1.45", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .card-light-shadow {
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+    }
+    .card-light-shadow:hover {
+      box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.09);
+    }
+    .btn-electric-glow:hover {
+      box-shadow: 0 0 16px rgba(41, 213, 232, 0.4);
+    }
+    .dark-card-glow:hover {
+      box-shadow: 0 0 24px -4px rgba(41, 213, 232, 0.14);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopNavBar (Shared Component) -->
+<header class="bg-surface/80 dark:bg-primary/80 backdrop-blur-md docked full-width top-0 sticky z-50 border-b border-border-light dark:border-border-dark-subtle">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-8 py-4">
+<!-- Brand Logo -->
+<a class="flex items-center gap-2.5 text-headline-sm font-headline-sm font-extrabold text-primary dark:text-on-primary tracking-tight" href="#">
+<span class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-secondary-fixed-dim">
+<span class="material-symbols-outlined text-[20px]">deployed_code</span>
+</span>
+<span>ArchonDigital</span>
+</a>
+<!-- Navigation Links (Desktop) -->
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Beranda</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Layanan</a>
+<a class="text-label-lg font-label-lg text-secondary dark:text-secondary-fixed-dim font-semibold hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Portfolio</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Paket</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Produk</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Blog</a>
+</nav>
+<!-- Trailing Primary Action -->
+<div class="flex items-center gap-4">
+<a class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-secondary-fixed-dim text-primary font-label-lg text-label-lg font-semibold btn-electric-glow transition-all duration-200 hover:brightness-105 active:scale-[0.98]" href="#konsultasi">
+<span>Konsultasikan Proyek</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</a>
+</div>
+</div>
+</header>
+<main>
+<!-- Header Section Terang -->
+<section class="bg-surface-light border-b border-border-light pt-16 pb-14">
+<div class="max-w-7xl mx-auto px-8">
+<div class="max-w-3xl">
+<!-- Status Indicator Badge -->
+<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-glow-cyan/30 border border-secondary-fixed-dim/30 mb-6">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-fixed-dim animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-secondary tracking-wider uppercase">HASIL KARYA NYATA</span>
+</div>
+<!-- Headline & Subheadline -->
+<h1 class="font-headline-lg text-headline-lg text-primary mb-5">
+            Studi Kasus &amp; Portfolio Proyek
+          </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant mb-10">
+            Eksplorasi bagaimana rekayasa web presisi tinggi, arsitektur kode bersih, dan desain sinematik membantu bisnis lokal hingga korporasi melesat lebih cepat di era digital.
+          </p>
+</div>
+<!-- 3 Kartu Metrik Ringkas Horizontal -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<!-- Metrik 1 -->
+<div class="bg-surface-white border border-border-light rounded-xl p-6 card-light-shadow flex items-center gap-5 transition-all duration-200">
+<div class="w-12 h-12 rounded-xl bg-surface-light border border-border-light flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[24px]">bolt</span>
+</div>
+<div>
+<div class="font-headline-md text-headline-md text-primary leading-tight">0.8s</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-0.5">Rata-rata Load</div>
+</div>
+</div>
+<!-- Metrik 2 -->
+<div class="bg-surface-white border border-border-light rounded-xl p-6 card-light-shadow flex items-center gap-5 transition-all duration-200">
+<div class="w-12 h-12 rounded-xl bg-surface-light border border-border-light flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[24px]">devices</span>
+</div>
+<div>
+<div class="font-headline-md text-headline-md text-primary leading-tight">100%</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-0.5">Mobile Score</div>
+</div>
+</div>
+<!-- Metrik 3 -->
+<div class="bg-surface-white border border-border-light rounded-xl p-6 card-light-shadow flex items-center gap-5 transition-all duration-200">
+<div class="w-12 h-12 rounded-xl bg-surface-light border border-border-light flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<div>
+<div class="font-headline-md text-headline-md text-primary leading-tight">4.9/5</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-0.5">Kepuasan Klien</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Portfolio Grid & Filter Section -->
+<section class="bg-surface py-16">
+<div class="max-w-7xl mx-auto px-8">
+<!-- Filter Kategori Horizontal -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-10">
+<div class="flex flex-wrap items-center gap-3" id="portfolio-filters">
+<button class="filter-btn active px-5 py-2.5 rounded-full font-label-lg text-label-lg bg-primary-container text-on-primary transition-all duration-200" data-filter="semua">
+              Semua (8)
+            </button>
+<button class="filter-btn px-5 py-2.5 rounded-full font-label-lg text-label-lg bg-surface-white border border-border-light text-on-surface-variant hover:bg-surface-light hover:text-primary transition-all duration-200" data-filter="umkm">
+              UMKM (3)
+            </button>
+<button class="filter-btn px-5 py-2.5 rounded-full font-label-lg text-label-lg bg-surface-white border border-border-light text-on-surface-variant hover:bg-surface-light hover:text-primary transition-all duration-200" data-filter="company-profile">
+              Company Profile
+            </button>
+<button class="filter-btn px-5 py-2.5 rounded-full font-label-lg text-label-lg bg-surface-white border border-border-light text-on-surface-variant hover:bg-surface-light hover:text-primary transition-all duration-200" data-filter="e-commerce">
+              E-Commerce
+            </button>
+<button class="filter-btn px-5 py-2.5 rounded-full font-label-lg text-label-lg bg-surface-white border border-border-light text-on-surface-variant hover:bg-surface-light hover:text-primary transition-all duration-200" data-filter="custom-web">
+              Custom Web
+            </button>
+</div>
+<div class="font-body-sm text-body-sm text-text-muted">
+            Menampilkan 4 studi kasus unggulan
+          </div>
+</div>
+<!-- Grid 2 Kolom untuk 4 Kartu Studi Kasus Lengkap -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8" id="portfolio-grid">
+<!-- Studi Kasus 1: Kopi Nusantara Roastery -->
+<article class="portfolio-card bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow transition-all duration-300 flex flex-col" data-category="e-commerce umkm">
+<!-- Mockup Image -->
+<div class="relative h-64 bg-surface-light overflow-hidden border-b border-border-light group">
+<img class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" data-alt="A sleek modern laptop and smartphone mockup resting on a minimalist dark slate desk, displaying an artisan coffee roastery e-commerce website interface. The web UI features rich warm espresso photography, clean white workspace cards, and crisp electric cyan accent buttons. Soft architectural studio lighting highlights the precision hardware and high-contrast screen clarity in a cinematic corporate tech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbxxpeXyV9DDLMDLK8Fiw4pnWfvLB0rt_0Bl-qzKckzCjAEYx7Hs0LVthXzs5-BipxVaMmxSjEjLGCv2JRw7xdbB03C41XIqUejgXS4mzpGvtuTKED3cECu8DeNK_MbFjn_Umy7Shr6AtAh_YMZ2PeFVWjTPntqt1VAzde0ELGzSRRJ7_LWNvZP2eVK7E9MkKEmnzT5UgD39xCZHrRlsfJj9tx157z5bhRKwahryg"/>
+<div class="absolute top-4 left-4 flex items-center gap-2">
+<span class="px-3 py-1 rounded-full bg-primary-container/90 backdrop-blur-sm text-on-primary font-label-sm text-label-sm">
+                  E-Commerce
+                </span>
+</div>
+<div class="absolute top-4 right-4">
+<span class="px-3 py-1 rounded-full bg-surface-white/95 backdrop-blur-sm border border-border-light text-primary font-label-sm text-label-sm">
+                  2025
+                </span>
+</div>
+</div>
+<!-- Card Body -->
+<div class="p-8 flex-1 flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-primary mb-2.5">
+                  Kopi Nusantara Roastery
+                </h2>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                  Platform e-commerce specialty coffee dengan sistem langganan biji kopi otomatis, kalkulator seduh interaktif, dan integrasi pembayaran instan.
+                </p>
+<!-- Metrik Performa -->
+<div class="grid grid-cols-2 gap-4 mb-6">
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">speed</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">0.9s Kilat</div>
+<div class="font-body-sm text-body-sm text-text-muted">First Contentful Paint</div>
+</div>
+</div>
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">trending_up</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">+52% Pesanan</div>
+<div class="font-body-sm text-body-sm text-text-muted">Konversi Kuartal 1</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-3 pt-4 border-t border-border-light">
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-secondary-fixed-dim text-primary font-label-lg text-label-lg font-semibold btn-electric-glow transition-all duration-200 hover:brightness-105" href="#">
+<span>Live Demo</span>
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</a>
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-all duration-200" href="#">
+<span>Studi Kasus</span>
+<span class="material-symbols-outlined text-[18px]">article</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Studi Kasus 2: PT Sinar Logistik Global -->
+<article class="portfolio-card bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow transition-all duration-300 flex flex-col" data-category="company-profile custom-web">
+<!-- Mockup Image -->
+<div class="relative h-64 bg-surface-light overflow-hidden border-b border-border-light group">
+<img class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" data-alt="A high-resolution desktop monitor in a modern architectural office displaying an enterprise logistics company profile and real-time cargo tracking dashboard. The interface uses a deep navy header, crisp white data cards, and glowing cyan route indicators. Clean minimalist lighting, sharp geometric framing, and a trustworthy corporate technology aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAvKwkUvKzEm7O3hHYuHDNHMrIyj5Js6ouTYQvPMIQbtaBn2hYMJm6I7VMDGOacaEgH7qpLUOOogAlGQq0KL0pKHIvLGpvRcbXRDAFUVi14lB9foeoxAZZLnoCyp7xEmO607OOiptUpgWoJl2PzUcIZLACZFqjnUuBWOOcRjQZ3y7c8KY8b9vsDUFHyFSpe2dfD2_n9mHu_2HwM5U8cImCea-MQuhA2NL6CcmkCsxY"/>
+<div class="absolute top-4 left-4 flex items-center gap-2">
+<span class="px-3 py-1 rounded-full bg-primary-container/90 backdrop-blur-sm text-on-primary font-label-sm text-label-sm">
+                  Company Profile
+                </span>
+</div>
+<div class="absolute top-4 right-4">
+<span class="px-3 py-1 rounded-full bg-surface-white/95 backdrop-blur-sm border border-border-light text-primary font-label-sm text-label-sm">
+                  2025
+                </span>
+</div>
+</div>
+<!-- Card Body -->
+<div class="p-8 flex-1 flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-primary mb-2.5">
+                  PT Sinar Logistik Global
+                </h2>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                  Portal korporat B2B dengan fitur pelacakan resi kontainer real-time, kalkulator estimasi ongkos kargo, dan manajemen dokumen ekspor-impor.
+                </p>
+<!-- Metrik Performa -->
+<div class="grid grid-cols-2 gap-4 mb-6">
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">verified</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">99/100 Skor</div>
+<div class="font-body-sm text-body-sm text-text-muted">Google Lighthouse</div>
+</div>
+</div>
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">smartphone</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">100% Mobile</div>
+<div class="font-body-sm text-body-sm text-text-muted">Responsif &amp; Aksesibel</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-3 pt-4 border-t border-border-light">
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-secondary-fixed-dim text-primary font-label-lg text-label-lg font-semibold btn-electric-glow transition-all duration-200 hover:brightness-105" href="#">
+<span>Live Demo</span>
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</a>
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-all duration-200" href="#">
+<span>Studi Kasus</span>
+<span class="material-symbols-outlined text-[18px]">article</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Studi Kasus 3: Warung Sambal Makmur -->
+<article class="portfolio-card bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow transition-all duration-300 flex flex-col" data-category="umkm">
+<!-- Mockup Image -->
+<div class="relative h-64 bg-surface-light overflow-hidden border-b border-border-light group">
+<img class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" data-alt="A modern tablet and smartphone resting on a bright light-gray surface, showcasing a vibrant Indonesian culinary UMKM website with digital menu ordering and WhatsApp checkout. The UI combines appetizing food photography with clean white cards, crisp typography, and subtle cyan action badges in a contemporary, high-legibility light mode aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDvep1AfK756F8xP0VoKpNDxbfWocyb_wlyRsXAJlw1MSNO0HohNB1pp-RYso_4fJb5FwFtLq-UeFsYJu2atnphsv-qpyz0bggWLlyHWNw2IznOgY-pg8i7l_lvCNd2xSyplQYdipUk6CghdxE3jg1-EzO-1YPfw_7M3PuhkUDGiKgq_DncqOUZb2uxrOkT3ImYXesAKe54tCW5_3WnJDgKT4-uSVij3WGiDy0cyc4"/>
+<div class="absolute top-4 left-4 flex items-center gap-2">
+<span class="px-3 py-1 rounded-full bg-primary-container/90 backdrop-blur-sm text-on-primary font-label-sm text-label-sm">
+                  UMKM
+                </span>
+</div>
+<div class="absolute top-4 right-4">
+<span class="px-3 py-1 rounded-full bg-surface-white/95 backdrop-blur-sm border border-border-light text-primary font-label-sm text-label-sm">
+                  2024
+                </span>
+</div>
+</div>
+<!-- Card Body -->
+<div class="p-8 flex-1 flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-primary mb-2.5">
+                  Warung Sambal Makmur
+                </h2>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                  Website katalog menu digital &amp; pemesanan langsung via WhatsApp tanpa potongan komisi aplikasi pihak ketiga, lengkap dengan peta cabang.
+                </p>
+<!-- Metrik Performa -->
+<div class="grid grid-cols-2 gap-4 mb-6">
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">schedule</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">3 Hari Beres</div>
+<div class="font-body-sm text-body-sm text-text-muted">Peluncuran Cepat</div>
+</div>
+</div>
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">savings</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">Hemat Rp 12jt/bln</div>
+<div class="font-body-sm text-body-sm text-text-muted">Bebas Komisi Platform</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-3 pt-4 border-t border-border-light">
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-secondary-fixed-dim text-primary font-label-lg text-label-lg font-semibold btn-electric-glow transition-all duration-200 hover:brightness-105" href="#">
+<span>Live Demo</span>
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</a>
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-all duration-200" href="#">
+<span>Studi Kasus</span>
+<span class="material-symbols-outlined text-[18px]">article</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Studi Kasus 4: Natura Skin Clinic -->
+<article class="portfolio-card bg-surface-white border border-border-light rounded-2xl overflow-hidden card-light-shadow transition-all duration-300 flex flex-col" data-category="custom-web umkm">
+<!-- Mockup Image -->
+<div class="relative h-64 bg-surface-light overflow-hidden border-b border-border-light group">
+<img class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" data-alt="A sleek ultrabook mockup on a clean minimalist white desk displaying a modern dermatology and skincare clinic web application. The screen presents an elegant appointment booking calendar, treatment comparison cards, and subtle electric cyan highlights against soft neutral tones. Architectural daylighting creates a serene, clinical, and technologically advanced atmosphere." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDw2IlmZy3oDgbErAMmc181_EZje-GubODOS8fVw7l9tCj08jEyfWSFdVKM_EXyrZgLUOlPUYfJdmXyBU1-eIACz1Mv_svTKK-Knex4Zme2o_kuVzd6UEG_rhai_dK9nDi1ef2SJUE12KKW_0Vbylv_oCxklrrSOeirE6mi7Da2YIfFiNz3k9I-7Cgp5P1WTGHrl746QScyra_KHgcJEXJc6jhNxSyMTPY0TuXr3LQ"/>
+<div class="absolute top-4 left-4 flex items-center gap-2">
+<span class="px-3 py-1 rounded-full bg-primary-container/90 backdrop-blur-sm text-on-primary font-label-sm text-label-sm">
+                  Custom Web
+                </span>
+</div>
+<div class="absolute top-4 right-4">
+<span class="px-3 py-1 rounded-full bg-surface-white/95 backdrop-blur-sm border border-border-light text-primary font-label-sm text-label-sm">
+                  2024
+                </span>
+</div>
+</div>
+<!-- Card Body -->
+<div class="p-8 flex-1 flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-primary mb-2.5">
+                  Natura Skin Clinic
+                </h2>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                  Sistem reservasi jadwal dokter spesialis kulit berbasis web dengan pengingat otomatis dan katalog perawatan interaktif yang terintegrasi CRM.
+                </p>
+<!-- Metrik Performa -->
+<div class="grid grid-cols-2 gap-4 mb-6">
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">calendar_month</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">+38% Booking</div>
+<div class="font-body-sm text-body-sm text-text-muted">Konsultasi Online</div>
+</div>
+</div>
+<div class="bg-surface-light border border-border-light rounded-xl p-3.5 flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">bolt</span>
+<div>
+<div class="font-label-lg text-label-lg text-primary">0.7s Load</div>
+<div class="font-body-sm text-body-sm text-text-muted">Optimasi Aset WebP</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-3 pt-4 border-t border-border-light">
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-secondary-fixed-dim text-primary font-label-lg text-label-lg font-semibold btn-electric-glow transition-all duration-200 hover:brightness-105" href="#">
+<span>Live Demo</span>
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</a>
+<a class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-all duration-200" href="#">
+<span>Studi Kasus</span>
+<span class="material-symbols-outlined text-[18px]">article</span>
+</a>
+</div>
+</div>
+</article>
+</div>
+</div>
+</section>
+<!-- Bagian Dark Navy: Komitmen Kualitas & Transparansi -->
+<section class="bg-primary-container py-20 border-y border-border-dark-subtle">
+<div class="max-w-7xl mx-auto px-8">
+<div class="max-w-2xl mb-12">
+<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-glow-cyan/15 border border-secondary-fixed-dim/25 mb-5">
+<span class="font-label-sm text-label-sm text-secondary-fixed-dim tracking-wider uppercase">STANDAR REKAYASA</span>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-primary mb-4">
+            Komitmen Kualitas &amp; Transparansi
+          </h2>
+<p class="font-body-lg text-body-lg text-on-primary-container">
+            Setiap proyek yang kami bangun dilandasi prinsip transparansi penuh, tanpa biaya tersembunyi, dan kepemilikan aset digital seutuhnya di tangan Anda.
+          </p>
+</div>
+<!-- Layout 3 Kolom -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<!-- Kolom 1 -->
+<div class="bg-surface-navy-elevated border border-border-dark-subtle rounded-2xl p-8 dark-card-glow transition-all duration-300">
+<div class="w-12 h-12 rounded-xl bg-primary-container border border-border-dark-subtle flex items-center justify-center text-secondary-fixed-dim mb-6">
+<span class="material-symbols-outlined text-[24px]">code</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mb-3">
+              100% Kode Milik Anda
+            </h3>
+<p class="font-body-md text-body-md text-on-primary-container">
+              Seluruh source code, repositori Git, dan aset desain diserahkan penuh kepada Anda tanpa ketergantungan vendor (zero vendor lock-in).
+            </p>
+</div>
+<!-- Kolom 2 -->
+<div class="bg-surface-navy-elevated border border-border-dark-subtle rounded-2xl p-8 dark-card-glow transition-all duration-300">
+<div class="w-12 h-12 rounded-xl bg-primary-container border border-border-dark-subtle flex items-center justify-center text-secondary-fixed-dim mb-6">
+<span class="material-symbols-outlined text-[24px]">play_circle</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mb-3">
+              Dokumentasi Video Tutorial
+            </h3>
+<p class="font-body-md text-body-md text-on-primary-container">
+              Tim Anda mendapatkan panduan video langkah-demi-langkah berbahasa Indonesia untuk mengelola konten, produk, dan analitik secara mandiri.
+            </p>
+</div>
+<!-- Kolom 3 -->
+<div class="bg-surface-navy-elevated border border-border-dark-subtle rounded-2xl p-8 dark-card-glow transition-all duration-300">
+<div class="w-12 h-12 rounded-xl bg-primary-container border border-border-dark-subtle flex items-center justify-center text-secondary-fixed-dim mb-6">
+<span class="material-symbols-outlined text-[24px]">speed</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mb-3">
+              Audit Kecepatan Nyata
+            </h3>
+<p class="font-body-md text-body-md text-on-primary-container">
+              Setiap website wajib lolos uji Google PageSpeed Insights &amp; Core Web Vitals sebelum serah terima agar performa SEO dan konversi maksimal.
+            </p>
+</div>
+</div>
+</div>
+</section>
+<!-- Bagian Final CTA -->
+<section class="bg-surface-light py-20" id="konsultasi">
+<div class="max-w-5xl mx-auto px-8">
+<div class="bg-surface-white border border-border-light rounded-2xl p-10 md:p-14 card-light-shadow text-center">
+<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-glow-cyan/30 border border-secondary-fixed-dim/30 mb-6">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-fixed-dim"></span>
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">MULAI TRANSFORMASI DIGITAL</span>
+</div>
+<h2 class="font-headline-md text-headline-md text-primary mb-4">
+            Ingin Website Seperti Ini untuk Bisnis Anda?
+          </h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mx-auto mb-8">
+            Diskusikan kebutuhan proyek Anda bersama tim engineer kami. Dapatkan estimasi waktu, arsitektur sistem, dan penawaran transparan dalam 24 jam.
+          </p>
+<div class="flex flex-wrap items-center justify-center gap-4">
+<a class="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg bg-secondary-fixed-dim text-primary font-label-lg text-label-lg font-semibold btn-electric-glow transition-all duration-200 hover:brightness-105 active:scale-[0.98]" href="#">
+<span>Konsultasikan Proyek Gratis</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</a>
+<a class="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-all duration-200 active:scale-[0.98]" href="#">
+<span>Lihat Paket Harga</span>
+</a>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer (Shared Component) -->
+<footer class="bg-primary dark:bg-primary docked full-width bottom border-t border-border-dark-subtle dark:border-border-dark-subtle">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-8 py-10 gap-6">
+<!-- Brand Logo & Copyright -->
+<div class="flex flex-col md:flex-row items-center gap-4">
+<a class="text-headline-sm font-headline-sm font-extrabold text-on-primary dark:text-on-primary" href="#">
+          ArchonDigital
+        </a>
+<span class="hidden md:inline text-on-primary-container">|</span>
+<p class="font-body-sm text-body-sm text-on-primary-container">
+          © 2025 ArchonDigital. All rights reserved.
+        </p>
+</div>
+<!-- Footer Links -->
+<nav class="flex flex-wrap items-center justify-center gap-6">
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Beranda</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Layanan</a>
+<a class="text-label-lg font-label-lg text-secondary-fixed-dim dark:text-secondary-fixed-dim font-semibold hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Portfolio</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Paket</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Produk</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200 active:scale-[0.98]" href="#">Blog</a>
+</nav>
+</div>
+</footer>
+<!-- Interactive Category Filter Script -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const filterBtns = document.querySelectorAll('.filter-btn');
+      const cards = document.querySelectorAll('.portfolio-card');
+
+      filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const filter = btn.getAttribute('data-filter');
+
+          // Update active button styling
+          filterBtns.forEach(b => {
+            b.classList.remove('bg-primary-container', 'text-on-primary', 'active');
+            b.classList.add('bg-surface-white', 'border', 'border-border-light', 'text-on-surface-variant');
+          });
+          btn.classList.remove('bg-surface-white', 'border', 'border-border-light', 'text-on-surface-variant');
+          btn.classList.add('bg-primary-container', 'text-on-primary', 'active');
+
+          // Filter cards
+          cards.forEach(card => {
+            const categories = card.getAttribute('data-category').split(' ');
+            if (filter === 'semua' || categories.includes(filter)) {
+              card.style.display = 'flex';
+            } else {
+              card.style.display = 'none';
+            }
+          });
+        });
+      });
+    });
+  </script>
+</body></html>

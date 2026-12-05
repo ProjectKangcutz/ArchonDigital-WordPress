@@ -14,6 +14,44 @@ defined( 'ABSPATH' ) || exit;
 $official_email = function_exists( 'ArchonDigital\\Theme\\get_official_email' )
 	? \ArchonDigital\Theme\get_official_email()
 	: '';
+
+$whatsapp_url = function_exists( 'ArchonDigital\\Theme\\get_whatsapp_consultation_url' )
+	? \ArchonDigital\Theme\get_whatsapp_consultation_url(
+		__( 'Halo ArchonDigital, saya ingin berdiskusi mengenai pembuatan website.', 'archondigital-theme' )
+	)
+	: 'https://wa.me/6285159117451';
+
+$services_url = function_exists( 'ArchonDigital\\Theme\\resolve_page_url' )
+	? \ArchonDigital\Theme\resolve_page_url( 'services', '/services/' )
+	: home_url( '/services/' );
+
+$portfolio_url = function_exists( 'ArchonDigital\\Theme\\get_portfolio_url' )
+	? \ArchonDigital\Theme\get_portfolio_url()
+	: home_url( '/portfolio/' );
+
+$pricing_url = function_exists( 'ArchonDigital\\Theme\\get_pricing_url' )
+	? \ArchonDigital\Theme\get_pricing_url()
+	: home_url( '/pricing/' );
+
+$articles_url = function_exists( 'ArchonDigital\\Theme\\get_articles_url' )
+	? \ArchonDigital\Theme\get_articles_url()
+	: home_url( '/articles/' );
+
+$shop_url = function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' )
+	? \ArchonDigital\Theme\WooCommerce\get_shop_url()
+	: home_url( '/products/' );
+
+$client_brief_url = function_exists( 'ArchonDigital\\Theme\\resolve_page_url' )
+	? \ArchonDigital\Theme\resolve_page_url( 'client-brief', '/client-brief/' )
+	: home_url( '/client-brief/' );
+
+$contact_url = function_exists( 'ArchonDigital\\Theme\\resolve_page_url' )
+	? \ArchonDigital\Theme\resolve_page_url( 'contact', '/contact/' )
+	: home_url( '/contact/' );
+
+$dashboard_url = function_exists( 'ArchonDigital\\Theme\\get_my_account_url' )
+	? \ArchonDigital\Theme\get_my_account_url()
+	: ( ( class_exists( 'WooCommerce' ) && function_exists( 'wc_get_page_permalink' ) ) ? (string) wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' ) );
 ?>
 <!-- wp:group {"align":"full","className":"ad-site-footer ad-section-compact","style":{"border":{"top":{"color":"var:preset|color|border-dark","width":"1px"}}},"backgroundColor":"dark-surface","textColor":"white","layout":{"type":"default"}} -->
 <div class="wp-block-group alignfull ad-site-footer ad-section-compact has-white-color has-dark-surface-background-color has-text-color has-background" style="border-top-color:var(--wp--preset--color--border-dark);border-top-width:1px">
@@ -23,12 +61,12 @@ $official_email = function_exists( 'ArchonDigital\\Theme\\get_official_email' )
 		<div class="wp-block-columns">
 			<!-- wp:column -->
 			<div class="wp-block-column">
-				<!-- wp:paragraph {"style":{"typography":{"fontFamily":"var:preset|font-family--manrope","fontWeight":"800","fontSize":"1.125rem"}},"textColor":"white"} -->
-				<p class="has-white-color has-text-color" style="font-family:var(--wp--preset--font-family--manrope);font-size:1.125rem;font-weight:800"><?php echo esc_html__( 'ArchonDigital', 'archondigital-theme' ); ?></p>
+				<!-- wp:paragraph {"style":{"typography":{"fontFamily":"var:preset|font-family--manrope","fontWeight":"800","fontSize":"1.1875rem"},"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}},"textColor":"white"} -->
+				<p class="has-white-color has-text-color" style="font-family:var(--wp--preset--font-family--manrope);font-size:1.1875rem;font-weight:800;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'ArchonDigital', 'archondigital-theme' ); ?></p>
 				<!-- /wp:paragraph -->
 
 				<!-- wp:paragraph {"fontSize":"small","textColor":"on-dark-secondary"} -->
-				<p class="has-on-dark-secondary-color has-text-color has-small-font-size"><?php echo esc_html__( 'Penyedia pengembangan website dan solusi teknologi terstruktur untuk bisnis dan UMKM.', 'archondigital-theme' ); ?></p>
+				<p class="has-on-dark-secondary-color has-text-color has-small-font-size"><?php echo esc_html__( 'Pengembangan website UMKM, company profile bisnis, toko online WooCommerce, dan sistem web custom dengan arsitektur WordPress native yang bersih.', 'archondigital-theme' ); ?></p>
 				<!-- /wp:paragraph -->
 
 				<!-- wp:paragraph {"fontSize":"caption","textColor":"on-dark-muted"} -->
@@ -45,10 +83,10 @@ $official_email = function_exists( 'ArchonDigital\\Theme\\get_official_email' )
 
 				<!-- wp:list {"style":{"typography":{"fontSize":"0.875rem"},"spacing":{"padding":{"left":"0"}}},"className":"is-style-default"} -->
 				<ul style="padding-left:0;font-size:0.875rem;list-style:none">
-					<li><a href="<?php echo esc_url( home_url( '/services/#umkm-landing' ) ); ?>"><?php echo esc_html__( 'Website UMKM & Landing Page', 'archondigital-theme' ); ?></a></li>
-					<li><a href="<?php echo esc_url( home_url( '/services/#company-profile' ) ); ?>"><?php echo esc_html__( 'Company Profile & E-Commerce', 'archondigital-theme' ); ?></a></li>
-					<li><a href="<?php echo esc_url( home_url( '/services/#custom-web' ) ); ?>"><?php echo esc_html__( 'Sistem Web Custom & Otomasi', 'archondigital-theme' ); ?></a></li>
-					<li><a href="<?php echo esc_url( home_url( '/services/#vps-server' ) ); ?>"><?php echo esc_html__( 'SEO Teknis & VPS Management', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $services_url . '#umkm-landing' ); ?>"><?php echo esc_html__( 'Website UMKM & Landing Page', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $services_url . '#company-profile' ); ?>"><?php echo esc_html__( 'Company Profile', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $services_url . '#ecommerce' ); ?>"><?php echo esc_html__( 'Website E-Commerce', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $services_url . '#custom-web' ); ?>"><?php echo esc_html__( 'Sistem Web Custom', 'archondigital-theme' ); ?></a></li>
 				</ul>
 				<!-- /wp:list -->
 			</div>
@@ -62,10 +100,11 @@ $official_email = function_exists( 'ArchonDigital\\Theme\\get_official_email' )
 
 				<!-- wp:list {"style":{"typography":{"fontSize":"0.875rem"},"spacing":{"padding":{"left":"0"}}}} -->
 				<ul style="padding-left:0;font-size:0.875rem;list-style:none">
-					<li><a href="<?php echo esc_url( home_url( '/portfolio/' ) ); ?>"><?php echo esc_html__( 'Portfolio (Demo & Concept)', 'archondigital-theme' ); ?></a></li>
-					<li><a href="<?php echo esc_url( home_url( '/pricing/' ) ); ?>"><?php echo esc_html__( 'Estimasi Paket & Harga', 'archondigital-theme' ); ?></a></li>
-					<li><a href="<?php echo esc_url( home_url( '/articles/' ) ); ?>"><?php echo esc_html__( 'Artikel Teknis', 'archondigital-theme' ); ?></a></li>
-					<li><a href="<?php echo esc_url( function_exists( 'ArchonDigital\\Theme\\WooCommerce\\get_shop_url' ) ? \ArchonDigital\Theme\WooCommerce\get_shop_url() : home_url( '/products/' ) ); ?>"><?php echo esc_html__( 'Produk Digital', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo esc_html__( 'Beranda', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $portfolio_url ); ?>"><?php echo esc_html__( 'Portfolio (Demo Konsep)', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $pricing_url ); ?>"><?php echo esc_html__( 'Paket & Estimasi Harga', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $shop_url ); ?>"><?php echo esc_html__( 'Produk Digital', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $articles_url ); ?>"><?php echo esc_html__( 'Blog & Artikel', 'archondigital-theme' ); ?></a></li>
 				</ul>
 				<!-- /wp:list -->
 			</div>
@@ -74,22 +113,18 @@ $official_email = function_exists( 'ArchonDigital\\Theme\\get_official_email' )
 			<!-- wp:column -->
 			<div class="wp-block-column">
 				<!-- wp:paragraph {"style":{"typography":{"fontFamily":"var:preset|font-family--manrope","fontWeight":"700"}},"fontSize":"small","textColor":"white"} -->
-				<p class="has-white-color has-text-color has-small-font-size" style="font-family:var(--wp--preset--font-family--manrope);font-weight:700"><?php echo esc_html__( 'Klien & Toko', 'archondigital-theme' ); ?></p>
+				<p class="has-white-color has-text-color has-small-font-size" style="font-family:var(--wp--preset--font-family--manrope);font-weight:700"><?php echo esc_html__( 'Klien & Kontak', 'archondigital-theme' ); ?></p>
 				<!-- /wp:paragraph -->
 
 				<!-- wp:list {"style":{"typography":{"fontSize":"0.875rem"},"spacing":{"padding":{"left":"0"}}}} -->
 				<ul style="padding-left:0;font-size:0.875rem;list-style:none">
-					<li><a href="<?php echo esc_url( home_url( '/client-brief/' ) ); ?>"><?php echo esc_html__( 'Client Brief', 'archondigital-theme' ); ?></a></li>
-					<?php
-					$dashboard_url = function_exists( 'ArchonDigital\\Theme\\get_my_account_url' )
-						? \ArchonDigital\Theme\get_my_account_url()
-						: ( ( class_exists( 'WooCommerce' ) && function_exists( 'wc_get_page_permalink' ) ) ? (string) wc_get_page_permalink( 'myaccount' ) : home_url( '/client-portal/' ) );
-					?>
+					<li><a href="<?php echo esc_url( $client_brief_url ); ?>"><?php echo esc_html__( 'Client Brief', 'archondigital-theme' ); ?></a></li>
 					<li><a href="<?php echo esc_url( $dashboard_url ); ?>"><?php echo esc_html__( 'Dashboard Klien & Akun', 'archondigital-theme' ); ?></a></li>
 					<?php if ( class_exists( 'WooCommerce' ) && function_exists( 'wc_get_cart_url' ) ) : ?>
 						<li><a href="<?php echo esc_url( wc_get_cart_url() ); ?>"><?php echo esc_html__( 'Keranjang Belanja', 'archondigital-theme' ); ?></a></li>
 					<?php endif; ?>
-					<li><a href="<?php echo esc_url( home_url( '/contact/' ) ); ?>"><?php echo esc_html__( 'Hubungi & Konsultasi', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $contact_url ); ?>"><?php echo esc_html__( 'Kontak Resmi', 'archondigital-theme' ); ?></a></li>
+					<li><a href="<?php echo esc_url( $whatsapp_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'WhatsApp Resmi (+62 851-5911-7451)', 'archondigital-theme' ); ?></a></li>
 				</ul>
 				<!-- /wp:list -->
 			</div>

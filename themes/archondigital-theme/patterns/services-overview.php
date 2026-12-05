@@ -1,218 +1,104 @@
 <?php
 /**
- * Title: Services Overview Bento (7 Layanan)
+ * Title: Services Overview (4 Layanan Utama)
  * Slug: archondigital-theme/services-overview
  * Categories: archondigital
- * Description: Ringkasan 7 kategori layanan ArchonDigital dalam tata letak bento asimetris.
+ * Description: Ringkasan 4 layanan utama ArchonDigital yang disetujui (UMKM & Landing Page, Company Profile, E-Commerce, Custom Web Development).
  *
  * @package ArchonDigital\Theme
  */
 
 defined( 'ABSPATH' ) || exit;
+
+$services_url = function_exists( 'ArchonDigital\\Theme\\resolve_page_url' )
+	? \ArchonDigital\Theme\resolve_page_url( 'services', '/services/' )
+	: home_url( '/services/' );
+
+$arrow_icon = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+	? \ArchonDigital\Theme\get_icon_svg( 'arrow-right', 18 )
+	: '';
+
+$services = array(
+	array(
+		'icon'  => 'store',
+		'title' => __( 'Website UMKM & Usaha Lokal', 'archondigital-theme' ),
+		'desc'  => __( 'Landing page profesional untuk memperkenalkan produk, lokasi usaha, dan integrasi langsung ke WhatsApp maupun formulir pemesanan.', 'archondigital-theme' ),
+		'price' => __( 'Mulai Rp500rb', 'archondigital-theme' ),
+		'url'   => $services_url . '#umkm-landing',
+	),
+	array(
+		'icon'  => 'building',
+		'title' => __( 'Company Profile Bisnis', 'archondigital-theme' ),
+		'desc'  => __( 'Website multi-halaman dengan struktur informasi rapi dan panel editor Gutenberg native untuk membangun kredibilitas mitra bisnis.', 'archondigital-theme' ),
+		'price' => __( 'Mulai Rp1,5jt', 'archondigital-theme' ),
+		'url'   => $services_url . '#company-profile',
+	),
+	array(
+		'icon'  => 'shopping-bag',
+		'title' => __( 'Website E-Commerce / Toko Online', 'archondigital-theme' ),
+		'desc'  => __( 'Toko online berbasis WooCommerce lengkap dengan manajemen katalog produk, keranjang belanja, stok, dan alur checkout otomatis.', 'archondigital-theme' ),
+		'price' => __( 'Mulai Rp2,5jt', 'archondigital-theme' ),
+		'url'   => $services_url . '#ecommerce',
+	),
+	array(
+		'icon'  => 'terminal',
+		'title' => __( 'Custom Web Development', 'archondigital-theme' ),
+		'desc'  => __( 'Sistem informasi internal, portal klien, atau modul aplikasi berbasis web yang dirancang khusus mengikuti alur kerja unik bisnis Anda.', 'archondigital-theme' ),
+		'price' => __( 'Sesuai Ruang Lingkup', 'archondigital-theme' ),
+		'url'   => $services_url . '#custom-web',
+	),
+);
 ?>
-<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"white","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull ad-section has-white-background-color has-background">
+<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"surface","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull ad-section has-surface-background-color has-background" id="layanan">
 	<!-- wp:group {"className":"ad-container-wide","layout":{"type":"default"}} -->
 	<div class="wp-block-group ad-container-wide">
-		<!-- wp:group {"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between","verticalAlignment":"bottom"}} -->
-		<div class="wp-block-group" style="margin-bottom:var(--wp--preset--spacing--50)">
-			<!-- wp:group {"style":{"layout":{"selfStretch":"fit"}},"layout":{"type":"default"}} -->
-			<div class="wp-block-group">
-				<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-				<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)"><?php echo esc_html__( 'LAYANAN UTAMA', 'archondigital-theme' ); ?></p>
-				<!-- /wp:paragraph -->
-
-				<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
-				<h2 class="wp-block-heading" style="margin-top:0;margin-bottom:0"><?php echo esc_html__( 'Tujuh Solusi Pengembangan & Infrastruktur Web', 'archondigital-theme' ); ?></h2>
-				<!-- /wp:heading -->
+		<!-- wp:html -->
+		<div class="ad-section-header ad-section-header--split">
+			<div>
+				<span class="ad-eyebrow ad-eyebrow--light"><?php echo esc_html__( 'Layanan Kami', 'archondigital-theme' ); ?></span>
+				<h2 class="ad-section-title"><?php echo esc_html__( 'Layanan Terstruktur & Solutif', 'archondigital-theme' ); ?></h2>
 			</div>
-			<!-- /wp:group -->
-
-			<!-- wp:paragraph {"style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-			<p style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/' ) ); ?>"><?php echo esc_html__( 'Lihat detail 7 layanan →', 'archondigital-theme' ); ?></a></p>
-			<!-- /wp:paragraph -->
+			<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start;">
+				<p class="ad-section-lead"><?php echo esc_html__( 'Solusi pengembangan web yang disesuaikan dengan fase pertumbuhan bisnis Anda, dari UMKM hingga korporasi.', 'archondigital-theme' ); ?></p>
+				<a href="<?php echo esc_url( $services_url ); ?>" style="display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:0.875rem;color:var(--ad-cyan-ink);text-decoration:none;min-height:44px;">
+					<span><?php echo esc_html__( 'Lihat detail semua layanan', 'archondigital-theme' ); ?></span>
+					<?php echo $arrow_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?>
+				</a>
+			</div>
 		</div>
-		<!-- /wp:group -->
 
-		<!-- wp:columns {"style":{"spacing":{"blockGap":{"top":"var:preset|spacing|40","left":"var:preset|spacing|40"},"margin":{"bottom":"var:preset|spacing|40"}}}} -->
-		<div class="wp-block-columns" style="margin-bottom:var(--wp--preset--spacing--40)">
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","right":"var:preset|spacing|40","bottom":"var:preset|spacing|50","left":"var:preset|spacing|40"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--20)">01 · <?php echo esc_html__( 'Fokus UMKM', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
+		<div class="ad-grid-2">
+			<?php foreach ( $services as $service ) : ?>
+				<?php
+				$icon_svg = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+					? \ArchonDigital\Theme\get_icon_svg( $service['icon'], 22 )
+					: '';
+				?>
+				<article class="ad-card ad-card--hoverable" style="padding:28px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;">
+					<div style="display:flex;flex-direction:column;gap:14px;">
+						<div class="ad-icon-well ad-icon-well--navy" aria-hidden="true">
+							<?php echo $icon_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?>
+						</div>
+						<h3 style="margin:4px 0 0;font-size:1.25rem;font-weight:700;color:var(--ad-ink);"><?php echo esc_html( $service['title'] ); ?></h3>
+						<p style="margin:0;font-size:0.9375rem;line-height:1.6;color:var(--ad-slate);"><?php echo esc_html( $service['desc'] ); ?></p>
+					</div>
 
-					<!-- wp:heading {"level":3,"style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Website UMKM & Landing Page', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|30"}}}} -->
-					<p class="has-slate-color has-text-color" style="margin-bottom:var(--wp--preset--spacing--30)"><?php echo esc_html__( 'Halaman penawaran dan profil usaha yang cepat diakses, jelas menyampaikan produk, serta mudah dihubungkan ke WhatsApp atau formulir.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"fontSize":"small","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="has-small-font-size" style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/#umkm-landing' ) ); ?>"><?php echo esc_html__( 'Ruang lingkup & estimasi →', 'archondigital-theme' ); ?></a></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
-
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","right":"var:preset|spacing|40","bottom":"var:preset|spacing|50","left":"var:preset|spacing|40"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|20"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--20)">04 · <?php echo esc_html__( 'Rekayasa Khusus', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Sistem Web Custom', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|30"}}}} -->
-					<p class="has-slate-color has-text-color" style="margin-bottom:var(--wp--preset--spacing--30)"><?php echo esc_html__( 'Pengembangan sistem web, portal klien, atau modul plugin WordPress khusus yang mengikuti alur kerja internal bisnis Anda.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"fontSize":"small","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="has-small-font-size" style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/#custom-web' ) ); ?>"><?php echo esc_html__( 'Ruang lingkup & estimasi →', 'archondigital-theme' ); ?></a></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
+					<div style="padding-top:16px;border-top:1px solid var(--ad-border);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+						<span style="font-size:0.875rem;font-weight:700;color:var(--ad-cyan-ink);"><?php echo esc_html( $service['price'] ); ?></span>
+						<a
+							href="<?php echo esc_url( $service['url'] ); ?>"
+							aria-label="<?php echo esc_attr( sprintf( /* translators: %s: service name */ __( 'Lihat detail layanan %s', 'archondigital-theme' ), $service['title'] ) ); ?>"
+							style="display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:0.875rem;font-weight:600;color:var(--ad-navy);text-decoration:none;"
+						>
+							<span><?php echo esc_html__( 'Detail Layanan', 'archondigital-theme' ); ?></span>
+							<?php echo $arrow_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?>
+						</a>
+					</div>
+				</article>
+			<?php endforeach; ?>
 		</div>
-		<!-- /wp:columns -->
-
-		<!-- wp:columns {"style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|30"},"margin":{"bottom":"var:preset|spacing|30"}}}} -->
-		<div class="wp-block-columns" style="margin-bottom:var(--wp--preset--spacing--30)">
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)">02</p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Company Profile', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Website resmi perusahaan dengan tata letak editorial rapi dan panel editor Gutenberg yang mudah dirawat.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"fontSize":"small","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="has-small-font-size" style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/#company-profile' ) ); ?>"><?php echo esc_html__( 'Detail →', 'archondigital-theme' ); ?></a></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
-
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)">03</p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Website E-Commerce', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Toko online berbasis WooCommerce dengan katalog terstruktur, stok, ongkos kirim, dan checkout mobile-friendly.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"fontSize":"small","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="has-small-font-size" style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/#ecommerce' ) ); ?>"><?php echo esc_html__( 'Detail →', 'archondigital-theme' ); ?></a></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
-
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)">05</p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'SEO Optimization', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Pembenahan struktur teknis website, hierarki heading H1–H6, kecepatan halaman, dan schema data.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"fontSize":"small","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="has-small-font-size" style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/#seo-optimization' ) ); ?>"><?php echo esc_html__( 'Detail →', 'archondigital-theme' ); ?></a></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
-		</div>
-		<!-- /wp:columns -->
-
-		<!-- wp:columns {"style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|30"}}}} -->
-		<div class="wp-block-columns">
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)">06</p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'VPS & Server Management', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Penyiapan, pengamanan SSH/firewall, SSL otomatis, dan backup terjadwal pada VPS Linux.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"fontSize":"small","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="has-small-font-size" style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/#vps-server' ) ); ?>"><?php echo esc_html__( 'Detail →', 'archondigital-theme' ); ?></a></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
-
-			<!-- wp:column -->
-			<div class="wp-block-column">
-				<!-- wp:group {"className":"is-style-ad-card","style":{"spacing":{"padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-				<div class="wp-block-group is-style-ad-card" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
-					<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-					<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)">07</p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:heading {"level":3,"fontSize":"large","style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-					<h3 class="wp-block-heading has-large-font-size" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Digital Automation', 'archondigital-theme' ); ?></h3>
-					<!-- /wp:heading -->
-
-					<!-- wp:paragraph {"textColor":"slate","fontSize":"small"} -->
-					<p class="has-slate-color has-text-color has-small-font-size"><?php echo esc_html__( 'Penghubungan alur kerja formulir, notifikasi email/WhatsApp, webhook, dan sinkronisasi data operasional.', 'archondigital-theme' ); ?></p>
-					<!-- /wp:paragraph -->
-
-					<!-- wp:paragraph {"fontSize":"small","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-					<p class="has-small-font-size" style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/services/#digital-automation' ) ); ?>"><?php echo esc_html__( 'Detail →', 'archondigital-theme' ); ?></a></p>
-					<!-- /wp:paragraph -->
-				</div>
-				<!-- /wp:group -->
-			</div>
-			<!-- /wp:column -->
-		</div>
-		<!-- /wp:columns -->
+		<!-- /wp:html -->
 	</div>
 	<!-- /wp:group -->
 </div>

@@ -9,17 +9,21 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+
+$articles_url = function_exists( 'ArchonDigital\\Theme\\get_articles_url' )
+	? \ArchonDigital\Theme\get_articles_url()
+	: home_url( '/articles/' );
 ?>
-<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"white","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull ad-section has-white-background-color has-background">
+<!-- wp:group {"align":"full","className":"ad-section","style":{"border":{"top":{"color":"var:preset|color|border","width":"1px"}}},"backgroundColor":"white","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull ad-section has-white-background-color has-background" style="border-top-color:var(--wp--preset--color--border);border-top-width:1px">
 	<!-- wp:group {"className":"ad-container-wide","layout":{"type":"default"}} -->
 	<div class="wp-block-group ad-container-wide">
 		<!-- wp:group {"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between","verticalAlignment":"bottom"}} -->
 		<div class="wp-block-group" style="margin-bottom:var(--wp--preset--spacing--50)">
 			<!-- wp:group {"layout":{"type":"default"}} -->
 			<div class="wp-block-group">
-				<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-				<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)"><?php echo esc_html__( 'ARTIKEL & DOKUMENTASI', 'archondigital-theme' ); ?></p>
+				<!-- wp:paragraph {"className":"ad-eyebrow ad-eyebrow--light","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
+				<p class="ad-eyebrow ad-eyebrow--light" style="margin-bottom:var(--wp--preset--spacing--10)"><?php echo esc_html__( 'Artikel & Dokumentasi', 'archondigital-theme' ); ?></p>
 				<!-- /wp:paragraph -->
 
 				<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
@@ -29,7 +33,7 @@ defined( 'ABSPATH' ) || exit;
 			<!-- /wp:group -->
 
 			<!-- wp:paragraph {"style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-			<p style="margin-bottom:0"><a href="<?php echo esc_url( home_url( '/articles/' ) ); ?>"><?php echo esc_html__( 'Semua artikel →', 'archondigital-theme' ); ?></a></p>
+			<p style="margin-bottom:0"><a href="<?php echo esc_url( $articles_url ); ?>" style="font-weight:600;color:var(--ad-cyan-ink);text-decoration:none;"><?php echo esc_html__( 'Semua artikel →', 'archondigital-theme' ); ?></a></p>
 			<!-- /wp:paragraph -->
 		</div>
 		<!-- /wp:group -->

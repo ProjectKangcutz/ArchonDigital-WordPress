@@ -15,7 +15,7 @@
 				{
 					"slug": "navy",
 					"color": "#10243B",
-					"name": "Archon Navy"
+					"name": "Archon Navy (Primary)"
 				},
 				{
 					"slug": "navy-hover",
@@ -25,16 +25,16 @@
 				{
 					"slug": "cyan",
 					"color": "#29D5E8",
-					"name": "Archon Cyan"
+					"name": "Electric Cyan"
 				},
 				{
 					"slug": "cyan-hover",
-					"color": "#1EC2D6",
-					"name": "Archon Cyan Hover"
+					"color": "#4EEBFE",
+					"name": "Electric Cyan Bright"
 				},
 				{
 					"slug": "cyan-ink",
-					"color": "#0A7E8C",
+					"color": "#006973",
 					"name": "Cyan Ink (Accessible)"
 				},
 				{
@@ -54,22 +54,27 @@
 				},
 				{
 					"slug": "dark-surface",
-					"color": "#0B1726",
-					"name": "Dark Surface"
+					"color": "#000E20",
+					"name": "Deep Nocturnal Anchor"
 				},
 				{
 					"slug": "navy-deep",
-					"color": "#0B1726",
+					"color": "#000E20",
 					"name": "Deep Navy"
 				},
 				{
 					"slug": "dark-elevated",
-					"color": "#132942",
-					"name": "Dark Elevated"
+					"color": "#172F49",
+					"name": "Elevated Navy Surface"
+				},
+				{
+					"slug": "ink",
+					"color": "#0F172A",
+					"name": "Main Ink"
 				},
 				{
 					"slug": "slate",
-					"color": "#475569",
+					"color": "#44474D",
 					"name": "Slate Text"
 				},
 				{
@@ -89,12 +94,12 @@
 				},
 				{
 					"slug": "border",
-					"color": "#D8E2EE",
-					"name": "Subtle Border"
+					"color": "#E2E8F0",
+					"name": "Light Border"
 				},
 				{
 					"slug": "border-strong",
-					"color": "#B9C7D9",
+					"color": "#CBD5E1",
 					"name": "Strong Light Border"
 				},
 				{
@@ -143,37 +148,37 @@
 				{
 					"slug": "large",
 					"size": "1.25rem",
-					"name": "Large / H3",
+					"name": "Headline SM / H3",
 					"fluid": {
 						"min": "1.125rem",
-						"max": "1.375rem"
+						"max": "1.25rem"
 					}
 				},
 				{
 					"slug": "x-large",
-					"size": "2.125rem",
-					"name": "Extra Large / H2",
+					"size": "2rem",
+					"name": "Headline MD / H2",
 					"fluid": {
 						"min": "1.5rem",
-						"max": "2.125rem"
+						"max": "2rem"
 					}
 				},
 				{
 					"slug": "xx-large",
-					"size": "2.75rem",
-					"name": "2X Large / H1",
+					"size": "3rem",
+					"name": "Headline LG / H1",
 					"fluid": {
 						"min": "2rem",
-						"max": "2.75rem"
+						"max": "3rem"
 					}
 				},
 				{
 					"slug": "display",
-					"size": "3.25rem",
+					"size": "3.75rem",
 					"name": "Display Hero",
 					"fluid": {
-						"min": "2.125rem",
-						"max": "3.25rem"
+						"min": "2.35rem",
+						"max": "3.75rem"
 					}
 				}
 			]
@@ -196,12 +201,12 @@
 	"styles": {
 		"color": {
 			"background": "var(--wp--preset--color--white)",
-			"text": "var(--wp--preset--color--navy)"
+			"text": "var(--wp--preset--color--ink)"
 		},
 		"typography": {
 			"fontFamily": "var(--wp--preset--font-family--inter)",
 			"fontSize": "var(--wp--preset--font-size--medium)",
-			"lineHeight": "1.65"
+			"lineHeight": "1.6"
 		},
 		"spacing": {
 			"blockGap": "var(--wp--preset--spacing--30)",
@@ -231,15 +236,15 @@
 					"fontFamily": "var(--wp--preset--font-family--manrope)",
 					"fontWeight": "700",
 					"lineHeight": "1.2",
-					"letterSpacing": "-0.015em"
+					"letterSpacing": "-0.02em"
 				}
 			},
 			"h1": {
 				"typography": {
 					"fontSize": "var(--wp--preset--font-size--xx-large)",
 					"fontWeight": "800",
-					"lineHeight": "1.14",
-					"letterSpacing": "-0.02em"
+					"lineHeight": "1.15",
+					"letterSpacing": "-0.025em"
 				}
 			},
 			"h2": {
@@ -247,36 +252,37 @@
 					"fontSize": "var(--wp--preset--font-size--x-large)",
 					"fontWeight": "700",
 					"lineHeight": "1.22",
-					"letterSpacing": "-0.015em"
+					"letterSpacing": "-0.02em"
 				}
 			},
 			"h3": {
 				"typography": {
 					"fontSize": "var(--wp--preset--font-size--large)",
 					"fontWeight": "700",
-					"lineHeight": "1.3"
+					"lineHeight": "1.35",
+					"letterSpacing": "-0.01em"
 				}
 			},
 			"h4": {
 				"typography": {
-					"fontSize": "1.0625rem",
+					"fontSize": "1.125rem",
 					"fontWeight": "600",
-					"lineHeight": "1.38"
+					"lineHeight": "1.45"
 				}
 			},
 			"button": {
 				"color": {
-					"background": "var(--wp--preset--color--navy)",
-					"text": "var(--wp--preset--color--white)"
+					"background": "var(--wp--preset--color--cyan)",
+					"text": "var(--wp--preset--color--ink)"
 				},
 				"border": {
-					"radius": "6px"
+					"radius": "8px"
 				},
 				"typography": {
-					"fontFamily": "var(--wp--preset--font-family--manrope)",
+					"fontFamily": "var(--wp--preset--font-family--inter)",
 					"fontWeight": "600",
 					"fontSize": "var(--wp--preset--font-size--small)",
-					"lineHeight": "1.2"
+					"lineHeight": "1.3"
 				},
 				"spacing": {
 					"padding": {
@@ -288,8 +294,8 @@
 				},
 				":hover": {
 					"color": {
-						"background": "var(--wp--preset--color--navy-hover)",
-						"text": "var(--wp--preset--color--white)"
+						"background": "var(--wp--preset--color--cyan-hover)",
+						"text": "var(--wp--preset--color--ink)"
 					}
 				}
 			}
@@ -299,11 +305,11 @@
 				"variations": {
 					"outline": {
 						"border": {
-							"color": "var(--wp--preset--color--border-strong)",
+							"color": "var(--wp--preset--color--border)",
 							"width": "1px"
 						},
 						"color": {
-							"background": "transparent",
+							"background": "var(--wp--preset--color--white)",
 							"text": "var(--wp--preset--color--navy)"
 						}
 					}
@@ -314,7 +320,7 @@
 					"color": "var(--wp--preset--color--border)",
 					"width": "1px",
 					"style": "solid",
-					"radius": "8px"
+					"radius": "16px"
 				},
 				"spacing": {
 					"padding": {
@@ -332,7 +338,7 @@
 			},
 			"core/search": {
 				"border": {
-					"radius": "6px"
+					"radius": "8px"
 				},
 				"typography": {
 					"fontSize": "var(--wp--preset--font-size--small)"

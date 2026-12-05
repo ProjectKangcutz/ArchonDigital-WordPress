@@ -27,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 		<!-- /wp:heading -->
 
 		<!-- wp:paragraph {"textColor":"slate","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|40"}}}} -->
-		<p class="has-slate-color has-text-color" style="margin-bottom:var(--wp--preset--spacing--40)"><?php echo esc_html__( 'Catatan implementasi WordPress Native Block Theme, pengamanan VPS Linux, SEO teknis, dan otomasi alur kerja bisnis.', 'archondigital-theme' ); ?></p>
+		<p class="has-slate-color has-text-color" style="margin-bottom:var(--wp--preset--spacing--40)"><?php echo esc_html__( 'Catatan implementasi WordPress Native Block Theme, company profile, toko online WooCommerce, dan pengembangan sistem web custom.', 'archondigital-theme' ); ?></p>
 		<!-- /wp:paragraph -->
 
 		<!-- wp:columns {"verticalAlignment":"center","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|40"}}}} -->

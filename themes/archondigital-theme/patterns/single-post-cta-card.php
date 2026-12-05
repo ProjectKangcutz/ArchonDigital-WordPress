@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
 	<!-- /wp:heading -->
 
 	<!-- wp:paragraph {"textColor":"slate","fontSize":"small","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|30"}}}} -->
-	<p class="has-slate-color has-text-color has-small-font-size" style="margin-bottom:var(--wp--preset--spacing--30)"><?php echo esc_html__( 'Mulai dari WordPress Block Theme, WooCommerce, hingga konfigurasi VPS yang aman.', 'archondigital-theme' ); ?></p>
+	<p class="has-slate-color has-text-color has-small-font-size" style="margin-bottom:var(--wp--preset--spacing--30)"><?php echo esc_html__( 'Mulai dari website bisnis, toko online WooCommerce, hingga custom web development yang terstruktur.', 'archondigital-theme' ); ?></p>
 	<!-- /wp:paragraph -->
 
 	<!-- wp:buttons -->

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Layanan — ArchonDigital | Solusi Pengembangan Web Terukur</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "glow-cyan": "rgba(41, 213, 232, 0.25)",
+            "on-primary-fixed-variant": "#354861",
+            "on-surface": "#131b2e",
+            "primary-fixed-dim": "#b5c8e6",
+            "primary-container": "#10243b",
+            "secondary-fixed-dim": "#32daed",
+            "surface-dim": "#d2d9f4",
+            "on-background": "#131b2e",
+            "surface-tint": "#4d6079",
+            "surface-white": "#FFFFFF",
+            "on-tertiary-fixed": "#011d36",
+            "on-secondary-fixed": "#001f23",
+            "border-light": "#E2E8F0",
+            "secondary-fixed": "#92f1ff",
+            "tertiary-fixed-dim": "#b1c8e9",
+            "secondary-container": "#4eebfe",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#44474d",
+            "background": "#faf8ff",
+            "on-secondary-fixed-variant": "#004f57",
+            "inverse-primary": "#b5c8e6",
+            "surface-container-highest": "#dae2fd",
+            "primary-fixed": "#d3e4ff",
+            "border-dark-subtle": "rgba(255, 255, 255, 0.08)",
+            "tertiary": "#000e1f",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#798ca7",
+            "surface": "#faf8ff",
+            "text-muted": "#64748B",
+            "tertiary-container": "#0a243e",
+            "surface-container-low": "#f2f3ff",
+            "outline": "#74777e",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#eef0ff",
+            "on-secondary": "#ffffff",
+            "surface-variant": "#dae2fd",
+            "secondary": "#006973",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "surface-light": "#F3F6FA",
+            "surface-container": "#eaedff",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#d2e4ff",
+            "on-tertiary-fixed-variant": "#324863",
+            "outline-variant": "#c4c6cd",
+            "on-primary-fixed": "#071c33",
+            "surface-container-high": "#e2e7ff",
+            "primary": "#000e20",
+            "surface-navy-elevated": "#172F49",
+            "on-secondary-container": "#006772",
+            "on-tertiary-container": "#758caa",
+            "inverse-surface": "#283044",
+            "surface-bright": "#faf8ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "gutter": "1.5rem",
+            "margin": "1.25rem",
+            "space-md": "1rem",
+            "margin-desktop": "4rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "margin-tablet": "2rem",
+            "gutter-desktop": "2rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Inter"],
+            "headline-md": ["Manrope"],
+            "headline-sm": ["Manrope"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "display": ["Manrope"],
+            "headline-lg": ["Manrope"],
+            "headline-lg-mobile": ["Manrope"],
+            "headline-md-mobile": ["Manrope"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "display-mobile": ["Manrope"],
+            "title-md": ["Manrope"]
+          },
+          "fontSize": {
+            "label-lg": ["0.875rem", { "lineHeight": "1.4", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-md": ["2rem", { "lineHeight": "1.25", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["1.25rem", { "lineHeight": "1.4", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["1rem", { "lineHeight": "1.6", "fontWeight": "400" }],
+            "body-sm": ["0.875rem", { "lineHeight": "1.5", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "display": ["3.75rem", { "lineHeight": "1.1", "letterSpacing": "-0.03em", "fontWeight": "800" }],
+            "headline-lg": ["3rem", { "lineHeight": "1.15", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["2rem", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md-mobile": ["1.5rem", { "lineHeight": "1.3", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1.3", "letterSpacing": "0.05em", "fontWeight": "600" }],
+            "body-lg": ["1.125rem", { "lineHeight": "1.6", "fontWeight": "400" }],
+            "display-mobile": ["2.5rem", { "lineHeight": "1.15", "letterSpacing": "-0.025em", "fontWeight": "800" }],
+            "title-md": ["1.125rem", { "lineHeight": "1.45", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .card-light-shadow {
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+    }
+    .card-dark-glow {
+      box-shadow: 0 0 24px -4px rgba(41, 213, 232, 0.12);
+    }
+    .btn-electric-hover:hover {
+      box-shadow: 0 0 16px rgba(41, 213, 232, 0.4);
+      filter: brightness(1.06);
+    }
+  </style>
+</head>
+<body class="bg-surface-light text-on-surface font-body-md text-body-md antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopNavBar (Shared Component) -->
+<header class="docked full-width top-0 sticky z-50 bg-surface/80 dark:bg-primary/80 backdrop-blur-md border-b border-border-light dark:border-border-dark-subtle">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-8 py-4">
+<a class="text-headline-sm font-headline-sm font-extrabold text-primary dark:text-on-primary tracking-tight" href="#">
+        ArchonDigital
+      </a>
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Beranda</a>
+<a class="text-label-lg font-label-lg text-secondary dark:text-secondary-fixed-dim font-semibold hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Layanan</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Portfolio</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Paket</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Produk</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-primary-container hover:text-secondary dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Blog</a>
+</nav>
+<div class="flex items-center gap-4">
+<a class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-secondary-fixed-dim text-on-secondary-fixed font-label-lg text-label-lg btn-electric-hover active:scale-95 transition-all duration-200" href="#konsultasi">
+          Konsultasikan Proyek
+        </a>
+</div>
+</div>
+</header>
+<!-- Hero Dark Cinematic -->
+<section class="relative bg-primary-container text-on-primary overflow-hidden border-b border-border-dark-subtle">
+<div class="absolute inset-0 pointer-events-none">
+<div class="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-glow-cyan blur-3xl opacity-40"></div>
+<div class="absolute bottom-0 left-1/4 w-72 h-72 rounded-full bg-glow-cyan blur-3xl opacity-20"></div>
+</div>
+<div class="relative max-w-7xl mx-auto px-8 py-20 lg:py-24">
+<!-- Breadcrumb -->
+<nav aria-label="Breadcrumb" class="flex items-center gap-2 text-body-sm font-body-sm text-on-primary-container mb-8">
+<a class="hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Beranda</a>
+<span class="material-symbols-outlined text-body-sm" style="font-size: 16px;">chevron_right</span>
+<span class="text-on-primary font-medium">Layanan</span>
+</nav>
+<!-- Badge -->
+<div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-glow-cyan border border-border-dark-subtle mb-6">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-fixed-dim animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-secondary-fixed-dim tracking-wider">KATALOG LAYANAN DIGITAL</span>
+</div>
+<!-- Headline & Subheadline -->
+<div class="max-w-4xl">
+<h1 class="font-headline-lg text-headline-lg text-on-primary mb-6">
+          Solusi Pengembangan Web yang Terukur &amp; Berorientasi Hasil
+        </h1>
+<p class="font-body-lg text-body-lg text-on-primary-container max-w-2xl mb-10">
+          Setiap baris kode dirancang dengan standar arsitektur modern untuk memastikan kecepatan akses maksimal, keamanan tingkat enterprise, dan konversi bisnis yang nyata.
+        </p>
+</div>
+<!-- 3 Trust Badges Horizontal -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl pt-6 border-t border-border-dark-subtle">
+<div class="flex items-center gap-3.5 bg-surface-navy-elevated/60 border border-border-dark-subtle rounded-xl px-5 py-3.5">
+<span class="material-symbols-outlined text-secondary-fixed-dim">code_blocks</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-primary">Arsitektur Kode Bersih</p>
+<p class="font-body-sm text-body-sm text-on-primary-container">Standar industri &amp; skalabel</p>
+</div>
+</div>
+<div class="flex items-center gap-3.5 bg-surface-navy-elevated/60 border border-border-dark-subtle rounded-xl px-5 py-3.5">
+<span class="material-symbols-outlined text-secondary-fixed-dim">speed</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-primary">Garansi Skor PageSpeed 90+</p>
+<p class="font-body-sm text-body-sm text-on-primary-container">Optimasi Core Web Vitals</p>
+</div>
+</div>
+<div class="flex items-center gap-3.5 bg-surface-navy-elevated/60 border border-border-dark-subtle rounded-xl px-5 py-3.5">
+<span class="material-symbols-outlined text-secondary-fixed-dim">verified_user</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-primary">Dukungan Teknis Penuh</p>
+<p class="font-body-sm text-body-sm text-on-primary-container">Pendampingan pasca-rilis</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Services Catalog Section -->
+<section class="max-w-7xl mx-auto px-8 py-20">
+<!-- Filter Tabs Kategori Layanan -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface mb-2">Pilih Layanan Sesuai Kebutuhan Bisnis</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">Transparansi harga, estimasi waktu pengerjaan yang jelas, dan kualitas tanpa kompromi.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 bg-surface-white p-1.5 rounded-xl border border-border-light card-light-shadow" id="service-filters">
+<button class="filter-btn px-4 py-2 rounded-lg font-label-lg text-label-lg bg-primary-container text-on-primary transition-all duration-200" data-filter="all">
+          Semua Layanan
+        </button>
+<button class="filter-btn px-4 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-light transition-all duration-200" data-filter="bisnis">
+          Website Bisnis
+        </button>
+<button class="filter-btn px-4 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-light transition-all duration-200" data-filter="ecommerce">
+          E-Commerce
+        </button>
+<button class="filter-btn px-4 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-light transition-all duration-200" data-filter="custom">
+          Sistem Custom
+        </button>
+<button class="filter-btn px-4 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-light transition-all duration-200" data-filter="seo">
+          Optimasi &amp; SEO
+        </button>
+</div>
+</div>
+<!-- Grid 3 Kolom untuk 5 Layanan Utama -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="services-grid">
+<!-- Layanan 1: Website UMKM & Landing Page -->
+<article class="service-card bg-surface-white border border-border-light rounded-xl p-8 card-light-shadow flex flex-col justify-between hover:border-secondary-fixed-dim transition-all duration-200" data-category="bisnis">
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-12 h-12 rounded-xl bg-surface-light border border-border-light flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined">rocket_launch</span>
+</div>
+<span class="px-3 py-1 rounded-full bg-surface-light border border-border-light font-label-sm text-label-sm text-text-muted">
+              2–4 Hari Kerja
+            </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-2">Website UMKM &amp; Landing Page</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">
+            Solusi cepat dan profesional untuk validasi produk, kampanye iklan, atau profil usaha kecil yang fokus pada konversi WhatsApp &amp; leads.
+          </p>
+<div class="pb-6 mb-6 border-b border-border-light">
+<span class="font-label-sm text-label-sm text-text-muted block mb-1">INVESTASI</span>
+<span class="font-headline-md text-headline-md text-on-surface">Mulai Rp500.000</span>
+</div>
+<ul class="space-y-3 mb-8">
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary text-body-md" style="font-size: 18px;">check_circle</span>
+<span>Desain responsif mobile-first &amp; modern</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary text-body-md" style="font-size: 18px;">check_circle</span>
+<span>Integrasi tombol CTA WhatsApp &amp; formulir</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary text-body-md" style="font-size: 18px;">check_circle</span>
+<span>Setup SSL &amp; optimasi kecepatan dasar</span>
+</li>
+</ul>
+</div>
+<a class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-colors duration-200" href="#konsultasi">
+<span>Pilih Layanan</span>
+<span class="material-symbols-outlined" style="font-size: 18px;">arrow_forward</span>
+</a>
+</article>
+<!-- Layanan 2: Company Profile Korporat & Startup (Paling Populer) -->
+<article class="service-card relative bg-primary-container text-on-primary border border-secondary-fixed-dim rounded-xl p-8 card-dark-glow flex flex-col justify-between" data-category="bisnis">
+<div class="absolute -top-3.5 right-6 px-3.5 py-1 rounded-full bg-secondary-fixed-dim text-on-secondary-fixed font-label-sm text-label-sm">
+          Paling Populer
+        </div>
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-12 h-12 rounded-xl bg-surface-navy-elevated border border-border-dark-subtle flex items-center justify-center text-secondary-fixed-dim">
+<span class="material-symbols-outlined">corporate_fare</span>
+</div>
+<span class="px-3 py-1 rounded-full bg-surface-navy-elevated border border-border-dark-subtle font-label-sm text-label-sm text-secondary-fixed-dim">
+              5–10 Hari Kerja
+            </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mb-2">Company Profile Korporat &amp; Startup</h3>
+<p class="font-body-sm text-body-sm text-on-primary-container mb-6">
+            Bangun kredibilitas institusional dengan arsitektur multi-halaman, manajemen konten dinamis, dan identitas visual berkelas enterprise.
+          </p>
+<div class="pb-6 mb-6 border-b border-border-dark-subtle">
+<span class="font-label-sm text-label-sm text-on-primary-container block mb-1">INVESTASI</span>
+<span class="font-headline-md text-headline-md text-on-primary">Mulai Rp1.500.000</span>
+</div>
+<ul class="space-y-3 mb-8">
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-primary-container">
+<span class="material-symbols-outlined text-secondary-fixed-dim" style="font-size: 18px;">check_circle</span>
+<span>Hingga 8 halaman terstruktur &amp; CMS mudah</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-primary-container">
+<span class="material-symbols-outlined text-secondary-fixed-dim" style="font-size: 18px;">check_circle</span>
+<span>Arsitektur SEO On-Page &amp; Schema Markup</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-primary-container">
+<span class="material-symbols-outlined text-secondary-fixed-dim" style="font-size: 18px;">check_circle</span>
+<span>Integrasi Google Analytics 4 &amp; Search Console</span>
+</li>
+</ul>
+</div>
+<a class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-secondary-fixed-dim text-on-secondary-fixed font-label-lg text-label-lg btn-electric-hover transition-all duration-200" href="#konsultasi">
+<span>Konsultasi Paket Ini</span>
+<span class="material-symbols-outlined" style="font-size: 18px;">arrow_forward</span>
+</a>
+</article>
+<!-- Layanan 3: Toko Online / E-Commerce -->
+<article class="service-card bg-surface-white border border-border-light rounded-xl p-8 card-light-shadow flex flex-col justify-between hover:border-secondary-fixed-dim transition-all duration-200" data-category="ecommerce">
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-12 h-12 rounded-xl bg-surface-light border border-border-light flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined">shopping_cart_checkout</span>
+</div>
+<span class="px-3 py-1 rounded-full bg-surface-light border border-border-light font-label-sm text-label-sm text-text-muted">
+              7–14 Hari Kerja
+            </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-2">Toko Online / E-Commerce</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">
+            Platform jualan online lengkap dengan manajemen stok, keranjang belanja cepat, serta integrasi ongkos kirim dan payment gateway otomatis.
+          </p>
+<div class="pb-6 mb-6 border-b border-border-light">
+<span class="font-label-sm text-label-sm text-text-muted block mb-1">INVESTASI</span>
+<span class="font-headline-md text-headline-md text-on-surface">Mulai Rp2.500.000</span>
+</div>
+<ul class="space-y-3 mb-8">
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Integrasi Midtrans / Xendit (QRIS, VA, E-Wallet)</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Cek ongkir otomatis (JNE, J&amp;T, SiCepat, dll.)</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Dashboard manajemen pesanan &amp; laporan</span>
+</li>
+</ul>
+</div>
+<a class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-colors duration-200" href="#konsultasi">
+<span>Pilih Layanan</span>
+<span class="material-symbols-outlined" style="font-size: 18px;">arrow_forward</span>
+</a>
+</article>
+<!-- Layanan 4: Custom Web & Sistem Aplikasi -->
+<article class="service-card bg-surface-white border border-border-light rounded-xl p-8 card-light-shadow flex flex-col justify-between hover:border-secondary-fixed-dim transition-all duration-200" data-category="custom">
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-12 h-12 rounded-xl bg-surface-light border border-border-light flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined">terminal</span>
+</div>
+<span class="px-3 py-1 rounded-full bg-surface-light border border-border-light font-label-sm text-label-sm text-text-muted">
+              14–30 Hari Kerja
+            </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-2">Custom Web &amp; Sistem Aplikasi</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">
+            Pengembangan aplikasi web khusus seperti portal internal, sistem booking, SaaS MVP, atau integrasi API kompleks sesuai alur kerja bisnis Anda.
+          </p>
+<div class="pb-6 mb-6 border-b border-border-light">
+<span class="font-label-sm text-label-sm text-text-muted block mb-1">INVESTASI</span>
+<span class="font-headline-md text-headline-md text-on-surface">Sesuai Scope Project</span>
+</div>
+<ul class="space-y-3 mb-8">
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Arsitektur database &amp; REST/GraphQL API</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Role-based access control &amp; keamanan data</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Dokumentasi teknis &amp; source code penuh</span>
+</li>
+</ul>
+</div>
+<a class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-colors duration-200" href="#konsultasi">
+<span>Diskusikan Scope</span>
+<span class="material-symbols-outlined" style="font-size: 18px;">arrow_forward</span>
+</a>
+</article>
+<!-- Layanan 5: Optimasi SEO & Performa PageSpeed -->
+<article class="service-card bg-surface-white border border-border-light rounded-xl p-8 card-light-shadow flex flex-col justify-between hover:border-secondary-fixed-dim transition-all duration-200" data-category="seo">
+<div>
+<div class="flex items-center justify-between mb-6">
+<div class="w-12 h-12 rounded-xl bg-surface-light border border-border-light flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined">monitoring</span>
+</div>
+<span class="px-3 py-1 rounded-full bg-glow-cyan border border-secondary-fixed-dim font-label-sm text-label-sm text-secondary">
+              Target Skor 90+ PageSpeed
+            </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-2">Optimasi SEO &amp; Performa PageSpeed</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">
+            Audit mendalam dan perbaikan teknis untuk website yang lambat agar lolos Core Web Vitals, menaikkan peringkat Google, dan menurunkan bounce rate.
+          </p>
+<div class="pb-6 mb-6 border-b border-border-light">
+<span class="font-label-sm text-label-sm text-text-muted block mb-1">INVESTASI</span>
+<span class="font-headline-md text-headline-md text-on-surface">Mulai Rp750.000</span>
+</div>
+<ul class="space-y-3 mb-8">
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Optimasi LCP, INP, CLS &amp; kompresi aset</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Perbaikan Technical SEO &amp; struktur heading</span>
+</li>
+<li class="flex items-start gap-3 font-body-sm text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">check_circle</span>
+<span>Laporan benchmark sebelum &amp; sesudah</span>
+</li>
+</ul>
+</div>
+<a class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-colors duration-200" href="#konsultasi">
+<span>Audit Website Saya</span>
+<span class="material-symbols-outlined" style="font-size: 18px;">arrow_forward</span>
+</a>
+</article>
+</div>
+</section>
+<!-- Bagian Perbandingan 2-Kolom -->
+<section class="bg-surface-white border-y border-border-light py-20">
+<div class="max-w-7xl mx-auto px-8">
+<div class="text-center max-w-3xl mx-auto mb-14">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider block mb-3">KEUNGGULAN TEKNIS</span>
+<h2 class="font-headline-md text-headline-md text-on-surface mb-4">Mengapa Arsitektur ArchonDigital Lebih Unggul?</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">
+          Perbedaan mendasar antara pendekatan rekayasa perangkat lunak modern dibandingkan penggunaan template page builder massal.
+        </p>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+<!-- Metode ArchonDigital -->
+<div class="bg-primary-container text-on-primary rounded-xl p-8 border border-secondary-fixed-dim card-dark-glow">
+<div class="flex items-center gap-3 mb-6 pb-5 border-b border-border-dark-subtle">
+<div class="w-10 h-10 rounded-lg bg-glow-cyan flex items-center justify-center text-secondary-fixed-dim">
+<span class="material-symbols-outlined">architecture</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary">Metode ArchonDigital</h3>
+<p class="font-body-sm text-body-sm text-secondary-fixed-dim">Clean Code &amp; Modern Tech Stack</p>
+</div>
+</div>
+<ul class="space-y-4">
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-secondary-fixed-dim mt-0.5" style="font-size: 20px;">check_circle</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-primary">Kecepatan Muat Instan (Sub-second)</p>
+<p class="font-body-sm text-body-sm text-on-primary-container">Tanpa bloat script atau plugin pihak ketiga yang membebani browser.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-secondary-fixed-dim mt-0.5" style="font-size: 20px;">check_circle</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-primary">Keamanan Tingkat Enterprise</p>
+<p class="font-body-sm text-body-sm text-on-primary-container">Minim celah kerentanan karena tidak bergantung pada ekosistem plugin rentan.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-secondary-fixed-dim mt-0.5" style="font-size: 20px;">check_circle</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-primary">Skalabilitas Jangka Panjang</p>
+<p class="font-body-sm text-body-sm text-on-primary-container">Mudah dikembangkan menjadi aplikasi kompleks atau integrasi ERP/CRM di masa depan.</p>
+</div>
+</li>
+</ul>
+</div>
+<!-- Page Builder Konvensional -->
+<div class="bg-surface-light text-on-surface rounded-xl p-8 border border-border-light">
+<div class="flex items-center gap-3 mb-6 pb-5 border-b border-border-light">
+<div class="w-10 h-10 rounded-lg bg-surface-white border border-border-light flex items-center justify-center text-text-muted">
+<span class="material-symbols-outlined">layers_clear</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Page Builder Konvensional</h3>
+<p class="font-body-sm text-body-sm text-text-muted">Template Drag-and-Drop Massal</p>
+</div>
+</div>
+<ul class="space-y-4">
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-error mt-0.5" style="font-size: 20px;">cancel</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">DOM Berat &amp; Skor PageSpeed Rendah</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Menghasilkan ratusan baris HTML/CSS berlebih yang memperlambat akses mobile.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-error mt-0.5" style="font-size: 20px;">cancel</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Ketergantungan Update Plugin</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Risiko layout rusak atau celah keamanan saat salah satu plugin usang.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-error mt-0.5" style="font-size: 20px;">cancel</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Keterbatasan Kustomisasi Fitur</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Sulit diadaptasi ketika bisnis membutuhkan logika sistem yang spesifik.</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<!-- Bagian Gelap: Hasil Uji Benchmark Kecepatan -->
+<section class="bg-primary-container text-on-primary py-20 border-b border-border-dark-subtle">
+<div class="max-w-7xl mx-auto px-8">
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-14">
+<div class="max-w-2xl">
+<span class="font-label-sm text-label-sm text-secondary-fixed-dim uppercase tracking-wider block mb-3">STANDAR KUALITAS TERUKUR</span>
+<h2 class="font-headline-md text-headline-md text-on-primary mb-3">Hasil Uji Benchmark Kecepatan</h2>
+<p class="font-body-md text-body-md text-on-primary-container">
+            Setiap proyek yang kami rilis melewati pengujian ketat menggunakan Google Lighthouse untuk menjamin pengalaman pengguna terbaik.
+          </p>
+</div>
+<div class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-navy-elevated border border-border-dark-subtle font-body-sm text-body-sm text-on-primary-container">
+<span class="material-symbols-outlined text-secondary-fixed-dim" style="font-size: 18px;">verified</span>
+<span>Data rata-rata produksi ArchonDigital</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+<!-- 99 Performance -->
+<div class="bg-surface-navy-elevated border border-border-dark-subtle rounded-xl p-8 text-center card-dark-glow">
+<div class="w-24 h-24 rounded-full border-4 border-secondary-fixed-dim flex items-center justify-center mx-auto mb-6 bg-primary-container">
+<span class="font-headline-lg text-headline-lg text-secondary-fixed-dim">99</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mb-2">Performance</h3>
+<p class="font-body-sm text-body-sm text-on-primary-container">
+            First Contentful Paint &lt; 0.8s dan Time to Interactive yang sangat responsif di jaringan 4G maupun desktop.
+          </p>
+</div>
+<!-- 100 Accessibility -->
+<div class="bg-surface-navy-elevated border border-border-dark-subtle rounded-xl p-8 text-center card-dark-glow">
+<div class="w-24 h-24 rounded-full border-4 border-secondary-fixed-dim flex items-center justify-center mx-auto mb-6 bg-primary-container">
+<span class="font-headline-lg text-headline-lg text-secondary-fixed-dim">100</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mb-2">Accessibility</h3>
+<p class="font-body-sm text-body-sm text-on-primary-container">
+            Kontras warna presisi, struktur semantik HTML5, dan dukungan navigasi keyboard yang inklusif.
+          </p>
+</div>
+<!-- 100 SEO Best -->
+<div class="bg-surface-navy-elevated border border-border-dark-subtle rounded-xl p-8 text-center card-dark-glow">
+<div class="w-24 h-24 rounded-full border-4 border-secondary-fixed-dim flex items-center justify-center mx-auto mb-6 bg-primary-container">
+<span class="font-headline-lg text-headline-lg text-secondary-fixed-dim">100</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mb-2">SEO Best</h3>
+<p class="font-body-sm text-body-sm text-on-primary-container">
+            Meta tag terstruktur, sitemap XML otomatis, dan keterbacaan optimal untuk mesin pencari Google.
+          </p>
+</div>
+</div>
+</div>
+</section>
+<!-- Final CTA -->
+<section class="max-w-7xl mx-auto px-8 py-20" id="konsultasi">
+<div class="bg-surface-white border border-border-light rounded-xl p-10 lg:p-14 card-light-shadow flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+<div class="max-w-2xl">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider block mb-2">KONSULTASI GRATIS</span>
+<h2 class="font-headline-md text-headline-md text-on-surface mb-3">Punya Kebutuhan Spesifik atau Anggaran Tertentu?</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">
+          Ceritakan target bisnis Anda kepada tim arsitek digital kami. Kami akan menyusun rekomendasi teknis dan penawaran yang paling efisien.
+        </p>
+</div>
+<div class="flex flex-wrap items-center gap-4 shrink-0">
+<a class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-secondary-fixed-dim text-on-secondary-fixed font-label-lg text-label-lg btn-electric-hover active:scale-95 transition-all duration-200" href="#">
+<span>Konsultasikan Proyek</span>
+<span class="material-symbols-outlined" style="font-size: 18px;">arrow_forward</span>
+</a>
+<a class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-surface-white border border-border-light text-primary-container font-label-lg text-label-lg hover:bg-surface-light transition-colors duration-200" href="#">
+<span>Lihat Portfolio</span>
+</a>
+</div>
+</div>
+</section>
+<!-- Footer (Shared Component) -->
+<footer class="docked full-width bottom bg-primary dark:bg-primary border-t border-border-dark-subtle dark:border-border-dark-subtle">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-8 py-10 gap-6">
+<div class="flex flex-col md:flex-row items-center gap-4 md:gap-8">
+<a class="text-headline-sm font-headline-sm font-extrabold text-on-primary dark:text-on-primary" href="#">
+          ArchonDigital
+        </a>
+<p class="text-body-sm font-body-sm text-on-primary-container">
+          © 2025 ArchonDigital. All rights reserved.
+        </p>
+</div>
+<nav class="flex flex-wrap justify-center items-center gap-6">
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Beranda</a>
+<a class="text-label-lg font-label-lg text-secondary-fixed-dim dark:text-secondary-fixed-dim font-semibold hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Layanan</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Portfolio</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Paket</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Produk</a>
+<a class="text-label-lg font-label-lg text-on-primary-container dark:text-on-primary-container hover:text-secondary-fixed-dim dark:hover:text-secondary-fixed-dim transition-colors duration-200" href="#">Blog</a>
+</nav>
+</div>
+</footer>
+<!-- Interactive Filter Script -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const filterButtons = document.querySelectorAll('.filter-btn');
+      const serviceCards = document.querySelectorAll('.service-card');
+
+      filterButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const filter = btn.getAttribute('data-filter');
+
+          filterButtons.forEach(b => {
+            b.classList.remove('bg-primary-container', 'text-on-primary');
+            b.classList.add('text-on-surface-variant', 'hover:text-on-surface', 'hover:bg-surface-light');
+          });
+          btn.classList.add('bg-primary-container', 'text-on-primary');
+          btn.classList.remove('text-on-surface-variant', 'hover:text-on-surface', 'hover:bg-surface-light');
+
+          serviceCards.forEach(card => {
+            const category = card.getAttribute('data-category');
+            if (filter === 'all' || category === filter) {
+              card.style.display = 'flex';
+            } else {
+              card.style.display = 'none';
+            }
+          });
+        });
+      });
+    });
+  </script>
+</body></html>

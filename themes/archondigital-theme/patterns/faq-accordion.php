@@ -10,18 +10,18 @@
 
 defined( 'ABSPATH' ) || exit;
 ?>
-<!-- wp:group {"align":"full","className":"ad-section","backgroundColor":"surface","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull ad-section has-surface-background-color has-background">
-	<!-- wp:group {"className":"ad-container-prose","layout":{"type":"default"}} -->
-	<div class="wp-block-group ad-container-prose">
-		<!-- wp:group {"style":{"spacing":{"margin":{"bottom":"var:preset|spacing|40"}}},"layout":{"type":"default"}} -->
-		<div class="wp-block-group" style="margin-bottom:var(--wp--preset--spacing--40)">
-			<!-- wp:paragraph {"className":"ad-mono-meta","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|10"}}}} -->
-			<p class="ad-mono-meta" style="margin-bottom:var(--wp--preset--spacing--10)"><?php echo esc_html__( 'PERTANYAAN UMUM', 'archondigital-theme' ); ?></p>
+<!-- wp:group {"align":"full","className":"ad-section","style":{"border":{"top":{"color":"var:preset|color|border","width":"1px"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull ad-section has-surface-background-color has-background" style="border-top-color:var(--wp--preset--color--border);border-top-width:1px">
+	<!-- wp:group {"className":"ad-container-narrow","layout":{"type":"default"}} -->
+	<div class="wp-block-group ad-container-narrow">
+		<!-- wp:group {"className":"ad-section-header ad-section-header--centered","style":{"spacing":{"margin":{"bottom":"var:preset|spacing|50"}}},"layout":{"type":"default"}} -->
+		<div class="wp-block-group ad-section-header ad-section-header--centered" style="margin-bottom:var(--wp--preset--spacing--50)">
+			<!-- wp:paragraph {"className":"ad-eyebrow ad-eyebrow--light","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
+			<p class="ad-eyebrow ad-eyebrow--light" style="margin-bottom:0"><?php echo esc_html__( 'Informasi Tambahan', 'archondigital-theme' ); ?></p>
 			<!-- /wp:paragraph -->
 
-			<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
-			<h2 class="wp-block-heading" style="margin-top:0;margin-bottom:0"><?php echo esc_html__( 'Hal yang Sering Ditanyakan Sebelum Memulai', 'archondigital-theme' ); ?></h2>
+			<!-- wp:heading {"textAlign":"center","level":2,"style":{"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
+			<h2 class="wp-block-heading has-text-align-center" style="margin-top:0;margin-bottom:0"><?php echo esc_html__( 'Pertanyaan Umum (FAQ)', 'archondigital-theme' ); ?></h2>
 			<!-- /wp:heading -->
 		</div>
 		<!-- /wp:group -->
@@ -29,26 +29,26 @@ defined( 'ABSPATH' ) || exit;
 		<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|25"}},"layout":{"type":"default"}} -->
 		<div class="wp-block-group">
 			<!-- wp:details -->
-			<details class="wp-block-details"><summary><?php echo esc_html__( 'Apakah ArchonDigital menerima jasa pengembangan selain WordPress?', 'archondigital-theme' ); ?></summary><!-- wp:paragraph {"textColor":"slate"} -->
-			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Fokus utama kami pada website bisnis berbasis WordPress Block Theme, WooCommerce, sistem web custom PHP/JavaScript, pengelolaan VPS, SEO teknis, dan otomasi alur kerja.', 'archondigital-theme' ); ?></p>
+			<details class="wp-block-details"><summary><?php echo esc_html__( 'Layanan pengembangan apa saja yang tersedia di ArchonDigital?', 'archondigital-theme' ); ?></summary><!-- wp:paragraph {"textColor":"slate"} -->
+			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Layanan kami berfokus pada empat kategori utama: Website UMKM & Landing Page, Company Profile Bisnis, Website E-Commerce berbasis WooCommerce, serta Custom Web Development sesuai alur kerja bisnis Anda.', 'archondigital-theme' ); ?></p>
 			<!-- /wp:paragraph --></details>
 			<!-- /wp:details -->
 
 			<!-- wp:details -->
 			<details class="wp-block-details"><summary><?php echo esc_html__( 'Apakah saya harus menyiapkan desain sendiri sebelum mengisi Client Brief?', 'archondigital-theme' ); ?></summary><!-- wp:paragraph {"textColor":"slate"} -->
-			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Tidak wajib. Anda cukup menjelaskan tujuan bisnis, daftar layanan atau produk, serta referensi tampilan yang disukai melalui formulir Client Brief.', 'archondigital-theme' ); ?></p>
+			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Tidak wajib. Anda cukup menjelaskan tujuan bisnis, daftar layanan atau produk, serta referensi tampilan yang disukai melalui formulir Client Brief atau konsultasi WhatsApp.', 'archondigital-theme' ); ?></p>
 			<!-- /wp:paragraph --></details>
 			<!-- /wp:details -->
 
 			<!-- wp:details -->
-			<details class="wp-block-details"><summary><?php echo esc_html__( 'Apakah harga paket sudah termasuk biaya domain dan VPS?', 'archondigital-theme' ); ?></summary><!-- wp:paragraph {"textColor":"slate"} -->
-			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Biaya domain dan server/VPS dipisahkan secara transparan agar akun infrastruktur tetap menjadi milik penuh Anda. Kami dapat membantu proses penyiapannya.', 'archondigital-theme' ); ?></p>
+			<details class="wp-block-details"><summary><?php echo esc_html__( 'Apakah saya bisa meminta revisi desain sebelum website diluncurkan?', 'archondigital-theme' ); ?></summary><!-- wp:paragraph {"textColor":"slate"} -->
+			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Ya. Setiap paket dilengkapi tahapan peninjauan wireframe dan pratinjau staging sehingga Anda dapat memberikan masukan terstruktur sebelum situs diluncurkan ke domain resmi.', 'archondigital-theme' ); ?></p>
 			<!-- /wp:paragraph --></details>
 			<!-- /wp:details -->
 
 			<!-- wp:details -->
-			<details class="wp-block-details"><summary><?php echo esc_html__( 'Apakah proyek yang ditampilkan di Portfolio merupakan proyek klien?', 'archondigital-theme' ); ?></summary><!-- wp:paragraph {"textColor":"slate"} -->
-			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Saat ini seluruh item pada halaman Portfolio adalah proyek internal dan demonstrasi yang diberi label eksplisit Demo atau Concept.', 'archondigital-theme' ); ?></p>
+			<details class="wp-block-details"><summary><?php echo esc_html__( 'Apakah proyek yang ditampilkan di halaman Portfolio merupakan proyek klien?', 'archondigital-theme' ); ?></summary><!-- wp:paragraph {"textColor":"slate"} -->
+			<p class="has-slate-color has-text-color"><?php echo esc_html__( 'Seluruh contoh desain bawaan pada halaman Portfolio merupakan proyek demonstrasi dan rancangan internal yang diberi label eksplisit Demo Konsep atau Contoh Desain.', 'archondigital-theme' ); ?></p>
 			<!-- /wp:paragraph --></details>
 			<!-- /wp:details -->
 		</div>

@@ -18,24 +18,37 @@ $nav_items = function_exists( 'ArchonDigital\\Theme\\get_header_navigation_items
 $cta_data = function_exists( 'ArchonDigital\\Theme\\get_consultation_cta_data' )
 	? \ArchonDigital\Theme\get_consultation_cta_data()
 	: array(
-		'label'       => __( 'Konsultasi', 'archondigital-theme' ),
-		'url'         => home_url( '/contact/' ),
-		'is_external' => false,
-		'aria_label'  => __( 'Konsultasi dengan tim ArchonDigital', 'archondigital-theme' ),
+		'label'       => __( 'Konsultasikan Proyek', 'archondigital-theme' ),
+		'url'         => 'https://wa.me/6285159117451',
+		'is_external' => true,
+		'aria_label'  => __( 'Konsultasikan proyek via WhatsApp resmi ArchonDigital', 'archondigital-theme' ),
 	);
 
-$cta_url         = isset( $cta_data['url'] ) ? (string) $cta_data['url'] : home_url( '/contact/' );
-$cta_label       = isset( $cta_data['label'] ) ? (string) $cta_data['label'] : __( 'Konsultasi', 'archondigital-theme' );
+$cta_url         = isset( $cta_data['url'] ) ? (string) $cta_data['url'] : 'https://wa.me/6285159117451';
+$cta_label       = isset( $cta_data['label'] ) ? (string) $cta_data['label'] : __( 'Konsultasikan Proyek', 'archondigital-theme' );
 $cta_aria_label  = isset( $cta_data['aria_label'] ) ? (string) $cta_data['aria_label'] : $cta_label;
 $cta_is_external = ! empty( $cta_data['is_external'] );
+
+$brand_icon = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+	? \ArchonDigital\Theme\get_icon_svg( 'brand', 18 )
+	: '';
+$chat_icon  = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+	? \ArchonDigital\Theme\get_icon_svg( 'message', 16, 'ad-cta-icon' )
+	: '';
+$chev_icon  = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+	? \ArchonDigital\Theme\get_icon_svg( 'chevron-down', 14, 'ad-nav-chevron' )
+	: '';
 ?>
 <!-- wp:group {"className":"ad-site-header","layout":{"type":"default"}} -->
 <div class="wp-block-group ad-site-header" data-ad-site-header>
 	<!-- wp:group {"className":"ad-header-inner","layout":{"type":"default"}} -->
 	<div class="wp-block-group ad-header-inner">
-		<!-- wp:site-title {"level":0,"isLink":true} /-->
-
 		<!-- wp:html -->
+		<a class="ad-brand-link" href="<?php echo esc_url( home_url( '/' ) ); ?>">
+			<span class="ad-brand-mark" aria-hidden="true"><?php echo $brand_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped static SVG helper. ?></span>
+			<span><?php echo esc_html( get_bloginfo( 'name' ) ? get_bloginfo( 'name' ) : 'ArchonDigital' ); ?></span>
+		</a>
+
 		<nav
 			id="ad-primary-nav-panel"
 			class="ad-primary-nav"
@@ -76,9 +89,7 @@ $cta_is_external = ! empty( $cta_data['is_external'] );
 								data-ad-dropdown-toggle
 							>
 								<span><?php echo esc_html( $item_label ); ?></span>
-								<svg class="ad-nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-									<polyline points="6 9 12 15 18 9"></polyline>
-								</svg>
+								<?php echo $chev_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped static SVG helper. ?>
 							</button>
 							<ul id="<?php echo esc_attr( $submenu_id ); ?>" class="ad-nav-submenu" role="list" data-ad-dropdown-menu>
 								<?php foreach ( $children as $child ) : ?>
@@ -109,14 +120,12 @@ $cta_is_external = ! empty( $cta_data['is_external'] );
 
 			<div class="ad-nav-drawer-footer">
 				<a
-					class="ad-btn ad-btn-primary ad-nav-drawer-cta"
+					class="ad-btn ad-btn-cyan ad-nav-drawer-cta"
 					href="<?php echo esc_url( $cta_url ); ?>"
 					aria-label="<?php echo esc_attr( $cta_aria_label ); ?>"
 					<?php echo $cta_is_external ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>
 				>
-					<svg class="ad-cta-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-					</svg>
+					<?php echo $chat_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped static SVG helper. ?>
 					<span><?php echo esc_html( $cta_label ); ?></span>
 				</a>
 			</div>
@@ -130,14 +139,12 @@ $cta_is_external = ! empty( $cta_data['is_external'] );
 			?>
 
 			<a
-				class="ad-btn ad-btn-primary ad-header-cta-btn"
+				class="ad-btn ad-btn-cyan ad-header-cta-btn"
 				href="<?php echo esc_url( $cta_url ); ?>"
 				aria-label="<?php echo esc_attr( $cta_aria_label ); ?>"
 				<?php echo $cta_is_external ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>
 			>
-				<svg class="ad-cta-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-					<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-				</svg>
+				<?php echo $chat_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped static SVG helper. ?>
 				<span><?php echo esc_html( $cta_label ); ?></span>
 			</a>
 

@@ -74,11 +74,13 @@
 		const filterBtns = Array.from( section.querySelectorAll( '[data-ad-filter]' ) );
 		const cards = Array.from( section.querySelectorAll( '[data-ad-category]' ) );
 		const emptyState = section.querySelector( '[data-ad-empty]' );
+		const countEl = section.querySelector( '[data-ad-portfolio-count]' );
 
 		function applyFilter( category ) {
 			let visible = 0;
 			cards.forEach( function ( card ) {
-				const match = 'Semua' === category || card.getAttribute( 'data-ad-category' ) === category;
+				const raw = ( card.getAttribute( 'data-ad-category' ) || '' ).split( /\s+/ );
+				const match = 'Semua' === category || raw.includes( category );
 				if ( match ) {
 					card.removeAttribute( 'hidden' );
 					visible++;
@@ -91,6 +93,12 @@
 				const active = btn.getAttribute( 'data-ad-filter' ) === category;
 				btn.setAttribute( 'aria-pressed', active ? 'true' : 'false' );
 			} );
+
+			if ( countEl ) {
+				countEl.textContent = countEl.getAttribute( 'data-label-template' )
+					? countEl.getAttribute( 'data-label-template' ).replace( '%d', String( visible ) )
+					: String( visible );
+			}
 
 			if ( emptyState ) {
 				if ( 0 === visible ) {
@@ -138,7 +146,7 @@
 		section.querySelectorAll( '[data-ad-modal-open]' ).forEach( function ( trigger ) {
 			trigger.addEventListener( 'click', function () {
 				lastFocused = trigger;
-				if ( mLabel ) mLabel.textContent = trigger.getAttribute( 'data-label' ) || 'Demo';
+				if ( mLabel ) mLabel.textContent = trigger.getAttribute( 'data-label' ) || 'Demo Konsep';
 				if ( mCat ) mCat.textContent = trigger.getAttribute( 'data-category' ) || '';
 				if ( mTitle ) mTitle.textContent = trigger.getAttribute( 'data-title' ) || '';
 				if ( mNote ) mNote.textContent = trigger.getAttribute( 'data-note' ) || '';
@@ -180,7 +188,66 @@
 	}
 
 	/**
-	 * 3. Client Brief 3-Step Visual UI Switcher (Preview Only — No Data Submission).
+	 * 3. Services Category Filter.
+	 */
+	function initServiceFilters() {
+		const container = document.querySelector( '[data-ad-services]' );
+		if ( ! container ) {
+			return;
+		}
+
+		const filterBtns = Array.from( container.querySelectorAll( '[data-ad-service-filter]' ) );
+		const cards = Array.from( container.querySelectorAll( '[data-ad-service-cat]' ) );
+
+		filterBtns.forEach( function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				const category = btn.getAttribute( 'data-ad-service-filter' ) || 'all';
+				filterBtns.forEach( function ( b ) {
+					b.setAttribute( 'aria-pressed', b === btn ? 'true' : 'false' );
+				} );
+				cards.forEach( function ( card ) {
+					const raw = ( card.getAttribute( 'data-ad-service-cat' ) || '' ).split( /\s+/ );
+					if ( 'all' === category || raw.includes( category ) ) {
+						card.removeAttribute( 'hidden' );
+					} else {
+						card.setAttribute( 'hidden', 'hidden' );
+					}
+				} );
+			} );
+		} );
+	}
+
+	/**
+	 * 4. Pricing Package Mode Switcher (Pembuatan Baru vs Maintenance & Add-On).
+	 */
+	function initPricingTabs() {
+		const container = document.querySelector( '[data-ad-pricing]' );
+		if ( ! container ) {
+			return;
+		}
+
+		const tabs = Array.from( container.querySelectorAll( '[data-ad-pricing-tab]' ) );
+		const panels = Array.from( container.querySelectorAll( '[data-ad-pricing-panel]' ) );
+
+		tabs.forEach( function ( tab ) {
+			tab.addEventListener( 'click', function () {
+				const target = tab.getAttribute( 'data-ad-pricing-tab' );
+				tabs.forEach( function ( item ) {
+					item.setAttribute( 'aria-selected', item === tab ? 'true' : 'false' );
+				} );
+				panels.forEach( function ( panel ) {
+					if ( panel.getAttribute( 'data-ad-pricing-panel' ) === target ) {
+						panel.removeAttribute( 'hidden' );
+					} else {
+						panel.setAttribute( 'hidden', 'hidden' );
+					}
+				} );
+			} );
+		} );
+	}
+
+	/**
+	 * 5. Client Brief 3-Step Visual UI Switcher (Preview Only — No Data Submission).
 	 */
 	function initClientBriefPreview() {
 		const container = document.querySelector( '[data-ad-brief-preview]' );
@@ -220,7 +287,7 @@
 	}
 
 	/**
-	 * 4. Prevent non-backend preview forms from submitting falsely.
+	 * 6. Prevent non-backend preview forms from submitting falsely.
 	 */
 	function initPreviewFormNotice() {
 		document.querySelectorAll( '[data-ad-preview-form]' ).forEach( function ( form ) {
@@ -236,7 +303,7 @@
 	}
 
 	/**
-	 * 5. Header Navigation: Desktop Dropdown (Hover/Click/Keyboard) & Mobile Drawer.
+	 * 7. Header Navigation: Desktop Dropdown (Hover/Click/Keyboard) & Mobile Drawer.
 	 */
 	function initHeaderNavigation() {
 		const header = document.querySelector( '[data-ad-site-header]' );
@@ -513,6 +580,8 @@
 	initHeaderNavigation();
 	initArticleToc();
 	initPortfolioInteractions();
+	initServiceFilters();
+	initPricingTabs();
 	initClientBriefPreview();
 	initPreviewFormNotice();
 } )();
