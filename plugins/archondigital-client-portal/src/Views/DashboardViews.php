@@ -2857,11 +2857,7 @@ final class DashboardViews {
 		$orders_url   = PortalHelpers::get_portal_url( array( 'tab' => 'orders' ) );
 		$shop_url     = PortalHelpers::get_shop_url();
 
-		$wc_customer_synced = function_exists( 'WC' )
-			&& WC()->customer instanceof \WC_Customer
-			&& (int) WC()->customer->get_id() === $user_id;
-
-		if ( is_array( $wc_downloads ) && ( ! empty( $wc_downloads ) || $wc_customer_synced || ! function_exists( 'wc_get_customer_available_downloads' ) ) ) {
+		if ( is_array( $wc_downloads ) && ! empty( $wc_downloads ) ) {
 			$raw_downloads = $wc_downloads;
 		} elseif ( function_exists( 'wc_get_customer_available_downloads' ) ) {
 			$raw_downloads = wc_get_customer_available_downloads( $user_id );
@@ -2872,6 +2868,8 @@ final class DashboardViews {
 		if ( ! is_array( $raw_downloads ) ) {
 			$raw_downloads = array();
 		}
+
+		$raw_downloads = WooCommerceDownloadsIntegration::get_verified_customer_downloads( $user_id, $raw_downloads );
 
 		$order_cache               = array();
 		$product_cache             = array();

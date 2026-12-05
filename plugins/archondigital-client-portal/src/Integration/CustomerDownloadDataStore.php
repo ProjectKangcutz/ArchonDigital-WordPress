@@ -4,7 +4,7 @@
  *
  * Normalizes SQL NULL `downloads_remaining` values cleanly in memory to WooCommerce's
  * unlimited string (`''`) representation without altering database rows or treating
- * unlimited permissions as exhausted (`0`).
+ * unlimited permissions as exhausted (`0`), and avoids MySQL 8 `NO_ZERO_DATE` SQL failures.
  *
  * @package ArchonDigital\ClientPortal\Integration
  */
@@ -55,12 +55,42 @@ class CustomerDownloadDataStore extends \WC_Customer_Download_Data_Store {
 	}
 
 	/**
-	 * Retrieve customer download permissions including rows where `downloads_remaining IS NULL`.
+	 * Query customer download permissions safely under HPOS, SQL NULL `downloads_remaining`,
+	 * and case/whitespace-normalized email or order key lookups.
 	 *
-	 * Preserves all WooCommerce `user_id`, `order_id > 0`, and `access_expires` constraints,
-	 * while excluding exhausted `'0'` rows and normalizing `NULL` rows to `''` in memory.
+	 * @param array<string, mixed> $args Query arguments matching `WC_Customer_Download_Data_Store::get_downloads()`.
+	 * @return array<int, mixed>
+	 */
+	public function get_downloads( $args = array() ) {
+		$args    = is_array( $args ) ? $args : array();
+		$results = parent::get_downloads( $args );
+		$return  = isset( $args['return'] ) && is_string( $args['return'] ) ? $args['return'] : 'objects';
+
+		if ( is_array( $results ) && ! empty( $results ) ) {
+			if ( 'objects' === $return ) {
+				foreach ( $results as $download ) {
+					$this->normalize_loaded_download_object( $download );
+				}
+			}
+
+			return $results;
+		}
+
+		$fallback = $this->query_downloads_fallback( $args );
+		if ( ! empty( $fallback ) ) {
+			return $fallback;
+		}
+
+		return is_array( $results ) ? $results : array();
+	}
+
+	/**
+	 * Retrieve active customer download permissions including rows where `downloads_remaining IS NULL`.
 	 *
-	 * @param int $customer_id Customer user ID.
+	 * Avoids `'0000-00-00 00:00:00'` literal comparisons in SQL (which fail under MySQL 8
+	 * `NO_ZERO_DATE` / strict mode on Laragon) and enforces all expiry and quota checks safely in PHP.
+	 *
+	 * @param mixed $customer_id Customer user ID.
 	 * @return array<int, object>
 	 */
 	public function get_downloads_for_customer( $customer_id ) {
@@ -72,34 +102,117 @@ class CustomerDownloadDataStore extends \WC_Customer_Download_Data_Store {
 		}
 
 		$table = $wpdb->prefix . 'woocommerce_downloadable_product_permissions';
-		$today = gmdate( 'Y-m-d', function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Mirrors WC_Customer_Download_Data_Store::get_downloads_for_customer() while allowing SQL NULL downloads_remaining as unlimited.
-		$results = $wpdb->get_results(
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Mirrors WC_Customer_Download_Data_Store::get_downloads_for_customer() cleanly without NO_ZERO_DATE SQL failures.
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT *
 				FROM {$table} AS permissions
 				WHERE permissions.user_id = %d
 					AND permissions.order_id > 0
-					AND ( permissions.downloads_remaining > 0 OR permissions.downloads_remaining = '' OR permissions.downloads_remaining IS NULL )
-					AND ( permissions.access_expires IS NULL OR permissions.access_expires >= %s OR permissions.access_expires = '0000-00-00 00:00:00' )
 				ORDER BY permissions.order_id ASC, permissions.product_id ASC, permissions.permission_id ASC",
-				$customer_id,
-				$today
+				$customer_id
 			)
 		);
 
-		if ( ! is_array( $results ) ) {
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
 			return array();
 		}
 
-		foreach ( $results as $row ) {
-			if ( is_object( $row ) && property_exists( $row, 'downloads_remaining' ) && null === $row->downloads_remaining ) {
-				$row->downloads_remaining = '';
+		$now      = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
+		$filtered = array();
+
+		foreach ( $rows as $row ) {
+			if ( ! self::is_permission_row_active( $row, $now ) ) {
+				continue;
+			}
+			$filtered[] = self::normalize_permission_row( $row );
+		}
+
+		return $filtered;
+	}
+
+	/**
+	 * Normalize a raw permission row object (`downloads_remaining === null` -> `''`).
+	 *
+	 * @param object $row Raw permission row from DB.
+	 */
+	public static function normalize_permission_row( object $row ): object {
+		if ( property_exists( $row, 'downloads_remaining' ) && null === $row->downloads_remaining ) {
+			$row->downloads_remaining = '';
+		}
+
+		return $row;
+	}
+
+	/**
+	 * Check whether a permission row has remaining quota and has not expired.
+	 *
+	 * @param mixed    $row    Database permission row object.
+	 * @param int|null $now_ts Optional timestamp override.
+	 */
+	public static function is_permission_row_active( $row, ?int $now_ts = null ): bool {
+		if ( ! is_object( $row ) ) {
+			return false;
+		}
+
+		$order_id = property_exists( $row, 'order_id' ) ? absint( $row->order_id ) : 0;
+		if ( $order_id <= 0 ) {
+			return false;
+		}
+
+		if ( property_exists( $row, 'downloads_remaining' ) && null !== $row->downloads_remaining ) {
+			$trimmed = trim( (string) $row->downloads_remaining );
+			if ( '' !== $trimmed && (int) $trimmed <= 0 ) {
+				return false;
 			}
 		}
 
-		return $results;
+		if ( property_exists( $row, 'access_expires' ) ) {
+			$expires_ts = self::parse_expiry_timestamp( $row->access_expires );
+			if ( false !== $expires_ts ) {
+				$now          = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
+				$is_date_only = ( '00:00:00' === gmdate( 'H:i:s', $expires_ts ) );
+				$cutoff_ts    = $is_date_only ? strtotime( 'midnight', $now ) : $now;
+				if ( false === $cutoff_ts ) {
+					$cutoff_ts = $now;
+				}
+				if ( $expires_ts < $cutoff_ts ) {
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Parse WooCommerce `access_expires` value (null, empty string, DateTimeInterface, timestamp, or date string).
+	 *
+	 * @param mixed $raw_expires Raw expiration value.
+	 * @return int|false
+	 */
+	public static function parse_expiry_timestamp( $raw_expires ) {
+		if ( null === $raw_expires || '' === $raw_expires ) {
+			return false;
+		}
+
+		if ( $raw_expires instanceof \DateTimeInterface ) {
+			return $raw_expires->getTimestamp();
+		}
+
+		if ( is_int( $raw_expires ) || ( is_string( $raw_expires ) && ctype_digit( trim( $raw_expires ) ) ) ) {
+			$ts = (int) $raw_expires;
+			return $ts > 0 ? $ts : false;
+		}
+
+		$trimmed = trim( (string) $raw_expires );
+		if ( '' === $trimmed || '0000-00-00' === substr( $trimmed, 0, 10 ) ) {
+			return false;
+		}
+
+		$parsed = strtotime( $trimmed );
+		return false !== $parsed ? (int) $parsed : false;
 	}
 
 	/**
@@ -128,5 +241,163 @@ class CustomerDownloadDataStore extends \WC_Customer_Download_Data_Store {
 		}
 
 		return null === $row->downloads_remaining;
+	}
+
+	/**
+	 * Normalize a loaded `WC_Customer_Download` object if its underlying SQL column is NULL.
+	 *
+	 * @param mixed $download Candidate download object.
+	 */
+	private function normalize_loaded_download_object( $download ): void {
+		if ( ! is_object( $download ) || ! method_exists( $download, 'get_id' ) ) {
+			return;
+		}
+
+		$permission_id = absint( $download->get_id() );
+		if ( $permission_id > 0 && self::is_raw_downloads_remaining_null( $permission_id ) ) {
+			if ( method_exists( $download, 'set_downloads_remaining' ) ) {
+				$download->set_downloads_remaining( '' );
+			}
+			if ( method_exists( $download, 'apply_changes' ) ) {
+				$download->apply_changes();
+			}
+		}
+	}
+
+	/**
+	 * Exact parameterized fallback for `get_downloads( $args )` handling whitespace-trimmed
+	 * `order_key`/`download_id` and case-insensitive `user_email` matching while enforcing
+	 * every provided filter strictly.
+	 *
+	 * @param array<string, mixed> $args Query arguments.
+	 * @return array<int, mixed>
+	 */
+	private function query_downloads_fallback( array $args ): array {
+		global $wpdb;
+
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return array();
+		}
+
+		$where  = array( '1=1' );
+		$params = array();
+		$has_filter = false;
+
+		if ( isset( $args['user_email'] ) && '' !== trim( (string) $args['user_email'] ) ) {
+			$where[]    = 'LOWER(TRIM(user_email)) = LOWER(%s)';
+			$params[]   = trim( (string) $args['user_email'] );
+			$has_filter = true;
+		}
+
+		if ( isset( $args['user_id'] ) && '' !== (string) $args['user_id'] ) {
+			$where[]    = 'user_id = %d';
+			$params[]   = absint( $args['user_id'] );
+			$has_filter = true;
+		}
+
+		if ( isset( $args['order_id'] ) && '' !== (string) $args['order_id'] ) {
+			$where[]    = 'order_id = %d';
+			$params[]   = absint( $args['order_id'] );
+			$has_filter = true;
+		}
+
+		if ( isset( $args['order_key'] ) && '' !== trim( (string) $args['order_key'] ) ) {
+			$where[]    = 'TRIM(order_key) = %s';
+			$params[]   = trim( (string) $args['order_key'] );
+			$has_filter = true;
+		}
+
+		if ( isset( $args['product_id'] ) && '' !== (string) $args['product_id'] ) {
+			$where[]    = 'product_id = %d';
+			$params[]   = absint( $args['product_id'] );
+			$has_filter = true;
+		}
+
+		if ( isset( $args['download_id'] ) && '' !== trim( (string) $args['download_id'] ) ) {
+			$where[]    = 'TRIM(download_id) = %s';
+			$params[]   = trim( (string) $args['download_id'] );
+			$has_filter = true;
+		}
+
+		if ( ! $has_filter ) {
+			return array();
+		}
+
+		$allowed_columns = array(
+			'permission_id',
+			'download_id',
+			'product_id',
+			'order_id',
+			'order_key',
+			'user_email',
+			'user_id',
+			'downloads_remaining',
+			'access_granted',
+			'access_expires',
+			'download_count',
+		);
+
+		$orderby = isset( $args['orderby'] ) && in_array( $args['orderby'], $allowed_columns, true )
+			? (string) $args['orderby']
+			: 'permission_id';
+		$order   = isset( $args['order'] ) && 'DESC' === strtoupper( (string) $args['order'] ) ? 'DESC' : 'ASC';
+		$limit   = isset( $args['limit'] ) ? (int) $args['limit'] : -1;
+		$page    = isset( $args['page'] ) ? max( 1, (int) $args['page'] ) : 1;
+		$return  = isset( $args['return'] ) && is_string( $args['return'] ) ? trim( $args['return'] ) : 'objects';
+
+		$select_fields = 'permission_id';
+		if ( ! in_array( $return, array( 'objects', 'ids' ), true ) ) {
+			$requested = array_map( 'trim', explode( ',', $return ) );
+			$valid     = array_values( array_intersect( $requested, $allowed_columns ) );
+			$select_fields = ! empty( $valid ) ? implode( ', ', $valid ) : 'permission_id';
+		}
+
+		$table = $wpdb->prefix . 'woocommerce_downloadable_product_permissions';
+		$sql   = "SELECT {$select_fields} FROM {$table} WHERE " . implode( ' AND ', $where ) . " ORDER BY {$orderby} {$order}";
+
+		if ( $limit > 0 ) {
+			$offset   = ( $page - 1 ) * $limit;
+			$sql     .= ' LIMIT %d, %d';
+			$params[] = $offset;
+			$params[] = $limit;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Dynamic WHERE/LIMIT clauses use strict column allowlists and $wpdb->prepare placeholders.
+		$prepared = $wpdb->prepare( $sql, $params );
+
+		if ( 'ids' === $return ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$ids = $wpdb->get_col( $prepared );
+			return is_array( $ids ) ? array_map( 'absint', $ids ) : array();
+		}
+
+		if ( 'objects' === $return ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$ids = $wpdb->get_col( $prepared );
+			if ( ! is_array( $ids ) || empty( $ids ) || ! class_exists( 'WC_Customer_Download' ) ) {
+				return array();
+			}
+			$objects = array();
+			foreach ( $ids as $id ) {
+				$download = new \WC_Customer_Download( absint( $id ) );
+				$this->normalize_loaded_download_object( $download );
+				$objects[] = $download;
+			}
+			return $objects;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+		$rows = $wpdb->get_results( $prepared );
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		foreach ( $rows as $row ) {
+			if ( is_object( $row ) ) {
+				self::normalize_permission_row( $row );
+			}
+		}
+
+		return $rows;
 	}
 }

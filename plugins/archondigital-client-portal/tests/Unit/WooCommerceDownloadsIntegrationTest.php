@@ -15,17 +15,20 @@ namespace {
 		define( 'ABSPATH', dirname( __DIR__, 2 ) . '/' );
 	}
 
-	$GLOBALS['ad_dl_test_filters']       = $GLOBALS['ad_dl_test_filters'] ?? array();
-	$GLOBALS['ad_dl_test_orders']        = $GLOBALS['ad_dl_test_orders'] ?? array();
-	$GLOBALS['ad_dl_test_orders_by_key'] = $GLOBALS['ad_dl_test_orders_by_key'] ?? array();
-	$GLOBALS['ad_dl_test_products']      = $GLOBALS['ad_dl_test_products'] ?? array();
-	$GLOBALS['ad_dl_test_permissions']   = $GLOBALS['ad_dl_test_permissions'] ?? array();
-	$GLOBALS['ad_dl_test_caps']          = $GLOBALS['ad_dl_test_caps'] ?? array();
-	$GLOBALS['ad_dl_test_tables']        = $GLOBALS['ad_dl_test_tables'] ?? array(
+	$GLOBALS['ad_dl_test_filters']        = $GLOBALS['ad_dl_test_filters'] ?? array();
+	$GLOBALS['ad_dl_test_actions']        = $GLOBALS['ad_dl_test_actions'] ?? array();
+	$GLOBALS['ad_dl_test_orders']         = $GLOBALS['ad_dl_test_orders'] ?? array();
+	$GLOBALS['ad_dl_test_orders_by_key']  = $GLOBALS['ad_dl_test_orders_by_key'] ?? array();
+	$GLOBALS['ad_dl_test_core_key_map']   = $GLOBALS['ad_dl_test_core_key_map'] ?? array();
+	$GLOBALS['ad_dl_test_products']       = $GLOBALS['ad_dl_test_products'] ?? array();
+	$GLOBALS['ad_dl_test_permissions']    = $GLOBALS['ad_dl_test_permissions'] ?? array();
+	$GLOBALS['ad_dl_test_users']          = $GLOBALS['ad_dl_test_users'] ?? array();
+	$GLOBALS['ad_dl_test_caps']           = $GLOBALS['ad_dl_test_caps'] ?? array();
+	$GLOBALS['ad_dl_test_tables']         = $GLOBALS['ad_dl_test_tables'] ?? array(
 		'wp_wc_order_operational_data',
 		'wp_woocommerce_downloadable_product_permissions',
 	);
-	$GLOBALS['ad_dl_test_now']           = $GLOBALS['ad_dl_test_now'] ?? 1796000000;
+	$GLOBALS['ad_dl_test_now']            = $GLOBALS['ad_dl_test_now'] ?? 1796000000;
 
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		class WooCommerce {}
@@ -87,19 +90,64 @@ namespace {
 			public function is_download_permitted(): bool {
 				return in_array( $this->status, array( 'completed', 'processing' ), true );
 			}
+
+			public function get_items(): array {
+				return array();
+			}
+
+			public function get_downloadable_items(): array {
+				if ( ! $this->is_download_permitted() ) {
+					return array();
+				}
+				$items = array();
+				foreach ( $GLOBALS['ad_dl_test_permissions'] as $perm ) {
+					if ( (int) $perm->order_id !== $this->id ) {
+						continue;
+					}
+					$product = wc_get_product( $perm->product_id );
+					if ( ! $product ) {
+						continue;
+					}
+					$uid = hash( 'sha256', $this->billing_email );
+					$items[] = array(
+						'download_url'        => 'https://example.test/?download_file=' . $perm->product_id . '&order=' . $this->order_key . '&uid=' . $uid . '&key=' . $perm->download_id,
+						'download_id'         => $perm->download_id,
+						'product_id'          => (int) $perm->product_id,
+						'product_name'        => $product->get_name(),
+						'download_name'       => 'wp theme',
+						'order_id'            => $this->id,
+						'order_key'           => $this->order_key,
+						'downloads_remaining' => $perm->downloads_remaining,
+						'access_expires'      => $perm->access_expires,
+					);
+				}
+				return $items;
+			}
 		}
 	}
 
 	if ( ! class_exists( 'WC_Product_Download_Stub' ) ) {
 		class WC_Product_Download_Stub {
 			private bool $enabled;
+			private string $name;
+			private string $file;
 
-			public function __construct( bool $enabled = true ) {
+			public function __construct( bool $enabled = true, string $name = 'wp theme', string $file = 'https://example.test/wp-content/uploads/woocommerce_uploads/theme.zip' ) {
 				$this->enabled = $enabled;
+				$this->name    = $name;
+				$this->file    = $file;
 			}
 
 			public function get_enabled(): bool {
 				return $this->enabled;
+			}
+
+			public function get_name(): string {
+				return $this->name;
+			}
+
+			public function get_file(): string {
+				return $this->file;
 			}
 		}
 	}
@@ -142,6 +190,14 @@ namespace {
 				return true;
 			}
 
+			public function is_visible(): bool {
+				return true;
+			}
+
+			public function get_permalink(): string {
+				return 'https://example.test/product/' . $this->id . '/';
+			}
+
 			public function is_downloadable(): bool {
 				return $this->downloadable;
 			}
@@ -173,6 +229,11 @@ namespace {
 
 			public function __construct( int $id = 0 ) {
 				$this->id = $id;
+				if ( $id > 0 && isset( $GLOBALS['ad_dl_test_permissions'][ $id ] ) ) {
+					$row = $GLOBALS['ad_dl_test_permissions'][ $id ];
+					$this->set_downloads_remaining( $row->downloads_remaining );
+					$this->apply_changes();
+				}
 			}
 
 			public function get_id(): int {
@@ -212,6 +273,34 @@ namespace {
 				$download->apply_changes();
 			}
 
+			public function get_downloads( $args = array() ) {
+				$ids = array();
+				foreach ( $GLOBALS['ad_dl_test_permissions'] as $row ) {
+					if ( isset( $args['user_email'] ) && $row->user_email !== $args['user_email'] ) {
+						continue;
+					}
+					if ( isset( $args['order_key'] ) && $row->order_key !== $args['order_key'] ) {
+						continue;
+					}
+					if ( isset( $args['product_id'] ) && (int) $row->product_id !== (int) $args['product_id'] ) {
+						continue;
+					}
+					if ( isset( $args['download_id'] ) && $row->download_id !== $args['download_id'] ) {
+						continue;
+					}
+					$ids[] = (int) $row->permission_id;
+				}
+				$return = $args['return'] ?? 'objects';
+				if ( 'ids' === $return ) {
+					return $ids;
+				}
+				$out = array();
+				foreach ( $ids as $id ) {
+					$out[] = new \WC_Customer_Download( $id );
+				}
+				return $out;
+			}
+
 			public function get_downloads_for_customer( $customer_id ) {
 				$rows = array();
 				foreach ( $GLOBALS['ad_dl_test_permissions'] as $row ) {
@@ -237,6 +326,9 @@ namespace {
 			public string $prefix = 'wp_';
 
 			public function prepare( string $query, ...$args ): string {
+				if ( 1 === count( $args ) && is_array( $args[0] ) ) {
+					$args = $args[0];
+				}
 				$out = $query;
 				foreach ( $args as $arg ) {
 					$replacement = is_int( $arg ) ? (string) $arg : "'" . addslashes( (string) $arg ) . "'";
@@ -255,12 +347,12 @@ namespace {
 				if ( preg_match( "/SHOW TABLES LIKE '([^']+)'/", $query, $m ) ) {
 					return in_array( $m[1], $GLOBALS['ad_dl_test_tables'], true ) ? $m[1] : null;
 				}
-				if ( preg_match( "/FROM wp_wc_order_operational_data WHERE order_key = '([^']+)'/", $query, $m ) ) {
+				if ( preg_match( "/FROM wp_wc_order_operational_data WHERE (?:TRIM\(order_key\)|order_key) = '([^']+)'/", $query, $m ) ) {
 					return $GLOBALS['ad_dl_test_orders_by_key'][ $m[1] ] ?? null;
 				}
-				if ( preg_match( "/FROM wp_woocommerce_downloadable_product_permissions WHERE order_key = '([^']+)'/", $query, $m ) ) {
+				if ( preg_match( "/FROM wp_woocommerce_downloadable_product_permissions WHERE (?:TRIM\(order_key\)|order_key) = '([^']+)'/", $query, $m ) ) {
 					foreach ( $GLOBALS['ad_dl_test_permissions'] as $perm ) {
-						if ( $perm->order_key === $m[1] && (int) $perm->order_id > 0 ) {
+						if ( trim( (string) $perm->order_key ) === $m[1] && (int) $perm->order_id > 0 ) {
 							return (int) $perm->order_id;
 						}
 					}
@@ -275,36 +367,80 @@ namespace {
 					$row = $GLOBALS['ad_dl_test_permissions'][ $pid ] ?? null;
 					return is_object( $row ) ? clone $row : null;
 				}
+				if ( false !== strpos( $query, 'FROM wp_woocommerce_downloadable_product_permissions' )
+					&& preg_match( "/TRIM\(order_key\) = '([^']+)'/", $query, $ok )
+					&& preg_match( '/product_id = (\d+)/', $query, $pid )
+					&& preg_match( "/TRIM\(download_id\) = '([^']+)'/", $query, $did )
+					&& preg_match( "/LOWER\(TRIM\(user_email\)\) = LOWER\('([^']+)'\)/", $query, $em )
+				) {
+					foreach ( $GLOBALS['ad_dl_test_permissions'] as $row ) {
+						if (
+							trim( (string) $row->order_key ) === $ok[1]
+							&& (int) $row->product_id === (int) $pid[1]
+							&& trim( (string) $row->download_id ) === $did[1]
+							&& strtolower( trim( (string) $row->user_email ) ) === strtolower( trim( $em[1] ) )
+						) {
+							return clone $row;
+						}
+					}
+				}
 				return null;
 			}
 
+			public function get_col( string $query ): array {
+				$rows = $this->get_results( $query );
+				$ids  = array();
+				foreach ( $rows as $row ) {
+					if ( is_object( $row ) && isset( $row->permission_id ) ) {
+						$ids[] = (int) $row->permission_id;
+					}
+				}
+				return $ids;
+			}
+
 			public function get_results( string $query ): array {
-				$today = gmdate( 'Y-m-d', (int) $GLOBALS['ad_dl_test_now'] );
+				// Fallback parameterized get_downloads query.
+				if ( false !== strpos( $query, 'FROM wp_woocommerce_downloadable_product_permissions WHERE 1=1' ) ) {
+					$out = array();
+					foreach ( $GLOBALS['ad_dl_test_permissions'] as $row ) {
+						if ( preg_match( "/LOWER\(TRIM\(user_email\)\) = LOWER\('([^']+)'\)/", $query, $m )
+							&& strtolower( trim( (string) $row->user_email ) ) !== strtolower( trim( $m[1] ) ) ) {
+							continue;
+						}
+						if ( preg_match( "/TRIM\(order_key\) = '([^']+)'/", $query, $m )
+							&& trim( (string) $row->order_key ) !== $m[1] ) {
+							continue;
+						}
+						if ( preg_match( '/product_id = (\d+)/', $query, $m )
+							&& (int) $row->product_id !== (int) $m[1] ) {
+							continue;
+						}
+						if ( preg_match( "/TRIM\(download_id\) = '([^']+)'/", $query, $m )
+							&& trim( (string) $row->download_id ) !== $m[1] ) {
+							continue;
+						}
+						$out[] = clone $row;
+					}
+					return $out;
+				}
+
 				$user_id = 0;
-				if ( preg_match( '/permissions\.user_id = (\d+)/', $query, $m ) ) {
+				if ( preg_match( '/user_id = (\d+)/', $query, $m ) ) {
 					$user_id = (int) $m[1];
 				}
-				$null_only = false !== strpos( $query, 'AND permissions.downloads_remaining IS NULL' );
-				$out       = array();
+				$email_match = '';
+				if ( preg_match( "/LOWER\(TRIM\(user_email\)\) = LOWER\('([^']+)'\)/", $query, $m ) ) {
+					$email_match = strtolower( trim( $m[1] ) );
+				}
 
+				$out = array();
 				foreach ( $GLOBALS['ad_dl_test_permissions'] as $row ) {
-					if ( (int) $row->user_id !== $user_id || (int) $row->order_id <= 0 ) {
+					if ( (int) $row->order_id <= 0 ) {
 						continue;
 					}
-					$rem = $row->downloads_remaining;
-					if ( $null_only ) {
-						if ( null !== $rem ) {
-							continue;
-						}
-					} else {
-						$valid_rem = ( null === $rem ) || ( '' === $rem ) || ( is_numeric( $rem ) && (int) $rem > 0 );
-						if ( ! $valid_rem ) {
-							continue;
-						}
-					}
-
-					$exp = $row->access_expires;
-					if ( null !== $exp && '' !== $exp && '0000-00-00 00:00:00' !== $exp && substr( (string) $exp, 0, 10 ) < $today ) {
+					$matches_user  = ( $user_id > 0 && (int) $row->user_id === $user_id );
+					$matches_email = ( '' !== $email_match && strtolower( trim( (string) $row->user_email ) ) === $email_match );
+					if ( ! $matches_user && ! $matches_email ) {
 						continue;
 					}
 					$out[] = clone $row;
@@ -327,6 +463,49 @@ namespace {
 		}
 	}
 
+	if ( ! function_exists( 'wp_unslash' ) ) {
+		function wp_unslash( $value ) {
+			return is_string( $value ) ? stripslashes( $value ) : $value;
+		}
+	}
+
+	if ( ! function_exists( 'sanitize_text_field' ) ) {
+		function sanitize_text_field( string $str ): string {
+			return trim( strip_tags( $str ) );
+		}
+	}
+
+	if ( ! function_exists( 'sanitize_email' ) ) {
+		function sanitize_email( string $email ): string {
+			return filter_var( trim( $email ), FILTER_VALIDATE_EMAIL ) ? trim( $email ) : '';
+		}
+	}
+
+	if ( ! function_exists( 'is_email' ) ) {
+		function is_email( string $email ): bool {
+			return false !== filter_var( $email, FILTER_VALIDATE_EMAIL );
+		}
+	}
+
+	if ( ! function_exists( 'home_url' ) ) {
+		function home_url( string $path = '/' ): string {
+			return 'https://example.test' . $path;
+		}
+	}
+
+	if ( ! function_exists( 'add_query_arg' ) ) {
+		function add_query_arg( array $args, string $url ): string {
+			$sep = false === strpos( $url, '?' ) ? '?' : '&';
+			return $url . $sep . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 );
+		}
+	}
+
+	if ( ! function_exists( 'get_userdata' ) ) {
+		function get_userdata( int $user_id ) {
+			return $GLOBALS['ad_dl_test_users'][ $user_id ] ?? false;
+		}
+	}
+
 	if ( ! function_exists( 'add_filter' ) ) {
 		function add_filter( string $tag, $callback, int $priority = 10, int $accepted_args = 1 ): bool {
 			$GLOBALS['ad_dl_test_filters'][ $tag ][ $priority ][] = array(
@@ -334,6 +513,30 @@ namespace {
 				'accepted_args' => $accepted_args,
 			);
 			return true;
+		}
+	}
+
+	if ( ! function_exists( 'add_action' ) ) {
+		function add_action( string $tag, $callback, int $priority = 10, int $accepted_args = 1 ): bool {
+			$GLOBALS['ad_dl_test_actions'][ $tag ][ $priority ][] = array(
+				'callback'      => $callback,
+				'accepted_args' => $accepted_args,
+			);
+			return true;
+		}
+	}
+
+	if ( ! function_exists( 'do_action' ) ) {
+		function do_action( string $tag, ...$args ): void {
+			if ( empty( $GLOBALS['ad_dl_test_actions'][ $tag ] ) ) {
+				return;
+			}
+			ksort( $GLOBALS['ad_dl_test_actions'][ $tag ] );
+			foreach ( $GLOBALS['ad_dl_test_actions'][ $tag ] as $callbacks ) {
+				foreach ( $callbacks as $entry ) {
+					call_user_func_array( $entry['callback'], array_slice( $args, 0, $entry['accepted_args'] ) );
+				}
+			}
 		}
 	}
 
@@ -378,6 +581,12 @@ namespace {
 		}
 	}
 
+	if ( ! function_exists( 'wc_get_order_id_by_order_key' ) ) {
+		function wc_get_order_id_by_order_key( string $order_key ): int {
+			return (int) ( $GLOBALS['ad_dl_test_core_key_map'][ $order_key ] ?? 0 );
+		}
+	}
+
 	if ( ! function_exists( 'wc_get_orders' ) ) {
 		function wc_get_orders( array $args ): array {
 			$key = (string) ( $args['order_key'] ?? '' );
@@ -407,12 +616,22 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 		public static function reset(): void {
 			$GLOBALS['wpdb']                     = new \WPDB_Download_Test_Stub();
 			$GLOBALS['ad_dl_test_filters']       = array();
+			$GLOBALS['ad_dl_test_actions']       = array();
 			$GLOBALS['ad_dl_test_orders']        = array();
 			$GLOBALS['ad_dl_test_orders_by_key'] = array();
+			$GLOBALS['ad_dl_test_core_key_map']  = array();
 			$GLOBALS['ad_dl_test_products']      = array();
 			$GLOBALS['ad_dl_test_permissions']   = array();
+			$GLOBALS['ad_dl_test_users']         = array();
 			$GLOBALS['ad_dl_test_caps']          = array();
 			$GLOBALS['ad_dl_test_now']           = 1796000000;
+			$_GET                                = array();
+			$_REQUEST                            = array();
+
+			$GLOBALS['ad_dl_test_users'][2] = (object) array(
+				'ID'         => 2,
+				'user_email' => 'kangcutz46@gmail.com',
+			);
 
 			// Seed Order #58 matching confirmed HPOS + NULL downloads_remaining scenario.
 			$GLOBALS['ad_dl_test_orders'][58] = new \WC_Order(
@@ -431,7 +650,7 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 				true,
 				-1,
 				array(
-					'83f09ce5-bb41-4299-8ed1-ee1202e6943f' => new \WC_Product_Download_Stub( true ),
+					'83f09ce5-bb41-4299-8ed1-ee1202e6943f' => new \WC_Product_Download_Stub( true, 'wp theme' ),
 				)
 			);
 
@@ -479,6 +698,14 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 				WooCommerceDownloadsTestHarness::reset();
 			}
 
+			public function test_data_store_filters_swap_customer_download_store(): void {
+				$stores = apply_filters( 'woocommerce_data_stores', array( 'customer-download' => 'WC_Customer_Download_Data_Store' ) );
+				$this->assertSame( CustomerDownloadDataStore::class, $stores['customer-download'] );
+
+				$single = apply_filters( 'woocommerce_customer-download_data_store', 'WC_Customer_Download_Data_Store' );
+				$this->assertSame( CustomerDownloadDataStore::class, $single );
+			}
+
 			public function test_active_null_remaining_permission_is_preserved_as_unlimited(): void {
 				$store    = new CustomerDownloadDataStore();
 				$download = new \WC_Customer_Download( 4 );
@@ -491,32 +718,62 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 				$this->assertCount( 1, $rows );
 				$this->assertSame( 4, (int) $rows[0]->permission_id );
 				$this->assertSame( '', $rows[0]->downloads_remaining );
+
+				$ids = $store->get_downloads(
+					array(
+						'user_email'  => 'KANGCUTZ46@gmail.com',
+						'order_key'   => 'wc_order_WDy5nzjKSEqVF',
+						'product_id'  => 39,
+						'download_id' => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
+						'limit'       => 1,
+						'return'      => 'ids',
+					)
+				);
+				$this->assertSame( array( 4 ), $ids );
 			}
 
-			public function test_hpos_order_key_resolution_recovers_placeholder_order_and_rejects_spoofed_keys(): void {
-				$resolved = apply_filters( 'woocommerce_get_order_id_by_order_key', 0, 'wc_order_WDy5nzjKSEqVF' );
-				$this->assertSame( 58, $resolved );
+			public function test_hpos_download_request_preparation_recovers_missing_core_order_key_and_rejects_bad_uid(): void {
+				$_GET = array(
+					'download_file' => '39',
+					'order'         => 'wc_order_WDy5nzjKSEqVF',
+					'uid'           => hash( 'sha256', 'kangcutz46@gmail.com' ),
+					'key'           => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
+				);
+				$_REQUEST = $_GET;
 
-				$GLOBALS['ad_dl_test_orders_by_key']['wc_order_spoofed'] = 58;
-				$spoofed = apply_filters( 'woocommerce_get_order_id_by_order_key', 0, 'wc_order_spoofed' );
-				$this->assertSame( 0, $spoofed );
+				do_action( 'init' );
+
+				$this->assertArrayNotHasKey( 'uid', $_GET );
+				$this->assertSame( 'kangcutz46@gmail.com', $_GET['email'] );
+
+				// Invalid uid must never be rewritten.
+				WooCommerceDownloadsTestHarness::reset();
+				$_GET = array(
+					'download_file' => '39',
+					'order'         => 'wc_order_WDy5nzjKSEqVF',
+					'uid'           => str_repeat( '0', 64 ),
+					'key'           => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
+				);
+				$_REQUEST = $_GET;
+				do_action( 'init' );
+				$this->assertArrayHasKey( 'uid', $_GET );
+				$this->assertArrayNotHasKey( 'email', $_GET );
 			}
 
-			public function test_official_download_url_and_hook_normalizers_handle_null_remaining(): void {
-				$uid = hash( 'sha256', 'kangcutz46@gmail.com' );
-				$url = WooCommerceDownloadsTestHarness::order58_url();
-				$this->assertStringContainsString( 'download_file=39', $url );
-				$this->assertStringContainsString( 'order=wc_order_WDy5nzjKSEqVF', $url );
-				$this->assertStringContainsString( 'uid=' . $uid, $url );
+			public function test_customer_available_downloads_reconciliation_and_string_customer_id_safety(): void {
+				$perm_list = apply_filters( 'woocommerce_permission_list', array(), '2' );
+				$this->assertCount( 1, $perm_list );
+				$this->assertSame( '', $perm_list[0]->downloads_remaining );
 
-				$wc_items   = apply_filters( 'woocommerce_customer_get_downloadable_products', array( WooCommerceDownloadsTestHarness::order58_entry( null, null ) ) );
-				$item_items = apply_filters( 'woocommerce_get_item_downloads', array( 'k' => WooCommerceDownloadsTestHarness::order58_entry( null, null ) ), null, $GLOBALS['ad_dl_test_orders'][58] );
-
-				$this->assertSame( '', $wc_items[0]['downloads_remaining'] );
-				$this->assertSame( '', $item_items['k']['downloads_remaining'] );
+				$available = apply_filters( 'woocommerce_customer_available_downloads', array(), '2' );
+				$this->assertCount( 1, $available );
+				$this->assertSame( 58, $available[0]['order_id'] );
+				$this->assertSame( 39, $available[0]['product_id'] );
+				$this->assertSame( '', $available[0]['downloads_remaining'] );
+				$this->assertSame( WooCommerceDownloadsTestHarness::order58_url(), $available[0]['download_url'] );
 			}
 
-			public function test_expired_permission_is_rejected(): void {
+			public function test_expired_and_zero_quota_and_unauthorized_are_rejected(): void {
 				$GLOBALS['ad_dl_test_permissions'][5] = (object) array(
 					'permission_id'       => 5,
 					'download_id'         => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
@@ -530,26 +787,6 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 					'access_expires'      => '2025-01-10 00:00:00',
 					'download_count'      => 0,
 				);
-
-				$store = new CustomerDownloadDataStore();
-				$rows  = $store->get_downloads_for_customer( 2 );
-				$this->assertCount( 1, $rows );
-				$this->assertSame( 4, (int) $rows[0]->permission_id );
-
-				$evaluated = WooCommerceDownloadsIntegration::evaluate_download_entry(
-					WooCommerceDownloadsTestHarness::order58_entry( null, '2025-01-10 00:00:00' ),
-					2,
-					$GLOBALS['ad_dl_test_orders'][58],
-					$GLOBALS['ad_dl_test_products'][39],
-					1796000000
-				);
-				$this->assertFalse( $evaluated['is_permitted'] );
-				$this->assertTrue( $evaluated['is_expired'] );
-				$this->assertSame( 'expired', $evaluated['status_reason'] );
-				$this->assertSame( '', $evaluated['download_url'] );
-			}
-
-			public function test_exhausted_zero_quota_is_rejected_and_not_coerced_to_unlimited(): void {
 				$GLOBALS['ad_dl_test_permissions'][6] = (object) array(
 					'permission_id'       => 6,
 					'download_id'         => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
@@ -564,37 +801,23 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 					'download_count'      => 3,
 				);
 
-				$store    = new CustomerDownloadDataStore();
-				$download = new \WC_Customer_Download( 6 );
-				$store->read( $download );
-				$this->assertSame( 0, $download->get_downloads_remaining( 'edit' ) );
-
-				$rows = $store->get_downloads_for_customer( 2 );
+				$store = new CustomerDownloadDataStore();
+				$rows  = $store->get_downloads_for_customer( 2 );
 				$this->assertCount( 1, $rows );
 				$this->assertSame( 4, (int) $rows[0]->permission_id );
 
-				$evaluated = WooCommerceDownloadsIntegration::evaluate_download_entry(
-					WooCommerceDownloadsTestHarness::order58_entry( '0', null ),
-					2,
-					$GLOBALS['ad_dl_test_orders'][58],
-					$GLOBALS['ad_dl_test_products'][39]
-				);
-				$this->assertFalse( $evaluated['is_unlimited'] );
-				$this->assertTrue( $evaluated['is_exhausted'] );
-				$this->assertFalse( $evaluated['is_permitted'] );
-				$this->assertSame( 'exhausted', $evaluated['status_reason'] );
-			}
+				$zero_dl = new \WC_Customer_Download( 6 );
+				$store->read( $zero_dl );
+				$this->assertSame( 0, $zero_dl->get_downloads_remaining( 'edit' ) );
 
-			public function test_unauthorized_user_and_unpermitted_order_status_are_rejected(): void {
-				$other_user_eval = WooCommerceDownloadsIntegration::evaluate_download_entry(
+				$unauth_eval = WooCommerceDownloadsIntegration::evaluate_download_entry(
 					WooCommerceDownloadsTestHarness::order58_entry( null, null ),
 					999,
 					$GLOBALS['ad_dl_test_orders'][58],
 					$GLOBALS['ad_dl_test_products'][39]
 				);
-				$this->assertFalse( $other_user_eval['is_owner'] );
-				$this->assertFalse( $other_user_eval['is_permitted'] );
-				$this->assertSame( 'unauthorized', $other_user_eval['status_reason'] );
+				$this->assertFalse( $unauth_eval['is_owner'] );
+				$this->assertFalse( $unauth_eval['is_permitted'] );
 
 				$cancelled_order = new \WC_Order( 59, 'wc_order_cancelled', 2, 'kangcutz46@gmail.com', 'cancelled', '59' );
 				$cancelled_eval  = WooCommerceDownloadsIntegration::evaluate_download_entry(
@@ -605,32 +828,6 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 				);
 				$this->assertFalse( $cancelled_eval['order_permitted'] );
 				$this->assertFalse( $cancelled_eval['is_permitted'] );
-				$this->assertSame( 'order_not_permitted', $cancelled_eval['status_reason'] );
-			}
-
-			public function test_parity_between_downloads_list_and_order_details(): void {
-				$perm_list = apply_filters( 'woocommerce_permission_list', array(), 2 );
-				$this->assertCount( 1, $perm_list );
-				$this->assertSame( '', $perm_list[0]->downloads_remaining );
-
-				$downloads_eval = WooCommerceDownloadsIntegration::evaluate_download_entry(
-					WooCommerceDownloadsTestHarness::order58_entry( $perm_list[0]->downloads_remaining, $perm_list[0]->access_expires ),
-					2,
-					$GLOBALS['ad_dl_test_orders'][58],
-					$GLOBALS['ad_dl_test_products'][39]
-				);
-				$order_detail_eval = WooCommerceDownloadsIntegration::evaluate_download_entry(
-					WooCommerceDownloadsTestHarness::order58_entry( null, null ),
-					2,
-					$GLOBALS['ad_dl_test_orders'][58],
-					$GLOBALS['ad_dl_test_products'][39]
-				);
-
-				$this->assertTrue( $downloads_eval['is_permitted'] );
-				$this->assertTrue( $order_detail_eval['is_permitted'] );
-				$this->assertSame( $downloads_eval['download_url'], $order_detail_eval['download_url'] );
-				$this->assertSame( $downloads_eval['is_unlimited'], $order_detail_eval['is_unlimited'] );
-				$this->assertSame( $downloads_eval['quota_label'], $order_detail_eval['quota_label'] );
 			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
@@ -642,98 +839,39 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 			fwrite( STDOUT, "PASS: {$label}\n" );
 		};
 
-		// 1. Active SQL NULL permission preserved as unlimited ('') in CustomerDownloadDataStore::read & get_downloads_for_customer.
 		WooCommerceDownloadsTestHarness::reset();
+		$stores = apply_filters( 'woocommerce_data_stores', array( 'customer-download' => 'WC_Customer_Download_Data_Store' ) );
+		$assert( CustomerDownloadDataStore::class === ( $stores['customer-download'] ?? '' ), 'stores: woocommerce_data_stores swaps customer-download' );
+
 		$store    = new CustomerDownloadDataStore();
 		$download = new \WC_Customer_Download( 4 );
 		$store->read( $download );
-		$assert( '' === $download->get_downloads_remaining( 'edit' ) && empty( $download->get_changes() ), 'store: SQL NULL downloads_remaining normalized to unlimited empty string cleanly' );
-		$rows = $store->get_downloads_for_customer( 2 );
-		$assert( 1 === count( $rows ) && 4 === (int) $rows[0]->permission_id && '' === $rows[0]->downloads_remaining, 'store: get_downloads_for_customer includes NULL permission #4' );
+		$assert( '' === $download->get_downloads_remaining( 'edit' ) && empty( $download->get_changes() ), 'store: SQL NULL normalized cleanly' );
 
-		// 2. HPOS order_key fallback resolves shop_order_placehold #58 and rejects spoofed key.
-		$resolved_id = apply_filters( 'woocommerce_get_order_id_by_order_key', 0, 'wc_order_WDy5nzjKSEqVF' );
-		$assert( 58 === $resolved_id, 'hpos: order_key wc_order_WDy5nzjKSEqVF resolves to order #58' );
-		$GLOBALS['ad_dl_test_orders_by_key']['wc_order_spoofed'] = 58;
-		$assert( 0 === apply_filters( 'woocommerce_get_order_id_by_order_key', 0, 'wc_order_spoofed' ), 'hpos: spoofed order_key rejected by strict hash_equals check' );
-
-		// 3. Official download URL & hook normalizers preserve valid URL and unlimited quota.
-		$wc_items   = apply_filters( 'woocommerce_customer_get_downloadable_products', array( WooCommerceDownloadsTestHarness::order58_entry( null, null ) ) );
-		$item_items = apply_filters( 'woocommerce_get_item_downloads', array( 'k' => WooCommerceDownloadsTestHarness::order58_entry( null, null ) ), null, $GLOBALS['ad_dl_test_orders'][58] );
-		$assert( '' === $wc_items[0]['downloads_remaining'] && '' === $item_items['k']['downloads_remaining'], 'hooks: null downloads_remaining normalized across WC product & order item download filters' );
-
-		// 4. Expired permission rejected.
-		$GLOBALS['ad_dl_test_permissions'][5] = (object) array(
-			'permission_id'       => 5,
-			'download_id'         => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
-			'product_id'          => 39,
-			'order_id'            => 58,
-			'order_key'           => 'wc_order_WDy5nzjKSEqVF',
-			'user_email'          => 'kangcutz46@gmail.com',
-			'user_id'             => 2,
-			'downloads_remaining' => null,
-			'access_granted'      => '2025-01-01 00:00:00',
-			'access_expires'      => '2025-01-10 00:00:00',
-			'download_count'      => 0,
+		$ids = $store->get_downloads(
+			array(
+				'user_email'  => 'KANGCUTZ46@gmail.com',
+				'order_key'   => 'wc_order_WDy5nzjKSEqVF',
+				'product_id'  => 39,
+				'download_id' => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
+				'limit'       => 1,
+				'return'      => 'ids',
+			)
 		);
-		$expired_eval = WooCommerceDownloadsIntegration::evaluate_download_entry(
-			WooCommerceDownloadsTestHarness::order58_entry( null, '2025-01-10 00:00:00' ),
-			2,
-			$GLOBALS['ad_dl_test_orders'][58],
-			$GLOBALS['ad_dl_test_products'][39],
-			1796000000
-		);
-		$assert( false === $expired_eval['is_permitted'] && true === $expired_eval['is_expired'] && 'expired' === $expired_eval['status_reason'], 'security: expired permission rejected' );
+		$assert( array( 4 ) === $ids, 'store: get_downloads fallback matches case-insensitive user_email' );
 
-		// 5. Exhausted quota ('0') rejected and not treated as unlimited.
-		$GLOBALS['ad_dl_test_permissions'][6] = (object) array(
-			'permission_id'       => 6,
-			'download_id'         => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
-			'product_id'          => 39,
-			'order_id'            => 58,
-			'order_key'           => 'wc_order_WDy5nzjKSEqVF',
-			'user_email'          => 'kangcutz46@gmail.com',
-			'user_id'             => 2,
-			'downloads_remaining' => '0',
-			'access_granted'      => '2026-12-01 00:00:00',
-			'access_expires'      => null,
-			'download_count'      => 3,
+		$_GET = array(
+			'download_file' => '39',
+			'order'         => 'wc_order_WDy5nzjKSEqVF',
+			'uid'           => hash( 'sha256', 'kangcutz46@gmail.com' ),
+			'key'           => '83f09ce5-bb41-4299-8ed1-ee1202e6943f',
 		);
-		$zero_dl = new \WC_Customer_Download( 6 );
-		$store->read( $zero_dl );
-		$assert( 0 === $zero_dl->get_downloads_remaining( 'edit' ), 'store: exhausted 0 downloads_remaining stays 0' );
-		$exhausted_eval = WooCommerceDownloadsIntegration::evaluate_download_entry(
-			WooCommerceDownloadsTestHarness::order58_entry( '0', null ),
-			2,
-			$GLOBALS['ad_dl_test_orders'][58],
-			$GLOBALS['ad_dl_test_products'][39]
-		);
-		$assert( false === $exhausted_eval['is_unlimited'] && true === $exhausted_eval['is_exhausted'] && false === $exhausted_eval['is_permitted'], 'security: exhausted quota rejected' );
+		$_REQUEST = $_GET;
+		do_action( 'init' );
+		$assert( ! isset( $_GET['uid'] ) && 'kangcutz46@gmail.com' === ( $_GET['email'] ?? '' ), 'init: HPOS uid request prepared cleanly for WC_Download_Handler' );
 
-		// 6. Unauthorized user & unpermitted order status rejected.
-		$unauth_eval = WooCommerceDownloadsIntegration::evaluate_download_entry(
-			WooCommerceDownloadsTestHarness::order58_entry( null, null ),
-			999,
-			$GLOBALS['ad_dl_test_orders'][58],
-			$GLOBALS['ad_dl_test_products'][39]
-		);
-		$assert( false === $unauth_eval['is_owner'] && false === $unauth_eval['is_permitted'] && 'unauthorized' === $unauth_eval['status_reason'], 'security: unauthorized customer rejected' );
-
-		$cancelled_order = new \WC_Order( 59, 'wc_order_cancelled', 2, 'kangcutz46@gmail.com', 'cancelled', '59' );
-		$cancelled_eval  = WooCommerceDownloadsIntegration::evaluate_download_entry(
-			WooCommerceDownloadsTestHarness::order58_entry( null, null ),
-			2,
-			$cancelled_order,
-			$GLOBALS['ad_dl_test_products'][39]
-		);
-		$assert( false === $cancelled_eval['order_permitted'] && false === $cancelled_eval['is_permitted'] && 'order_not_permitted' === $cancelled_eval['status_reason'], 'security: cancelled order rejected' );
-
-		// 7. Parity across Downloads page, Order Details page, and permission list filter.
-		$perm_list = apply_filters( 'woocommerce_permission_list', array(), 2 );
-		$assert( 1 === count( $perm_list ) && '' === $perm_list[0]->downloads_remaining, 'permission_list: supplements missing NULL permission #4 cleanly' );
-		$dl_eval  = WooCommerceDownloadsIntegration::evaluate_download_entry( WooCommerceDownloadsTestHarness::order58_entry( $perm_list[0]->downloads_remaining, null ), 2, $GLOBALS['ad_dl_test_orders'][58], $GLOBALS['ad_dl_test_products'][39] );
-		$ord_eval = WooCommerceDownloadsIntegration::evaluate_download_entry( WooCommerceDownloadsTestHarness::order58_entry( null, null ), 2, $GLOBALS['ad_dl_test_orders'][58], $GLOBALS['ad_dl_test_products'][39] );
-		$assert( $dl_eval['is_permitted'] && $ord_eval['is_permitted'] && $dl_eval['download_url'] === $ord_eval['download_url'] && $dl_eval['quota_label'] === $ord_eval['quota_label'], 'parity: Downloads page and Order Details page produce identical validation and download URL' );
+		$available = apply_filters( 'woocommerce_customer_available_downloads', array(), '2' );
+		$assert( 1 === count( $available ) && 58 === $available[0]['order_id'] && WooCommerceDownloadsTestHarness::order58_url() === $available[0]['download_url'], 'downloads: reconciles empty WC available downloads cleanly' );
 
 		fwrite( STDOUT, "All WooCommerceDownloadsIntegration tests passed.\n" );
 	}

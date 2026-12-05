@@ -24,22 +24,43 @@ defined( 'ABSPATH' ) || exit;
 final class WooCommerceDownloadsIntegration {
 
 	/**
-	 * Register official WooCommerce data store, permission list, and HPOS order-key hooks.
+	 * Register official WooCommerce data store, permission list, customer downloads,
+	 * and HPOS download handler hooks.
+	 *
+	 * Registered unconditionally on plugin boot so alphabetical plugin load order
+	 * (`archondigital-client-portal` before `woocommerce`) never skips hook wiring.
 	 */
 	public function register(): void {
-		if ( ! class_exists( 'WooCommerce' ) ) {
-			return;
-		}
-
-		add_filter( 'woocommerce_customer-download_data_store', array( $this, 'filter_customer_download_data_store' ), 10, 1 );
-		add_filter( 'woocommerce_permission_list', array( $this, 'filter_permission_list' ), 10, 2 );
-		add_filter( 'woocommerce_get_order_id_by_order_key', array( $this, 'resolve_hpos_order_id_by_order_key' ), 10, 2 );
+		add_filter( 'woocommerce_data_stores', array( $this, 'filter_data_stores' ), 20, 1 );
+		add_filter( 'woocommerce_customer-download_data_store', array( $this, 'filter_customer_download_data_store' ), 20, 1 );
+		add_filter( 'woocommerce_permission_list', array( $this, 'filter_permission_list' ), 20, 2 );
+		add_filter( 'woocommerce_customer_available_downloads', array( $this, 'filter_customer_available_downloads' ), 20, 2 );
 		add_filter( 'woocommerce_customer_get_downloadable_products', array( $this, 'normalize_downloadable_items' ), 20, 1 );
 		add_filter( 'woocommerce_get_item_downloads', array( $this, 'normalize_order_item_downloads' ), 20, 3 );
+		add_filter( 'woocommerce_get_order_id_by_order_key', array( $this, 'resolve_hpos_order_id_by_order_key' ), 10, 2 );
+		add_action( 'init', array( $this, 'prepare_hpos_download_request' ), 9 );
 	}
 
 	/**
-	 * Swap the default WC customer-download data store with the NULL-safe subclass.
+	 * Register `CustomerDownloadDataStore` inside `woocommerce_data_stores` registry.
+	 *
+	 * @param mixed $stores Registered WooCommerce data stores map.
+	 * @return mixed
+	 */
+	public function filter_data_stores( $stores ) {
+		if ( ! is_array( $stores ) || ! class_exists( 'WC_Customer_Download_Data_Store' ) ) {
+			return $stores;
+		}
+
+		if ( ! isset( $stores['customer-download'] ) || 'WC_Customer_Download_Data_Store' === $stores['customer-download'] ) {
+			$stores['customer-download'] = CustomerDownloadDataStore::class;
+		}
+
+		return $stores;
+	}
+
+	/**
+	 * Swap the default WC customer-download data store with the NULL-safe & HPOS-safe subclass.
 	 *
 	 * @param mixed $store Current data store class name or object.
 	 * @return mixed
@@ -53,60 +74,55 @@ final class WooCommerceDownloadsIntegration {
 	}
 
 	/**
-	 * Ensure `wc_get_customer_download_permissions()` includes valid customer rows
-	 * whose `downloads_remaining` column is SQL `NULL` (unlimited), normalized in memory.
+	 * Ensure `wc_get_customer_download_permissions()` includes active customer rows
+	 * whose `downloads_remaining` column is SQL `NULL` (unlimited), normalized in memory,
+	 * without triggering MySQL 8 `NO_ZERO_DATE` errors.
 	 *
-	 * Defense-in-depth alongside `CustomerDownloadDataStore::get_downloads_for_customer()`
-	 * in case another extension alters or bypasses the data store query.
-	 *
-	 * @param array<int, object> $permissions Existing permissions list.
-	 * @param int                $customer_id Authenticated customer ID.
+	 * @param mixed $permissions Existing permissions list.
+	 * @param mixed $customer_id Authenticated customer ID.
 	 * @return array<int, object>
 	 */
-	public function filter_permission_list( array $permissions, int $customer_id ): array {
+	public function filter_permission_list( $permissions, $customer_id = 0 ): array {
+		$list      = is_array( $permissions ) ? $permissions : array();
 		$known_ids = array();
 
-		foreach ( $permissions as $perm ) {
+		foreach ( $list as $perm ) {
 			if ( ! is_object( $perm ) ) {
 				continue;
 			}
-			if ( property_exists( $perm, 'downloads_remaining' ) && null === $perm->downloads_remaining ) {
-				$perm->downloads_remaining = '';
-			}
+			CustomerDownloadDataStore::normalize_permission_row( $perm );
 			if ( property_exists( $perm, 'permission_id' ) ) {
 				$known_ids[ absint( $perm->permission_id ) ] = true;
 			}
 		}
 
 		global $wpdb;
-		$customer_id = absint( $customer_id );
-		if ( $customer_id <= 0 || ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
-			return $permissions;
+		$uid = absint( $customer_id );
+		if ( $uid <= 0 || ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return $list;
 		}
 
 		$table = $wpdb->prefix . 'woocommerce_downloadable_product_permissions';
-		$today = gmdate( 'Y-m-d', function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-only supplement for valid SQL NULL unlimited rows omitted by WC core SQL comparison.
-		$null_rows = $wpdb->get_results(
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-only supplement avoiding MySQL 8 NO_ZERO_DATE and SQL NULL exclusion.
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT *
 				FROM {$table} AS permissions
 				WHERE permissions.user_id = %d
 					AND permissions.order_id > 0
-					AND permissions.downloads_remaining IS NULL
-					AND ( permissions.access_expires IS NULL OR permissions.access_expires >= %s OR permissions.access_expires = '0000-00-00 00:00:00' )
 				ORDER BY permissions.order_id ASC, permissions.product_id ASC, permissions.permission_id ASC",
-				$customer_id,
-				$today
+				$uid
 			)
 		);
 
-		if ( ! is_array( $null_rows ) || empty( $null_rows ) ) {
-			return $permissions;
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
+			return $list;
 		}
 
-		foreach ( $null_rows as $row ) {
+		$now = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
+
+		foreach ( $rows as $row ) {
 			if ( ! is_object( $row ) ) {
 				continue;
 			}
@@ -116,17 +132,176 @@ final class WooCommerceDownloadsIntegration {
 				continue;
 			}
 
-			if ( property_exists( $row, 'downloads_remaining' ) && null === $row->downloads_remaining ) {
-				$row->downloads_remaining = '';
+			if ( ! CustomerDownloadDataStore::is_permission_row_active( $row, $now ) ) {
+				continue;
 			}
+
+			CustomerDownloadDataStore::normalize_permission_row( $row );
 
 			if ( $perm_id > 0 ) {
 				$known_ids[ $perm_id ] = true;
 			}
-			$permissions[] = $row;
+			$list[] = $row;
 		}
 
-		return $permissions;
+		return $list;
+	}
+
+	/**
+	 * Reconcile `wc_get_customer_available_downloads()` directly against WooCommerce
+	 * HPOS orders, products, and `wp_woocommerce_downloadable_product_permissions`.
+	 *
+	 * @param mixed $downloads   Available downloads computed by WC core.
+	 * @param mixed $customer_id Authenticated customer ID.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function filter_customer_available_downloads( $downloads, $customer_id = 0 ): array {
+		$existing = is_array( $downloads ) ? $downloads : array();
+		$uid      = absint( $customer_id );
+
+		if ( $uid <= 0 && function_exists( 'get_current_user_id' ) ) {
+			$uid = absint( get_current_user_id() );
+		}
+
+		return self::get_verified_customer_downloads( $uid, $existing );
+	}
+
+	/**
+	 * Before `WC_Download_Handler::download_product()` runs on `init` priority 10,
+	 * handle two verified HPOS/encoding edge cases without bypassing any WC validation:
+	 * 1) If `uid` is present and `wc_get_order_id_by_order_key( $order_key )` fails under HPOS
+	 *    (`shop_order_placehold`), verify `uid` against the HPOS order's billing email hash via
+	 *    `hash_equals()`, confirm active permission + permitted order + product file, and populate
+	 *    `$_GET['email']` for `WC_Download_Handler` to execute its full native validation & delivery.
+	 * 2) If `email` was double-URL-encoded (`%2540` -> `%40`), decode once cleanly when valid.
+	 */
+	public function prepare_hpos_download_request(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Official WooCommerce download bearer token request validated strictly below.
+		if ( ! isset( $_GET['download_file'], $_GET['order'], $_GET['key'] ) ) {
+			return;
+		}
+
+		if ( ! isset( $_GET['uid'] ) && ! isset( $_GET['email'] ) ) {
+			return;
+		}
+
+		if ( isset( $_GET['email'] ) && ! isset( $_GET['uid'] ) ) {
+			$raw_email = trim( (string) wp_unslash( (string) $_GET['email'] ) );
+			if ( '' !== $raw_email && false !== strpos( $raw_email, '%' ) ) {
+				$decoded = trim( rawurldecode( $raw_email ) );
+				if ( '' !== $decoded && function_exists( 'is_email' ) && is_email( sanitize_email( $decoded ) ) ) {
+					$clean_email       = sanitize_email( $decoded );
+					$_GET['email']     = $clean_email;
+					$_REQUEST['email'] = $clean_email;
+				}
+			}
+			return;
+		}
+
+		if ( ! isset( $_GET['uid'] ) ) {
+			return;
+		}
+
+		$product_id  = absint( wp_unslash( (string) $_GET['download_file'] ) );
+		$order_key   = trim( sanitize_text_field( wp_unslash( (string) $_GET['order'] ) ) );
+		$download_id = trim( sanitize_text_field( wp_unslash( (string) $_GET['key'] ) ) );
+		$raw_uid     = trim( sanitize_text_field( wp_unslash( (string) $_GET['uid'] ) ) );
+
+		if ( $product_id <= 0 || '' === $order_key || '' === $download_id || '' === $raw_uid ) {
+			return;
+		}
+
+		if ( ! function_exists( 'wc_get_order' ) || ! function_exists( 'wc_get_product' ) ) {
+			return;
+		}
+
+		// If core `wc_get_order_id_by_order_key()` already resolves a valid matching order, let WC proceed directly.
+		$core_order_id = function_exists( 'wc_get_order_id_by_order_key' )
+			? absint( wc_get_order_id_by_order_key( $order_key ) )
+			: 0;
+		if ( $core_order_id > 0 && $this->verify_order_matches_key( $core_order_id, $order_key ) ) {
+			return;
+		}
+
+		$resolved_id = $this->resolve_hpos_order_id_by_order_key( 0, $order_key );
+		if ( $resolved_id <= 0 ) {
+			return;
+		}
+
+		$order = wc_get_order( $resolved_id );
+		if ( ! $order instanceof \WC_Order || $order instanceof \WC_Order_Refund ) {
+			return;
+		}
+
+		if ( ! $order->is_download_permitted() ) {
+			return;
+		}
+
+		$billing_email = trim( (string) $order->get_billing_email() );
+		if ( '' === $billing_email ) {
+			return;
+		}
+
+		$expected_hash = function_exists( 'hash' ) ? hash( 'sha256', $billing_email ) : sha1( $billing_email );
+		if ( ! is_string( $expected_hash ) || '' === $expected_hash || ! hash_equals( $expected_hash, $raw_uid ) ) {
+			return;
+		}
+
+		$product = wc_get_product( $product_id );
+		if (
+			! $product instanceof \WC_Product
+			|| ( method_exists( $product, 'exists' ) && ! $product->exists() )
+			|| ( method_exists( $product, 'is_downloadable' ) && ! $product->is_downloadable() )
+			|| ! $product->has_file( $download_id )
+		) {
+			return;
+		}
+
+		$file_obj = $product->get_file( $download_id );
+		if ( is_object( $file_obj ) && method_exists( $file_obj, 'get_enabled' ) && ! $file_obj->get_enabled() ) {
+			return;
+		}
+
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return;
+		}
+
+		$table = $wpdb->prefix . 'woocommerce_downloadable_product_permissions';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verified permission lookup matching billing email & order_key before delegating to WC_Download_Handler.
+		$perm_row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT *
+				FROM {$table}
+				WHERE TRIM(order_key) = %s
+					AND product_id = %d
+					AND TRIM(download_id) = %s
+					AND LOWER(TRIM(user_email)) = LOWER(%s)
+				ORDER BY downloads_remaining DESC, permission_id ASC
+				LIMIT 1",
+				$order_key,
+				$product_id,
+				$download_id,
+				$billing_email
+			)
+		);
+
+		if ( ! is_object( $perm_row ) || ! CustomerDownloadDataStore::is_permission_row_active( $perm_row ) ) {
+			return;
+		}
+
+		$perm_email = property_exists( $perm_row, 'user_email' )
+			? sanitize_email( trim( (string) $perm_row->user_email ) )
+			: sanitize_email( $billing_email );
+
+		if ( '' === $perm_email ) {
+			return;
+		}
+
+		unset( $_GET['uid'], $_REQUEST['uid'] );
+		$_GET['email']     = $perm_email;
+		$_REQUEST['email'] = $perm_email;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 	}
 
 	/**
@@ -137,15 +312,16 @@ final class WooCommerceDownloadsIntegration {
 	private bool $resolving_order_key = false;
 
 	/**
-	 * Ensure `wc_get_order_id_by_order_key()` resolves HPOS orders (`shop_order_placehold`)
-	 * even if a CPT meta lookup or operational data cache misses the key.
+	 * Resolve HPOS order ID (`shop_order_placehold`) for an `order_key` via WC CRUD,
+	 * `wc_order_operational_data`, or `woocommerce_downloadable_product_permissions`,
+	 * strictly verified with `wc_get_order()` and `hash_equals()`.
 	 *
-	 * @param mixed  $order_id  Resolved order ID from WooCommerce core.
-	 * @param string $order_key Order key string.
+	 * @param mixed $order_id  Resolved order ID from WooCommerce core.
+	 * @param mixed $order_key Order key string.
 	 */
-	public function resolve_hpos_order_id_by_order_key( $order_id, string $order_key ): int {
+	public function resolve_hpos_order_id_by_order_key( $order_id, $order_key = '' ): int {
 		$resolved_id = absint( $order_id );
-		$clean_key   = trim( $order_key );
+		$clean_key   = trim( (string) $order_key );
 
 		if ( '' === $clean_key || $this->resolving_order_key ) {
 			return $resolved_id;
@@ -184,7 +360,7 @@ final class WooCommerceDownloadsIntegration {
 					$op_order_id = absint(
 						$wpdb->get_var(
 							$wpdb->prepare(
-								"SELECT order_id FROM {$op_table} WHERE order_key = %s LIMIT 1",
+								"SELECT order_id FROM {$op_table} WHERE TRIM(order_key) = %s LIMIT 1",
 								$clean_key
 							)
 						)
@@ -202,7 +378,7 @@ final class WooCommerceDownloadsIntegration {
 					$perm_order_id = absint(
 						$wpdb->get_var(
 							$wpdb->prepare(
-								"SELECT order_id FROM {$perm_table} WHERE order_key = %s AND order_id > 0 ORDER BY permission_id DESC LIMIT 1",
+								"SELECT order_id FROM {$perm_table} WHERE TRIM(order_key) = %s AND order_id > 0 ORDER BY permission_id DESC LIMIT 1",
 								$clean_key
 							)
 						)
@@ -246,10 +422,14 @@ final class WooCommerceDownloadsIntegration {
 	/**
 	 * Normalize `downloads_remaining` on WooCommerce `woocommerce_customer_get_downloadable_products`.
 	 *
-	 * @param array<int, mixed> $downloads Available customer downloads array.
+	 * @param mixed $downloads Available customer downloads array.
 	 * @return array<int, mixed>
 	 */
-	public function normalize_downloadable_items( array $downloads ): array {
+	public function normalize_downloadable_items( $downloads ): array {
+		if ( ! is_array( $downloads ) ) {
+			return array();
+		}
+
 		foreach ( $downloads as $index => $item ) {
 			if ( is_array( $item ) && array_key_exists( 'downloads_remaining', $item ) && null === $item['downloads_remaining'] ) {
 				$downloads[ $index ]['downloads_remaining'] = '';
@@ -262,12 +442,16 @@ final class WooCommerceDownloadsIntegration {
 	/**
 	 * Normalize `downloads_remaining` on WooCommerce `woocommerce_get_item_downloads`.
 	 *
-	 * @param array<string, mixed> $files Order item downloadable files.
-	 * @param mixed                $item  Order item instance.
-	 * @param mixed                $order Order instance.
-	 * @return array<string, mixed>
+	 * @param mixed $files Order item downloadable files.
+	 * @param mixed $item  Order item instance.
+	 * @param mixed $order Order instance.
+	 * @return array<string|int, mixed>
 	 */
-	public function normalize_order_item_downloads( array $files, $item = null, $order = null ): array {
+	public function normalize_order_item_downloads( $files, $item = null, $order = null ): array {
+		if ( ! is_array( $files ) ) {
+			return array();
+		}
+
 		foreach ( $files as $key => $file ) {
 			if ( is_array( $file ) && array_key_exists( 'downloads_remaining', $file ) && null === $file['downloads_remaining'] ) {
 				$files[ $key ]['downloads_remaining'] = '';
@@ -275,6 +459,273 @@ final class WooCommerceDownloadsIntegration {
 		}
 
 		return $files;
+	}
+
+	/**
+	 * Return all verified WooCommerce downloadable items for `$customer_id`,
+	 * reconciling `existing_downloads` with active rows in `wp_woocommerce_downloadable_product_permissions`
+	 * strictly validated through `wc_get_order()`, `wc_get_product()`, ownership, quota, and expiry rules.
+	 *
+	 * @param int                   $customer_id        Authenticated WordPress customer ID.
+	 * @param array<int, mixed>     $existing_downloads Existing array from `wc_get_customer_available_downloads()`.
+	 * @param int|null              $now_ts             Optional timestamp override for deterministic tests.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function get_verified_customer_downloads(
+		int $customer_id,
+		array $existing_downloads = array(),
+		?int $now_ts = null
+	): array {
+		$resolved = array();
+		$seen     = array();
+
+		foreach ( $existing_downloads as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			if ( array_key_exists( 'downloads_remaining', $entry ) && null === $entry['downloads_remaining'] ) {
+				$entry['downloads_remaining'] = '';
+			}
+
+			$oid = isset( $entry['order_id'] ) ? absint( $entry['order_id'] ) : 0;
+			$pid = isset( $entry['product_id'] ) ? absint( $entry['product_id'] ) : 0;
+			$did = isset( $entry['download_id'] ) ? trim( (string) $entry['download_id'] ) : '';
+			if ( $oid > 0 && $pid > 0 && '' !== $did ) {
+				$seen[ $oid . '|' . $pid . '|' . $did ] = true;
+			}
+
+			$resolved[] = $entry;
+		}
+
+		global $wpdb;
+		if ( $customer_id <= 0 || ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return $resolved;
+		}
+
+		$user_email = '';
+		if ( function_exists( 'get_userdata' ) ) {
+			$user_obj = get_userdata( $customer_id );
+			if ( is_object( $user_obj ) && isset( $user_obj->user_email ) ) {
+				$user_email = trim( sanitize_email( (string) $user_obj->user_email ) );
+			}
+		}
+
+		$table = $wpdb->prefix . 'woocommerce_downloadable_product_permissions';
+
+		if ( '' !== $user_email ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verified ownership & order permission check enforced via wc_get_order() below.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT *
+					FROM {$table}
+					WHERE order_id > 0
+						AND ( user_id = %d OR LOWER(TRIM(user_email)) = LOWER(%s) )
+					ORDER BY order_id ASC, product_id ASC, permission_id ASC",
+					$customer_id,
+					$user_email
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT *
+					FROM {$table}
+					WHERE order_id > 0
+						AND user_id = %d
+					ORDER BY order_id ASC, product_id ASC, permission_id ASC",
+					$customer_id
+				)
+			);
+		}
+
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
+			return $resolved;
+		}
+
+		$now          = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
+		$order_cache  = array();
+		$order_dl_map = array();
+		$prod_cache   = array();
+
+		foreach ( $rows as $row ) {
+			if ( ! CustomerDownloadDataStore::is_permission_row_active( $row, $now ) ) {
+				continue;
+			}
+
+			$order_id    = absint( $row->order_id );
+			$product_id  = property_exists( $row, 'product_id' ) ? absint( $row->product_id ) : 0;
+			$download_id = property_exists( $row, 'download_id' ) ? trim( (string) $row->download_id ) : '';
+
+			if ( $order_id <= 0 || $product_id <= 0 || '' === $download_id ) {
+				continue;
+			}
+
+			$seen_key = $order_id . '|' . $product_id . '|' . $download_id;
+			if ( isset( $seen[ $seen_key ] ) ) {
+				continue;
+			}
+
+			if ( ! array_key_exists( $order_id, $order_cache ) ) {
+				$fetched                  = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+				$order_cache[ $order_id ] = ( $fetched instanceof \WC_Order && ! ( $fetched instanceof \WC_Order_Refund ) ) ? $fetched : null;
+			}
+
+			$order = $order_cache[ $order_id ];
+			if ( ! $order instanceof \WC_Order ) {
+				continue;
+			}
+
+			// Enforce strict customer ownership and WooCommerce order download permission.
+			if ( (int) $order->get_customer_id() !== $customer_id || ! $order->is_download_permitted() ) {
+				continue;
+			}
+
+			if ( self::is_product_fully_refunded_in_order( $order, $product_id ) ) {
+				continue;
+			}
+
+			if ( ! array_key_exists( $product_id, $prod_cache ) ) {
+				$fetched_prod              = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
+				$prod_cache[ $product_id ] = $fetched_prod instanceof \WC_Product ? $fetched_prod : null;
+			}
+
+			$product = $prod_cache[ $product_id ];
+			if (
+				! $product instanceof \WC_Product
+				|| ( method_exists( $product, 'exists' ) && ! $product->exists() )
+				|| ( method_exists( $product, 'is_downloadable' ) && ! $product->is_downloadable() )
+				|| ! $product->has_file( $download_id )
+			) {
+				continue;
+			}
+
+			$download_file = $product->get_file( $download_id );
+			if ( ! is_object( $download_file ) || ( method_exists( $download_file, 'get_enabled' ) && ! $download_file->get_enabled() ) ) {
+				continue;
+			}
+
+			// Prefer official download_url generated by `$order->get_downloadable_items()` for exact parity.
+			if ( ! array_key_exists( $order_id, $order_dl_map ) ) {
+				$map = array();
+				if ( method_exists( $order, 'get_downloadable_items' ) ) {
+					foreach ( (array) $order->get_downloadable_items() as $item_dl ) {
+						if ( ! is_array( $item_dl ) ) {
+							continue;
+						}
+						$i_pid = isset( $item_dl['product_id'] ) ? absint( $item_dl['product_id'] ) : 0;
+						$i_did = isset( $item_dl['download_id'] ) ? trim( (string) $item_dl['download_id'] ) : '';
+						if ( $i_pid > 0 && '' !== $i_did && ! empty( $item_dl['download_url'] ) ) {
+							$map[ $i_pid . '|' . $i_did ] = (string) $item_dl['download_url'];
+						}
+					}
+				}
+				$order_dl_map[ $order_id ] = $map;
+			}
+
+			$order_key = property_exists( $row, 'order_key' ) && '' !== trim( (string) $row->order_key )
+				? trim( (string) $row->order_key )
+				: (string) $order->get_order_key();
+
+			$perm_email = property_exists( $row, 'user_email' ) && '' !== trim( (string) $row->user_email )
+				? sanitize_email( trim( (string) $row->user_email ) )
+				: sanitize_email( (string) $order->get_billing_email() );
+
+			$official_url = $order_dl_map[ $order_id ][ $product_id . '|' . $download_id ] ?? '';
+			if ( '' === $official_url && '' !== $order_key && '' !== $perm_email ) {
+				$base_url     = function_exists( 'home_url' ) ? home_url( '/' ) : '/';
+				$official_url = add_query_arg(
+					array(
+						'download_file' => $product->get_id(),
+						'order'         => $order_key,
+						'email'         => $perm_email,
+						'key'           => $download_id,
+					),
+					$base_url
+				);
+			}
+
+			if ( '' === $official_url ) {
+				continue;
+			}
+
+			CustomerDownloadDataStore::normalize_permission_row( $row );
+
+			$raw_file_name = method_exists( $download_file, 'get_name' )
+				? (string) $download_file->get_name()
+				: ( isset( $download_file['name'] ) ? (string) $download_file['name'] : '' );
+			$raw_file_path = method_exists( $download_file, 'get_file' )
+				? (string) $download_file->get_file()
+				: ( isset( $download_file['file'] ) ? (string) $download_file['file'] : '' );
+
+			$download_name = function_exists( 'apply_filters' )
+				? (string) apply_filters( 'woocommerce_downloadable_product_name', $raw_file_name, $product, $download_id, 0 )
+				: $raw_file_name;
+
+			$seen[ $seen_key ] = true;
+			$resolved[]        = array(
+				'download_url'        => $official_url,
+				'product_id'          => $product->get_id(),
+				'product_name'        => $product->get_name(),
+				'product_url'         => $product->is_visible() ? $product->get_permalink() : '',
+				'download_id'         => $download_id,
+				'download_name'       => $download_name,
+				'order_id'            => $order->get_id(),
+				'order_key'           => $order_key,
+				'downloads_remaining' => property_exists( $row, 'downloads_remaining' ) ? (string) $row->downloads_remaining : '',
+				'access_expires'      => property_exists( $row, 'access_expires' ) ? $row->access_expires : null,
+				'file'                => array(
+					'name' => $raw_file_name,
+					'file' => $raw_file_path,
+				),
+			);
+		}
+
+		return $resolved;
+	}
+
+	/**
+	 * Determine whether all order items matching `$product_id` have been completely refunded.
+	 *
+	 * @param \WC_Order $order      Order object.
+	 * @param int       $product_id Product or variation ID.
+	 */
+	private static function is_product_fully_refunded_in_order( \WC_Order $order, int $product_id ): bool {
+		if ( ! method_exists( $order, 'get_items' ) ) {
+			return false;
+		}
+
+		$items = $order->get_items();
+		if ( empty( $items ) ) {
+			return false;
+		}
+
+		$found_matching = false;
+		$has_unrefunded = false;
+
+		foreach ( $items as $item ) {
+			if ( ! is_object( $item ) ) {
+				continue;
+			}
+			$item_pid = method_exists( $item, 'get_product_id' ) ? (int) $item->get_product_id() : 0;
+			$item_vid = method_exists( $item, 'get_variation_id' ) ? (int) $item->get_variation_id() : 0;
+			if ( $product_id !== $item_pid && $product_id !== $item_vid ) {
+				continue;
+			}
+
+			$found_matching = true;
+			$qty            = method_exists( $item, 'get_quantity' ) ? (int) $item->get_quantity() : 1;
+			$refunded       = method_exists( $order, 'get_qty_refunded_for_item' ) && method_exists( $item, 'get_id' )
+				? abs( (int) $order->get_qty_refunded_for_item( $item->get_id() ) )
+				: 0;
+
+			if ( $qty > $refunded ) {
+				$has_unrefunded = true;
+				break;
+			}
+		}
+
+		return $found_matching && ! $has_unrefunded;
 	}
 
 	/**
@@ -369,10 +820,10 @@ final class WooCommerceDownloadsIntegration {
 		$remaining_num = $is_unlimited ? null : max( 0, (int) $remaining_norm );
 		$is_exhausted  = ( ! $is_unlimited && null !== $remaining_num && $remaining_num <= 0 );
 
-		$now          = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
-		$raw_expires  = $download['access_expires'] ?? null;
-		$expires_ts   = self::parse_expiry_timestamp( $raw_expires );
-		$is_expired   = false;
+		$now         = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
+		$raw_expires = $download['access_expires'] ?? null;
+		$expires_ts  = CustomerDownloadDataStore::parse_expiry_timestamp( $raw_expires );
+		$is_expired  = false;
 		if ( false !== $expires_ts ) {
 			$is_date_only = ( '00:00:00' === gmdate( 'H:i:s', $expires_ts ) );
 			$cutoff_ts    = $is_date_only ? strtotime( 'midnight', $now ) : $now;
@@ -470,34 +921,5 @@ final class WooCommerceDownloadsIntegration {
 			'expiry_label'    => $expiry_label,
 			'download_url'    => $is_permitted ? $download_url : '',
 		);
-	}
-
-	/**
-	 * Parse WooCommerce `access_expires` value (null, empty string, DateTimeInterface, timestamp, or date string).
-	 *
-	 * @param mixed $raw_expires Raw expiration value.
-	 * @return int|false
-	 */
-	private static function parse_expiry_timestamp( $raw_expires ) {
-		if ( null === $raw_expires || '' === $raw_expires ) {
-			return false;
-		}
-
-		if ( $raw_expires instanceof \DateTimeInterface ) {
-			return $raw_expires->getTimestamp();
-		}
-
-		if ( is_int( $raw_expires ) || ( is_string( $raw_expires ) && ctype_digit( trim( $raw_expires ) ) ) ) {
-			$ts = (int) $raw_expires;
-			return $ts > 0 ? $ts : false;
-		}
-
-		$trimmed = trim( (string) $raw_expires );
-		if ( '' === $trimmed || '0000-00-00' === substr( $trimmed, 0, 10 ) ) {
-			return false;
-		}
-
-		$parsed = strtotime( $trimmed );
-		return false !== $parsed ? (int) $parsed : false;
 	}
 }

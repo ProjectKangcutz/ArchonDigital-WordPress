@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace ArchonDigital\ClientPortal\Api;
 
+use ArchonDigital\ClientPortal\Integration\WooCommerceDownloadsIntegration;
 use ArchonDigital\ClientPortal\Repositories\BriefRepository;
 use ArchonDigital\ClientPortal\Repositories\MessageRepository;
 use ArchonDigital\ClientPortal\Repositories\NotificationRepository;
@@ -161,7 +162,8 @@ final class PortalRestController {
 
 		$orders_count    = function_exists( 'wc_get_customer_order_count' ) ? (int) wc_get_customer_order_count( $user_id ) : 0;
 		$downloads       = function_exists( 'wc_get_customer_available_downloads' ) ? wc_get_customer_available_downloads( $user_id ) : array();
-		$downloads_count = is_array( $downloads ) ? count( $downloads ) : 0;
+		$downloads       = WooCommerceDownloadsIntegration::get_verified_customer_downloads( $user_id, is_array( $downloads ) ? $downloads : array() );
+		$downloads_count = count( $downloads );
 
 		return new \WP_REST_Response(
 			array(
