@@ -17,13 +17,79 @@ namespace {
 		define( 'ABSPATH', dirname( __DIR__, 2 ) . '/' );
 	}
 
-	$GLOBALS['ad_test_options']       = $GLOBALS['ad_test_options'] ?? array();
-	$GLOBALS['ad_test_gateways']      = $GLOBALS['ad_test_gateways'] ?? array();
-	$GLOBALS['ad_test_logs']          = $GLOBALS['ad_test_logs'] ?? array();
-	$GLOBALS['ad_test_orders']        = $GLOBALS['ad_test_orders'] ?? array();
-	$GLOBALS['ad_test_transients']    = $GLOBALS['ad_test_transients'] ?? array();
-	$GLOBALS['ad_test_http_queue']    = $GLOBALS['ad_test_http_queue'] ?? array();
-	$GLOBALS['ad_test_http_requests'] = $GLOBALS['ad_test_http_requests'] ?? array();
+	$GLOBALS['ad_test_options']           = $GLOBALS['ad_test_options'] ?? array();
+	$GLOBALS['ad_test_gateways']          = $GLOBALS['ad_test_gateways'] ?? array();
+	$GLOBALS['ad_test_logs']              = $GLOBALS['ad_test_logs'] ?? array();
+	$GLOBALS['ad_test_orders']            = $GLOBALS['ad_test_orders'] ?? array();
+	$GLOBALS['ad_test_transients']        = $GLOBALS['ad_test_transients'] ?? array();
+	$GLOBALS['ad_test_db_options']        = $GLOBALS['ad_test_db_options'] ?? array();
+	$GLOBALS['ad_test_http_queue']        = $GLOBALS['ad_test_http_queue'] ?? array();
+	$GLOBALS['ad_test_http_requests']     = $GLOBALS['ad_test_http_requests'] ?? array();
+	$GLOBALS['ad_test_current_user_id']   = $GLOBALS['ad_test_current_user_id'] ?? 0;
+	$GLOBALS['ad_test_current_user_caps'] = $GLOBALS['ad_test_current_user_caps'] ?? array();
+
+	if ( ! isset( $GLOBALS['wpdb'] ) || ! is_object( $GLOBALS['wpdb'] ) ) {
+		$GLOBALS['wpdb'] = new class() {
+			public string $options   = 'wp_options';
+			public int $rows_affected = 0;
+
+			public function prepare( string $query, ...$args ): array {
+				return array(
+					'query' => $query,
+					'args'  => $args,
+				);
+			}
+
+			public function query( $prepared ): int|bool {
+				$this->rows_affected = 0;
+				if ( ! is_array( $prepared ) ) {
+					return false;
+				}
+				$sql  = (string) ( $prepared['query'] ?? '' );
+				$args = $prepared['args'] ?? array();
+
+				if ( false !== strpos( $sql, 'INSERT IGNORE INTO' ) && count( $args ) >= 2 ) {
+					$name  = (string) $args[0];
+					$value = (string) $args[1];
+					if ( ! array_key_exists( $name, $GLOBALS['ad_test_db_options'] ) ) {
+						$GLOBALS['ad_test_db_options'][ $name ] = $value;
+						$this->rows_affected                    = 1;
+						return 1;
+					}
+					return 0;
+				}
+
+				if ( false !== strpos( $sql, 'UPDATE' ) && false !== strpos( $sql, 'SUBSTRING_INDEX' ) && count( $args ) >= 3 ) {
+					$new_val = (string) $args[0];
+					$name    = (string) $args[1];
+					$now     = (int) $args[2];
+					if ( array_key_exists( $name, $GLOBALS['ad_test_db_options'] ) ) {
+						$parts      = explode( ':', (string) $GLOBALS['ad_test_db_options'][ $name ], 2 );
+						$expires_at = isset( $parts[0] ) ? (int) $parts[0] : 0;
+						if ( $expires_at < $now ) {
+							$GLOBALS['ad_test_db_options'][ $name ] = $new_val;
+							$this->rows_affected                    = 1;
+							return 1;
+						}
+					}
+					return 0;
+				}
+
+				if ( false !== strpos( $sql, 'DELETE FROM' ) && count( $args ) >= 2 ) {
+					$name  = (string) $args[0];
+					$token = (string) $args[1];
+					if ( isset( $GLOBALS['ad_test_db_options'][ $name ] ) && $GLOBALS['ad_test_db_options'][ $name ] === $token ) {
+						unset( $GLOBALS['ad_test_db_options'][ $name ] );
+						$this->rows_affected = 1;
+						return 1;
+					}
+					return 0;
+				}
+
+				return false;
+			}
+		};
+	}
 
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		class WooCommerce {}
@@ -102,6 +168,8 @@ namespace {
 			private string $currency;
 			private float $total;
 			private string $status                 = 'pending';
+			private string $order_key              = '';
+			private int $customer_id               = 0;
 			private array $meta                    = array();
 			private array $notes                   = array();
 			public int $payment_complete_calls     = 0;
@@ -118,7 +186,24 @@ namespace {
 				$this->payment_method = $payment_method;
 				$this->currency       = $currency;
 				$this->total          = $total;
+				$this->order_key      = 'wc_order_test_' . $id;
 				$this->meta           = $meta;
+			}
+
+			public function get_order_key(): string {
+				return $this->order_key;
+			}
+
+			public function set_order_key( string $key ): void {
+				$this->order_key = $key;
+			}
+
+			public function get_customer_id(): int {
+				return $this->customer_id;
+			}
+
+			public function set_customer_id( int $customer_id ): void {
+				$this->customer_id = $customer_id;
 			}
 
 			public function get_id(): int {
@@ -451,6 +536,24 @@ namespace {
 		}
 	}
 
+	if ( ! function_exists( 'wp_unslash' ) ) {
+		function wp_unslash( $value ) {
+			return $value;
+		}
+	}
+
+	if ( ! function_exists( 'get_current_user_id' ) ) {
+		function get_current_user_id(): int {
+			return (int) ( $GLOBALS['ad_test_current_user_id'] ?? 0 );
+		}
+	}
+
+	if ( ! function_exists( 'current_user_can' ) ) {
+		function current_user_can( string $capability, ...$args ): bool {
+			return ! empty( $GLOBALS['ad_test_current_user_caps'][ $capability ] );
+		}
+	}
+
 	if ( ! function_exists( 'wc_get_orders' ) ) {
 		function wc_get_orders( array $args = array() ): array {
 			return array();
@@ -541,14 +644,17 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		 * @param array<string, mixed> $overrides Optional gateway settings overrides.
 		 */
 		public static function boot_gateway( array $overrides = array() ): MidtransGateway {
-			$GLOBALS['ad_test_options']       = array();
-			$GLOBALS['ad_test_logs']          = array();
-			$GLOBALS['ad_test_orders']        = array();
-			$GLOBALS['ad_test_transients']    = array();
-			$GLOBALS['ad_test_http_queue']    = array();
-			$GLOBALS['ad_test_http_requests'] = array();
-			$GLOBALS['ad_test_rest_base_url'] = 'https://example.test/wp-json/';
-			$GLOBALS['ad_test_site_url']      = 'https://example.test';
+			$GLOBALS['ad_test_options']           = array();
+			$GLOBALS['ad_test_logs']              = array();
+			$GLOBALS['ad_test_orders']            = array();
+			$GLOBALS['ad_test_transients']        = array();
+			$GLOBALS['ad_test_db_options']        = array();
+			$GLOBALS['ad_test_http_queue']        = array();
+			$GLOBALS['ad_test_http_requests']     = array();
+			$GLOBALS['ad_test_current_user_id']   = 0;
+			$GLOBALS['ad_test_current_user_caps'] = array();
+			$GLOBALS['ad_test_rest_base_url']     = 'https://example.test/wp-json/';
+			$GLOBALS['ad_test_site_url']          = 'https://example.test';
 
 			$temp_gateway = new MidtransGateway();
 
@@ -1380,7 +1486,104 @@ namespace ArchonDigital\Payments\Tests\Unit {
 				MidtransWebhookIntegrationHarness::queue_status_api_json( 200, array( 'status_code' => '200' ) );
 				$prod_client->refund_transaction( 'AD-56-as2k5b', array( 'refund_key' => 'rk-1', 'amount' => 150000 ) );
 				$refund_headers = end( $GLOBALS['ad_test_http_requests'] )['args']['headers'] ?? array();
-				$this->assertArrayNotHasKey( 'X-Override-Notification', $refund_headers );
+				$assert_no_override = ! array_key_exists( 'X-Override-Notification', $refund_headers );
+				$this->assertTrue( $assert_no_override );
+			}
+
+			public function test_atomic_order_lock_blocks_concurrency_reclaims_expired_and_releases_cleanly(): void {
+				MidtransWebhookIntegrationHarness::boot_gateway();
+				$order    = MidtransWebhookIntegrationHarness::seed_order( 70, 'AD-70-lock01', 150000.0, 'IDR' );
+				$sig      = hash( 'sha512', 'AD-70-lock01200150000.00' . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
+				$raw_json = (string) json_encode(
+					array(
+						'order_id'           => 'AD-70-lock01',
+						'status_code'        => '200',
+						'gross_amount'       => '150000.00',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+						'transaction_id'     => 'txn-lock-70',
+						'currency'           => 'IDR',
+						'signature_key'      => $sig,
+					)
+				);
+
+				// 1) Active lock in $wpdb->options returns 409 Retry-After: 2 for webhook and concurrent_lock_active for reconcile.
+				$GLOBALS['ad_test_db_options']['_ad_midtrans_lock_70'] = ( time() + 15 ) . ':worker-other-token';
+				$http_before = count( $GLOBALS['ad_test_http_requests'] );
+				$res_locked  = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 409, $res_locked->get_status() );
+				$this->assertSame( '2', $res_locked->get_headers()['Retry-After'] ?? '' );
+				$this->assertCount( $http_before, $GLOBALS['ad_test_http_requests'] );
+
+				$handler       = new MidtransWebhookHandler();
+				$rec_locked    = $handler->reconcile_order( 70 );
+				$this->assertFalse( $rec_locked['ok'] );
+				$this->assertSame( 'concurrent_lock_active', $rec_locked['status'] );
+
+				// 2) Failed Get Status API releases lock cleanly so retry can proceed.
+				$GLOBALS['ad_test_db_options'] = array();
+				MidtransWebhookIntegrationHarness::queue_status_api_json( 500, array( 'status_message' => 'Temp error' ) );
+				$res_fail = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 502, $res_fail->get_status() );
+				$this->assertArrayNotHasKey( '_ad_midtrans_lock_70', $GLOBALS['ad_test_db_options'] );
+
+				// 3) Expired lock is atomically reclaimed and processed cleanly.
+				$GLOBALS['ad_test_db_options']['_ad_midtrans_lock_70'] = ( time() - 5 ) . ':stale-token';
+				MidtransWebhookIntegrationHarness::queue_status_api_json(
+					200,
+					array(
+						'order_id'           => 'AD-70-lock01',
+						'gross_amount'       => '150000.00',
+						'currency'           => 'IDR',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+					)
+				);
+				$res_reclaimed = MidtransWebhookIntegrationHarness::dispatch_raw_json( $raw_json );
+				$this->assertSame( 200, $res_reclaimed->get_status() );
+				$this->assertSame( 1, $order->payment_complete_calls );
+				$this->assertArrayNotHasKey( '_ad_midtrans_lock_70', $GLOBALS['ad_test_db_options'] );
+
+				// 4) Already-paid order with a new transaction_id short-circuits cleanly without Get Status API call.
+				$sig_alt  = hash( 'sha512', 'AD-70-lock01200150000.00' . MidtransWebhookIntegrationHarness::DUMMY_SANDBOX_SIG_SECRET );
+				$alt_json = (string) json_encode(
+					array(
+						'order_id'           => 'AD-70-lock01',
+						'status_code'        => '200',
+						'gross_amount'       => '150000.00',
+						'transaction_status' => 'settlement',
+						'fraud_status'       => 'accept',
+						'transaction_id'     => 'txn-lock-70-alt',
+						'currency'           => 'IDR',
+						'signature_key'      => $sig_alt,
+					)
+				);
+				$http_before_paid = count( $GLOBALS['ad_test_http_requests'] );
+				$res_already_paid = MidtransWebhookIntegrationHarness::dispatch_raw_json( $alt_json );
+				$this->assertSame( 200, $res_already_paid->get_status() );
+				$this->assertSame( 'already_paid', $res_already_paid->get_data()['status'] ?? '' );
+				$this->assertCount( $http_before_paid, $GLOBALS['ad_test_http_requests'] );
+			}
+
+			public function test_receipt_authorization_enforces_order_key_payment_state_and_customer_ownership(): void {
+				$gateway = MidtransWebhookIntegrationHarness::boot_gateway();
+				$order   = MidtransWebhookIntegrationHarness::seed_order( 75, 'AD-75-rcpt01', 150000.0, 'IDR' );
+				$order->set_order_key( 'wc_order_secret_75' );
+				$order->set_customer_id( 42 );
+
+				$this->assertTrue( $gateway->can_access_receipt_order( $order, 'wc_order_secret_75', 42 ) );
+				$this->assertFalse( $gateway->can_access_receipt_order( $order, 'wc_order_wrong', 42 ) );
+				$this->assertFalse( $gateway->can_access_receipt_order( $order, '', 42 ) );
+				$this->assertFalse( $gateway->can_access_receipt_order( $order, 'wc_order_secret_75', 99 ) );
+				$this->assertFalse( $gateway->can_access_receipt_order( null, 'wc_order_secret_75', 42 ) );
+
+				$guest_order = MidtransWebhookIntegrationHarness::seed_order( 76, 'AD-76-guest', 150000.0, 'IDR' );
+				$guest_order->set_order_key( 'wc_order_guest_76' );
+				$this->assertTrue( $gateway->can_access_receipt_order( $guest_order, 'wc_order_guest_76', 0 ) );
+				$this->assertFalse( $gateway->can_access_receipt_order( $guest_order, 'wrong', 0 ) );
+
+				$order->payment_complete( 'txn-paid-75' );
+				$this->assertFalse( $gateway->can_access_receipt_order( $order, 'wc_order_secret_75', 42 ) );
 			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
@@ -1898,6 +2101,112 @@ namespace ArchonDigital\Payments\Tests\Unit {
 		$assert(
 			! array_key_exists( 'X-Override-Notification', $refund_req_headers ),
 			'snap: Refund API never includes X-Override-Notification header'
+		);
+
+		// 17 (PAY-01): Atomic DB lock contention (409 + Retry-After), lock release on failure, expired lock takeover, and already-paid skip.
+		MidtransWebhookIntegrationHarness::boot_gateway();
+		$lock_order = MidtransWebhookIntegrationHarness::seed_order( 70, 'AD-70-lock01', 150000.0, 'IDR' );
+		$lock_sig   = hash( 'sha512', 'AD-70-lock01200150000.00' . $sig_secret );
+		$lock_json  = (string) json_encode(
+			array(
+				'order_id'           => 'AD-70-lock01',
+				'status_code'        => '200',
+				'gross_amount'       => '150000.00',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+				'transaction_id'     => 'txn-lock-70',
+				'currency'           => 'IDR',
+				'signature_key'      => $lock_sig,
+			)
+		);
+
+		$GLOBALS['ad_test_db_options']['_ad_midtrans_lock_70'] = ( time() + 15 ) . ':worker-other-token';
+		$lock_http_before = count( $GLOBALS['ad_test_http_requests'] );
+		$res_lock_409     = MidtransWebhookIntegrationHarness::dispatch_raw_json( $lock_json );
+		$assert(
+			409 === $res_lock_409->get_status()
+			&& '2' === ( $res_lock_409->get_headers()['Retry-After'] ?? '' )
+			&& count( $GLOBALS['ad_test_http_requests'] ) === $lock_http_before,
+			'pay-01: active atomic lock rejects concurrent webhook with HTTP 409 and Retry-After: 2'
+		);
+
+		$rec_lock_handler = new MidtransWebhookHandler();
+		$rec_lock_res     = $rec_lock_handler->reconcile_order( 70 );
+		$assert(
+			false === $rec_lock_res['ok'] && 'concurrent_lock_active' === $rec_lock_res['status'],
+			'pay-01: active atomic lock blocks concurrent reconcile_order cleanly'
+		);
+
+		$GLOBALS['ad_test_db_options'] = array();
+		MidtransWebhookIntegrationHarness::queue_status_api_json( 500, array( 'status_message' => 'Temp error' ) );
+		$res_lock_fail = MidtransWebhookIntegrationHarness::dispatch_raw_json( $lock_json );
+		$assert(
+			502 === $res_lock_fail->get_status() && ! array_key_exists( '_ad_midtrans_lock_70', $GLOBALS['ad_test_db_options'] ),
+			'pay-01: failed Status API check releases atomic lock cleanly'
+		);
+
+		$GLOBALS['ad_test_db_options']['_ad_midtrans_lock_70'] = ( time() - 5 ) . ':stale-token';
+		MidtransWebhookIntegrationHarness::queue_status_api_json(
+			200,
+			array(
+				'order_id'           => 'AD-70-lock01',
+				'gross_amount'       => '150000.00',
+				'currency'           => 'IDR',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+			)
+		);
+		$res_lock_reclaim = MidtransWebhookIntegrationHarness::dispatch_raw_json( $lock_json );
+		$assert(
+			200 === $res_lock_reclaim->get_status()
+			&& 1 === $lock_order->payment_complete_calls
+			&& ! array_key_exists( '_ad_midtrans_lock_70', $GLOBALS['ad_test_db_options'] ),
+			'pay-01: expired atomic lock is reclaimed safely and released after completion'
+		);
+
+		$lock_alt_json = (string) json_encode(
+			array(
+				'order_id'           => 'AD-70-lock01',
+				'status_code'        => '200',
+				'gross_amount'       => '150000.00',
+				'transaction_status' => 'settlement',
+				'fraud_status'       => 'accept',
+				'transaction_id'     => 'txn-lock-70-alt',
+				'currency'           => 'IDR',
+				'signature_key'      => $lock_sig,
+			)
+		);
+		$paid_http_before = count( $GLOBALS['ad_test_http_requests'] );
+		$res_already_paid = MidtransWebhookIntegrationHarness::dispatch_raw_json( $lock_alt_json );
+		$assert(
+			200 === $res_already_paid->get_status()
+			&& 'already_paid' === ( $res_already_paid->get_data()['status'] ?? '' )
+			&& count( $GLOBALS['ad_test_http_requests'] ) === $paid_http_before,
+			'pay-01: already-paid order skips Status API & payment_complete cleanly'
+		);
+
+		// 18 (PAY-02): Receipt order authorization checks order_key, needs_payment, and customer ownership.
+		$rcpt_gw    = MidtransWebhookIntegrationHarness::boot_gateway();
+		$rcpt_order = MidtransWebhookIntegrationHarness::seed_order( 75, 'AD-75-rcpt01', 150000.0, 'IDR' );
+		$rcpt_order->set_order_key( 'wc_order_secret_75' );
+		$rcpt_order->set_customer_id( 42 );
+		$guest_order = MidtransWebhookIntegrationHarness::seed_order( 76, 'AD-76-guest', 150000.0, 'IDR' );
+		$guest_order->set_order_key( 'wc_order_guest_76' );
+
+		$assert(
+			true === $rcpt_gw->can_access_receipt_order( $rcpt_order, 'wc_order_secret_75', 42 )
+			&& false === $rcpt_gw->can_access_receipt_order( $rcpt_order, 'wrong_key', 42 )
+			&& false === $rcpt_gw->can_access_receipt_order( $rcpt_order, '', 42 )
+			&& false === $rcpt_gw->can_access_receipt_order( $rcpt_order, 'wc_order_secret_75', 99 )
+			&& false === $rcpt_gw->can_access_receipt_order( null, 'wc_order_secret_75', 42 )
+			&& true === $rcpt_gw->can_access_receipt_order( $guest_order, 'wc_order_guest_76', 0 )
+			&& false === $rcpt_gw->can_access_receipt_order( $guest_order, 'wrong', 0 ),
+			'pay-02: receipt access validates order_key and customer ownership'
+		);
+		$rcpt_order->payment_complete( 'txn-paid-75' );
+		$assert(
+			false === $rcpt_gw->can_access_receipt_order( $rcpt_order, 'wc_order_secret_75', 42 ),
+			'pay-02: receipt access denied after order is already paid'
 		);
 	}
 }

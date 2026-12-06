@@ -40,6 +40,16 @@ final class NotificationModule {
 	public function register(): void {
 		add_action( 'admin_post_ad_portal_mark_notification_read', array( $this, 'handle_mark_read' ) );
 		add_action( 'admin_post_ad_portal_mark_all_notifications_read', array( $this, 'handle_mark_all_read' ) );
+		add_action( 'deleted_user', array( $this, 'cleanup_deleted_user_notifications' ) );
+	}
+
+	/**
+	 * Purge personal notifications belonging to a deleted WordPress user.
+	 *
+	 * @param int $user_id Deleted user ID.
+	 */
+	public function cleanup_deleted_user_notifications( int $user_id ): void {
+		$this->repo->delete_by_user( $user_id );
 	}
 
 	/**

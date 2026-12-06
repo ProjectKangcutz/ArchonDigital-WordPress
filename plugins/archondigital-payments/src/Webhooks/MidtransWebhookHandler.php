@@ -332,10 +332,11 @@ final class MidtransWebhookHandler {
 		$diag['amount_validation'] = 'valid';
 		$this->write_diagnostic_log( $gateway, 'notice', 'amount_currency_validated', $diag );
 
-		// 4. Short-lived lock + idempotency guard against duplicate or concurrent retries.
+		// 4. Atomic lock + idempotency guard against duplicate or concurrent retries.
 		// Return non-2xx (409) on lock contention so Midtrans retries instead of treating HTTP 202 as delivered.
-		$lock_key = 'ad_midtrans_lock_' . $order->get_id();
-		if ( false !== get_transient( $lock_key ) ) {
+		$locked_order_id = $order->get_id();
+		$lock_token      = $this->acquire_order_lock( $locked_order_id, 15 );
+		if ( null === $lock_token ) {
 			return $this->respond_with_log(
 				$gateway,
 				'warning',
@@ -346,9 +347,14 @@ final class MidtransWebhookHandler {
 				array( 'Retry-After' => '2' )
 			);
 		}
-		set_transient( $lock_key, '1', 15 );
 
 		try {
+			// Re-fetch fresh order inside lock to ensure latest HPOS state before idempotency checks.
+			$fresh_order = wc_get_order( $locked_order_id );
+			if ( $fresh_order instanceof \WC_Order ) {
+				$order = $fresh_order;
+			}
+
 			$event_key        = $this->build_event_key( $transaction_id, $transaction_status, $fraud_status, $midtrans_order_id, $payload );
 			$processed_events = $order->get_meta( MidtransGateway::META_PROCESSED_EVENTS, true );
 			if ( ! is_array( $processed_events ) ) {
@@ -357,6 +363,7 @@ final class MidtransWebhookHandler {
 
 			if ( in_array( $event_key, $processed_events, true ) ) {
 				$diag['payment_complete'] = 'skipped_idempotent';
+				$diag['wc_status']        = $order->get_status();
 				return $this->respond_with_log(
 					$gateway,
 					'notice',
@@ -367,10 +374,20 @@ final class MidtransWebhookHandler {
 				);
 			}
 
-			// Re-fetch fresh order inside lock to ensure latest HPOS state.
-			$fresh_order = wc_get_order( $order->get_id() );
-			if ( $fresh_order instanceof \WC_Order ) {
-				$order = $fresh_order;
+			if ( ! in_array( $transaction_status, array( 'refund', 'partial_refund' ), true ) && $order->is_paid() ) {
+				$diag['payment_complete'] = 'skipped_already_paid';
+				$diag['wc_status']        = $order->get_status();
+				return $this->respond_with_log(
+					$gateway,
+					'notice',
+					'already_paid_skip',
+					$diag,
+					array(
+						'status'   => 'already_paid',
+						'order_id' => $order->get_id(),
+					),
+					200
+				);
 			}
 
 			// 5. Server-to-server cross-check against Midtrans Core v2 Get Status API using Server Key.
@@ -460,7 +477,7 @@ final class MidtransWebhookHandler {
 				500
 			);
 		} finally {
-			delete_transient( $lock_key );
+			$this->release_order_lock( $locked_order_id, $lock_token );
 		}
 	}
 
@@ -692,8 +709,9 @@ final class MidtransWebhookHandler {
 			);
 		}
 
-		$lock_key = 'ad_midtrans_lock_' . $order->get_id();
-		if ( false !== get_transient( $lock_key ) ) {
+		$locked_order_id = $order->get_id();
+		$lock_token      = $this->acquire_order_lock( $locked_order_id, 15 );
+		if ( null === $lock_token ) {
 			return array(
 				'ok'                   => false,
 				'status'               => 'concurrent_lock_active',
@@ -710,7 +728,6 @@ final class MidtransWebhookHandler {
 				'message'              => __( 'Proses sinkronisasi lain sedang berjalan untuk order ini. Coba beberapa detik lagi.', 'archondigital-payments' ),
 			);
 		}
-		set_transient( $lock_key, '1', 15 );
 
 		try {
 			$fresh_order = wc_get_order( $order->get_id() );
@@ -919,7 +936,7 @@ final class MidtransWebhookHandler {
 				'message'              => __( 'Terjadi kesalahan internal saat melakukan rekonsiliasi.', 'archondigital-payments' ),
 			);
 		} finally {
-			delete_transient( $lock_key );
+			$this->release_order_lock( $locked_order_id, $lock_token );
 		}
 	}
 
@@ -1720,5 +1737,121 @@ final class MidtransWebhookHandler {
 		}
 
 		return array( 'valid' => true, 'reason' => 'valid' );
+	}
+
+	/**
+	 * Acquire a short-lived atomic per-order lock backed by MySQL UNIQUE option_name.
+	 *
+	 * Uses `INSERT IGNORE` + conditional expired-lock `UPDATE` on `$wpdb->options` so concurrent
+	 * webhook/reconciliation requests cannot pass the lock barrier simultaneously, and stores an
+	 * expiry + random owner token so stale locks expire safely without deleting another worker's lock.
+	 *
+	 * @param int $order_id WooCommerce Order ID.
+	 * @param int $ttl      Lock time-to-live in seconds.
+	 * @return string|null Lock owner token when acquired, or null if held by an active worker.
+	 */
+	private function acquire_order_lock( int $order_id, int $ttl = 15 ): ?string {
+		global $wpdb;
+
+		$order_id    = absint( $order_id );
+		$ttl         = max( 1, $ttl );
+		$now         = time();
+		$option_name = '_ad_midtrans_lock_' . $order_id;
+		$token       = ( $now + $ttl ) . ':' . bin2hex( random_bytes( 16 ) );
+
+		if (
+			isset( $wpdb )
+			&& is_object( $wpdb )
+			&& ! empty( $wpdb->options )
+			&& method_exists( $wpdb, 'prepare' )
+			&& method_exists( $wpdb, 'query' )
+		) {
+			$table = $wpdb->options;
+
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$inserted = $wpdb->query(
+				$wpdb->prepare(
+					"INSERT IGNORE INTO {$table} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+					$option_name,
+					$token
+				)
+			);
+
+			if ( false !== $inserted && 1 === (int) ( $wpdb->rows_affected ?? 0 ) ) {
+				return $token;
+			}
+
+			// Reclaim stale lock only if its recorded expiry timestamp has already elapsed.
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$taken_over = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$table} SET option_value = %s WHERE option_name = %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) < %d",
+					$token,
+					$option_name,
+					$now
+				)
+			);
+
+			if ( false !== $taken_over && 1 === (int) ( $wpdb->rows_affected ?? 0 ) ) {
+				return $token;
+			}
+
+			return null;
+		}
+
+		// Isolated fallback when `$wpdb` is unavailable outside WordPress bootstrap.
+		$existing = get_transient( $option_name );
+		if ( is_string( $existing ) && '' !== $existing ) {
+			$parts      = explode( ':', $existing, 2 );
+			$expires_at = isset( $parts[0] ) ? (int) $parts[0] : 0;
+			if ( $expires_at >= $now ) {
+				return null;
+			}
+		}
+
+		set_transient( $option_name, $token, $ttl );
+
+		return $token;
+	}
+
+	/**
+	 * Release a previously acquired per-order lock only if the stored value still matches `$token`.
+	 *
+	 * @param int    $order_id WooCommerce Order ID.
+	 * @param string $token    Lock owner token returned by `acquire_order_lock()`.
+	 */
+	private function release_order_lock( int $order_id, string $token ): void {
+		global $wpdb;
+
+		if ( '' === $token ) {
+			return;
+		}
+
+		$option_name = '_ad_midtrans_lock_' . absint( $order_id );
+
+		if (
+			isset( $wpdb )
+			&& is_object( $wpdb )
+			&& ! empty( $wpdb->options )
+			&& method_exists( $wpdb, 'prepare' )
+			&& method_exists( $wpdb, 'query' )
+		) {
+			$table = $wpdb->options;
+
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$table} WHERE option_name = %s AND option_value = %s",
+					$option_name,
+					$token
+				)
+			);
+			return;
+		}
+
+		$existing = get_transient( $option_name );
+		if ( is_string( $existing ) && hash_equals( $existing, $token ) ) {
+			delete_transient( $option_name );
+		}
 	}
 }

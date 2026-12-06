@@ -357,7 +357,18 @@ final class AuthModule {
 		}
 		RateLimiter::hit( 'resend_ip', $ip, 900 );
 
-		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
+		$email     = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
+		$email_key = strtolower( $email );
+
+		if ( '' !== $email_key ) {
+			if ( RateLimiter::is_limited( 'resend_email', $email_key, 5 ) ) {
+				$flash = PortalHelpers::set_flash( 'auth', 'error', __( 'Terlalu banyak permintaan. Coba lagi beberapa menit lagi.', 'archondigital-client-portal' ) );
+				wp_safe_redirect( add_query_arg( 'ad_notice', $flash, $redirect_back ) );
+				exit;
+			}
+			RateLimiter::hit( 'resend_email', $email_key, 900 );
+		}
+
 		if ( is_email( $email ) ) {
 			$user = get_user_by( 'email', $email );
 			if ( $user instanceof \WP_User && '0' === get_user_meta( $user->ID, self::META_EMAIL_VERIFIED, true ) ) {
@@ -400,7 +411,18 @@ final class AuthModule {
 		}
 		RateLimiter::hit( 'forgot_ip', $ip, 900 );
 
-		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
+		$email     = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
+		$email_key = strtolower( $email );
+
+		if ( '' !== $email_key ) {
+			if ( RateLimiter::is_limited( 'forgot_email', $email_key, 5 ) ) {
+				$flash = PortalHelpers::set_flash( 'auth', 'error', __( 'Terlalu banyak permintaan reset kata sandi. Silakan tunggu beberapa menit.', 'archondigital-client-portal' ) );
+				wp_safe_redirect( add_query_arg( 'ad_notice', $flash, $redirect_back ) );
+				exit;
+			}
+			RateLimiter::hit( 'forgot_email', $email_key, 900 );
+		}
+
 		if ( is_email( $email ) ) {
 			add_filter( 'retrieve_password_message', array( $this, 'customize_reset_email_link' ), 10, 4 );
 			$result = retrieve_password( $email );

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace ArchonDigital\Core\Lifecycle;
 
+use ArchonDigital\Core\Portfolio\PortfolioModule;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -24,6 +26,7 @@ final class Activator {
 			return;
 		}
 
+		( new PortfolioModule() )->register_post_type_and_taxonomy();
 		update_option( 'archondigital_core_version', ARCHONDIGITAL_CORE_VERSION, false );
 		flush_rewrite_rules();
 	}

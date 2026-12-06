@@ -135,4 +135,20 @@ final class NotificationRepository {
 			)
 		);
 	}
+
+	/**
+	 * Delete transient personal dashboard notifications when a WordPress user is deleted.
+	 * Preserves business audit records (briefs, requests, projects, messages) untouched.
+	 *
+	 * @param int $user_id Deleted WordPress user ID.
+	 */
+	public function delete_by_user( int $user_id ): void {
+		global $wpdb;
+		if ( $user_id <= 0 ) {
+			return;
+		}
+
+		$table = Schema::table( 'notifications' );
+		$wpdb->delete( $table, array( 'user_id' => $user_id ), array( '%d' ) );
+	}
 }

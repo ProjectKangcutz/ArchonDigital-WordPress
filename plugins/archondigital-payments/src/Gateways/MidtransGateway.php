@@ -528,6 +528,61 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	}
 
 	/**
+	 * Verify order state, payment method, order_key, and customer ownership before exposing Snap receipt data.
+	 *
+	 * @param \WC_Order|null $order              WooCommerce Order instance if resolved.
+	 * @param string         $provided_key       Order key provided in request (`key` query parameter).
+	 * @param int            $current_user_id    Current authenticated WordPress user ID.
+	 * @param bool|null      $has_pay_capability Optional pre-evaluated pay capability override for isolated testing.
+	 */
+	public function can_access_receipt_order(
+		?\WC_Order $order,
+		string $provided_key,
+		int $current_user_id,
+		?bool $has_pay_capability = null
+	): bool {
+		if ( ! $order instanceof \WC_Order ) {
+			return false;
+		}
+
+		if ( $this->id !== $order->get_payment_method() ) {
+			return false;
+		}
+
+		if ( ! $order->needs_payment() ) {
+			return false;
+		}
+
+		$expected_key = method_exists( $order, 'get_order_key' ) ? (string) $order->get_order_key() : '';
+		if ( '' === $expected_key || '' === $provided_key || ! hash_equals( $expected_key, $provided_key ) ) {
+			return false;
+		}
+
+		$customer_id = method_exists( $order, 'get_customer_id' ) ? (int) $order->get_customer_id() : 0;
+		if ( $customer_id > 0 ) {
+			if ( $current_user_id === $customer_id ) {
+				return true;
+			}
+
+			if ( null !== $has_pay_capability ) {
+				return true === $has_pay_capability;
+			}
+
+			if (
+				function_exists( 'get_current_user_id' )
+				&& (int) get_current_user_id() === $current_user_id
+				&& function_exists( 'current_user_can' )
+			) {
+				return current_user_can( 'pay_for_order', $order->get_id() ) || current_user_can( 'manage_woocommerce' );
+			}
+
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
 	 * Enqueue Midtrans Snap JS only on the order-pay receipt page when using Snap Popup flow.
 	 */
 	public function enqueue_receipt_assets(): void {
@@ -539,9 +594,13 @@ class MidtransGateway extends \WC_Payment_Gateway {
 			return;
 		}
 
-		$order_id = absint( get_query_var( 'order-pay' ) );
-		$order    = $order_id > 0 ? wc_get_order( $order_id ) : false;
-		if ( ! $order instanceof \WC_Order || $this->id !== $order->get_payment_method() ) {
+		$order_id     = absint( get_query_var( 'order-pay' ) );
+		$order        = $order_id > 0 ? wc_get_order( $order_id ) : null;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Validated cryptographically against WC order_key in can_access_receipt_order().
+		$provided_key = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['key'] ) ) : '';
+		$current_uid  = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+
+		if ( ! $this->can_access_receipt_order( $order instanceof \WC_Order ? $order : null, $provided_key, $current_uid ) ) {
 			return;
 		}
 
@@ -606,8 +665,12 @@ class MidtransGateway extends \WC_Payment_Gateway {
 	 * @param int $order_id WooCommerce Order ID.
 	 */
 	public function render_snap_receipt_page( int $order_id ): void {
-		$order = wc_get_order( absint( $order_id ) );
-		if ( ! $order instanceof \WC_Order ) {
+		$order        = wc_get_order( absint( $order_id ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Validated cryptographically against WC order_key in can_access_receipt_order().
+		$provided_key = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['key'] ) ) : '';
+		$current_uid  = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+
+		if ( ! $this->can_access_receipt_order( $order instanceof \WC_Order ? $order : null, $provided_key, $current_uid ) ) {
 			return;
 		}
 
