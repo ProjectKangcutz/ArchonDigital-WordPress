@@ -119,7 +119,7 @@ class CustomerDownloadDataStore extends \WC_Customer_Download_Data_Store {
 			return array();
 		}
 
-		$now      = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
+		$now      = function_exists( 'current_time' ) ? (int) current_time( 'timestamp', true ) : time();
 		$filtered = array();
 
 		foreach ( $rows as $row ) {
@@ -171,13 +171,8 @@ class CustomerDownloadDataStore extends \WC_Customer_Download_Data_Store {
 		if ( property_exists( $row, 'access_expires' ) ) {
 			$expires_ts = self::parse_expiry_timestamp( $row->access_expires );
 			if ( false !== $expires_ts ) {
-				$now          = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
-				$is_date_only = ( '00:00:00' === gmdate( 'H:i:s', $expires_ts ) );
-				$cutoff_ts    = $is_date_only ? strtotime( 'midnight', $now ) : $now;
-				if ( false === $cutoff_ts ) {
-					$cutoff_ts = $now;
-				}
-				if ( $expires_ts < $cutoff_ts ) {
+				$now = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp', true ) : time() );
+				if ( self::is_expiry_timestamp_expired( $expires_ts, $now ) ) {
 					return false;
 				}
 			}
@@ -187,32 +182,75 @@ class CustomerDownloadDataStore extends \WC_Customer_Download_Data_Store {
 	}
 
 	/**
+	 * Determine whether a parsed expiry UTC timestamp is expired at the given UTC timestamp.
+	 * Date-only / UTC-midnight permissions remain valid throughout that UTC calendar day,
+	 * matching WooCommerce's `midnight` comparison without depending on PHP's default timezone.
+	 *
+	 * @param int $expires_ts Parsed Unix expiry timestamp.
+	 * @param int $now_ts     Current Unix UTC timestamp.
+	 */
+	public static function is_expiry_timestamp_expired( int $expires_ts, int $now_ts ): bool {
+		$is_date_only = ( '00:00:00' === gmdate( 'H:i:s', $expires_ts ) );
+		if ( $is_date_only ) {
+			$cutoff_ts = ( new \DateTimeImmutable( '@' . $now_ts ) )
+				->setTimezone( new \DateTimeZone( 'UTC' ) )
+				->setTime( 0, 0, 0 )
+				->getTimestamp();
+		} else {
+			$cutoff_ts = $now_ts;
+		}
+
+		return $expires_ts < $cutoff_ts;
+	}
+
+	/**
 	 * Parse WooCommerce `access_expires` value (null, empty string, DateTimeInterface, timestamp, or date string).
+	 *
+	 * Strings without an explicit timezone or offset are interpreted as UTC (matching WooCommerce DB storage),
+	 * whereas strings with an explicit timezone/offset (e.g. `Z` or `+07:00`) preserve their declared offset.
 	 *
 	 * @param mixed $raw_expires Raw expiration value.
 	 * @return int|false
 	 */
 	public static function parse_expiry_timestamp( $raw_expires ) {
-		if ( null === $raw_expires || '' === $raw_expires ) {
+		if ( null === $raw_expires || '' === $raw_expires || is_bool( $raw_expires ) ) {
 			return false;
 		}
 
 		if ( $raw_expires instanceof \DateTimeInterface ) {
-			return $raw_expires->getTimestamp();
-		}
-
-		if ( is_int( $raw_expires ) || ( is_string( $raw_expires ) && ctype_digit( trim( $raw_expires ) ) ) ) {
-			$ts = (int) $raw_expires;
+			$ts = $raw_expires->getTimestamp();
 			return $ts > 0 ? $ts : false;
 		}
 
-		$trimmed = trim( (string) $raw_expires );
-		if ( '' === $trimmed || '0000-00-00' === substr( $trimmed, 0, 10 ) ) {
+		if ( is_int( $raw_expires ) ) {
+			return $raw_expires > 0 ? $raw_expires : false;
+		}
+
+		if ( ! is_string( $raw_expires ) && ! ( is_object( $raw_expires ) && method_exists( $raw_expires, '__toString' ) ) ) {
 			return false;
 		}
 
-		$parsed = strtotime( $trimmed );
-		return false !== $parsed ? (int) $parsed : false;
+		$trimmed = trim( (string) $raw_expires );
+		if ( '' === $trimmed || 0 === strpos( $trimmed, '0000-00-00' ) ) {
+			return false;
+		}
+
+		if ( ctype_digit( $trimmed ) ) {
+			$ts = (int) $trimmed;
+			return $ts > 0 ? $ts : false;
+		}
+
+		try {
+			$dt     = new \DateTimeImmutable( $trimmed, new \DateTimeZone( 'UTC' ) );
+			$errors = \DateTimeImmutable::getLastErrors();
+			if ( is_array( $errors ) && ( ( $errors['warning_count'] ?? 0 ) > 0 || ( $errors['error_count'] ?? 0 ) > 0 ) ) {
+				return false;
+			}
+			$ts = $dt->getTimestamp();
+			return $ts > 0 ? $ts : false;
+		} catch ( \Throwable $e ) {
+			return false;
+		}
 	}
 
 	/**

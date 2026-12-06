@@ -576,7 +576,7 @@ namespace {
 	}
 
 	if ( ! function_exists( 'current_time' ) ) {
-		function current_time( string $type ) {
+		function current_time( string $type, bool $gmt = false ) {
 			return ( 'timestamp' === $type ) ? (int) $GLOBALS['ad_dl_test_now'] : gmdate( 'Y-m-d H:i:s', (int) $GLOBALS['ad_dl_test_now'] );
 		}
 	}
@@ -911,6 +911,117 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 					$this->assertFalse( $stub->get_enabled() );
 				}
 			}
+
+			public function test_expiry_timezone_parsing_and_boundary_behavior(): void {
+				$prev_tz = date_default_timezone_get();
+
+				try {
+					// Fixed deterministic reference timestamps (UTC):
+					// 2026-12-10 00:00:00 UTC => 1796860800
+					// 2026-12-10 14:30:00 UTC => 1796913000
+					$utc_midnight_expected = ( new \DateTimeImmutable( '2026-12-10 00:00:00', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+					$utc_datetime_expected = ( new \DateTimeImmutable( '2026-12-10 14:30:00', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+
+					foreach ( array( 'UTC', 'Asia/Jakarta' ) as $runtime_tz ) {
+						date_default_timezone_set( $runtime_tz );
+
+						// 1. Timezone-less strings follow WooCommerce UTC storage contract.
+						$this->assertSame( $utc_midnight_expected, CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10 00:00:00' ) );
+						$this->assertSame( $utc_midnight_expected, CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10' ) );
+						$this->assertSame( $utc_datetime_expected, CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10 14:30:00' ) );
+
+						// 2. Explicit 'Z' suffix parses accurately in UTC.
+						$this->assertSame( $utc_datetime_expected, CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10T14:30:00Z' ) );
+
+						// 3. Explicit offsets (+07:00, -05:00) preserve their declared offset rather than being forced to UTC.
+						$this->assertSame( $utc_datetime_expected, CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10T21:30:00+07:00' ) );
+						$this->assertSame( $utc_datetime_expected, CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10 09:30:00-05:00' ) );
+						$this->assertSame(
+							( new \DateTimeImmutable( '2026-12-09 17:00:00', new \DateTimeZone( 'UTC' ) ) )->getTimestamp(),
+							CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10T00:00:00+07:00' )
+						);
+
+						// 4. Empty, zero-date, and invalid inputs return false safely.
+						foreach ( array( null, '', '   ', false, array(), '0000-00-00', '0000-00-00 00:00:00', 'invalid-date', '2026-02-30 00:00:00', '2026-13-45', 0, -5 ) as $invalid ) {
+							$this->assertFalse( CustomerDownloadDataStore::parse_expiry_timestamp( $invalid ) );
+						}
+
+						// 5. Boundary checks for explicit datetime expiry (2026-12-10 14:30:00 UTC) under Asia/Jakarta & UTC:
+						//    before (-1s), exact (0s), and after (+1s).
+						$row_dt = (object) array(
+							'order_id'            => 58,
+							'downloads_remaining' => null,
+							'access_expires'      => '2026-12-10 14:30:00',
+						);
+						$this->assertTrue( CustomerDownloadDataStore::is_permission_row_active( $row_dt, $utc_datetime_expected - 1 ) );
+						$this->assertTrue( CustomerDownloadDataStore::is_permission_row_active( $row_dt, $utc_datetime_expected ) );
+						$this->assertFalse( CustomerDownloadDataStore::is_permission_row_active( $row_dt, $utc_datetime_expected + 1 ) );
+
+						$eval_before = WooCommerceDownloadsIntegration::evaluate_download_entry(
+							WooCommerceDownloadsTestHarness::order58_entry( null, '2026-12-10 14:30:00' ),
+							2,
+							$GLOBALS['ad_dl_test_orders'][58],
+							$GLOBALS['ad_dl_test_products'][39],
+							$utc_datetime_expected - 1
+						);
+						$eval_exact = WooCommerceDownloadsIntegration::evaluate_download_entry(
+							WooCommerceDownloadsTestHarness::order58_entry( null, '2026-12-10 14:30:00' ),
+							2,
+							$GLOBALS['ad_dl_test_orders'][58],
+							$GLOBALS['ad_dl_test_products'][39],
+							$utc_datetime_expected
+						);
+						$eval_after = WooCommerceDownloadsIntegration::evaluate_download_entry(
+							WooCommerceDownloadsTestHarness::order58_entry( null, '2026-12-10 14:30:00' ),
+							2,
+							$GLOBALS['ad_dl_test_orders'][58],
+							$GLOBALS['ad_dl_test_products'][39],
+							$utc_datetime_expected + 1
+						);
+						$this->assertTrue( $eval_before['is_permitted'] );
+						$this->assertFalse( $eval_before['is_expired'] );
+						$this->assertTrue( $eval_exact['is_permitted'] );
+						$this->assertFalse( $eval_exact['is_expired'] );
+						$this->assertFalse( $eval_after['is_permitted'] );
+						$this->assertTrue( $eval_after['is_expired'] );
+
+						// 6. Boundary checks for date-only expiry (2026-12-10 00:00:00 UTC):
+						//    valid throughout 2026-12-10 UTC (even at 18:00 UTC / 01:00+07 next WIB day), expired at 2026-12-11 00:00:00 UTC.
+						$utc_end_of_day = ( new \DateTimeImmutable( '2026-12-10 23:59:59', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+						$utc_next_day   = ( new \DateTimeImmutable( '2026-12-11 00:00:00', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+						$row_date       = (object) array(
+							'order_id'            => 58,
+							'downloads_remaining' => null,
+							'access_expires'      => '2026-12-10 00:00:00',
+						);
+						$this->assertTrue( CustomerDownloadDataStore::is_permission_row_active( $row_date, $utc_midnight_expected ) );
+						$this->assertTrue( CustomerDownloadDataStore::is_permission_row_active( $row_date, $utc_end_of_day ) );
+						$this->assertFalse( CustomerDownloadDataStore::is_permission_row_active( $row_date, $utc_next_day ) );
+
+						// 7. Quota NULL (unlimited) remains allowed and '0' remains rejected alongside valid expiry.
+						$eval_null_quota = WooCommerceDownloadsIntegration::evaluate_download_entry(
+							WooCommerceDownloadsTestHarness::order58_entry( null, '2026-12-10 14:30:00' ),
+							2,
+							$GLOBALS['ad_dl_test_orders'][58],
+							$GLOBALS['ad_dl_test_products'][39],
+							$utc_datetime_expected - 60
+						);
+						$eval_zero_quota = WooCommerceDownloadsIntegration::evaluate_download_entry(
+							WooCommerceDownloadsTestHarness::order58_entry( '0', '2026-12-10 14:30:00' ),
+							2,
+							$GLOBALS['ad_dl_test_orders'][58],
+							$GLOBALS['ad_dl_test_products'][39],
+							$utc_datetime_expected - 60
+						);
+						$this->assertTrue( $eval_null_quota['is_unlimited'] );
+						$this->assertTrue( $eval_null_quota['is_permitted'] );
+						$this->assertTrue( $eval_zero_quota['is_exhausted'] );
+						$this->assertFalse( $eval_zero_quota['is_permitted'] );
+					}
+				} finally {
+					date_default_timezone_set( $prev_tz );
+				}
+			}
 		}
 	} elseif ( PHP_SAPI === 'cli' && realpath( $_SERVER['SCRIPT_FILENAME'] ?? '' ) === __FILE__ ) {
 		$assert = static function ( bool $cond, string $label ): void {
@@ -963,6 +1074,57 @@ namespace ArchonDigital\ClientPortal\Tests\Unit {
 
 		$external_stub = new \WC_Product_Download_Stub( false, 'ext', 'https://evil.example/theme.zip' );
 		$assert( ! WooCommerceDownloadsIntegration::is_download_file_enabled( $external_stub ) && ! $external_stub->get_enabled(), 'security: keeps unapproved external URL disabled' );
+
+		// PORTAL-02 timezone & boundary checks across UTC and Asia/Jakarta.
+		$prev_tz = date_default_timezone_get();
+		try {
+			$expected_midnight = ( new \DateTimeImmutable( '2026-12-10 00:00:00', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+			$expected_datetime = ( new \DateTimeImmutable( '2026-12-10 14:30:00', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+
+			foreach ( array( 'UTC', 'Asia/Jakarta' ) as $tz ) {
+				date_default_timezone_set( $tz );
+				$assert( $expected_midnight === CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10 00:00:00' ), "expiry({$tz}): timezone-less datetime uses UTC" );
+				$assert( $expected_midnight === CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10' ), "expiry({$tz}): date-only string uses UTC" );
+				$assert( $expected_datetime === CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10T14:30:00Z' ), "expiry({$tz}): Z suffix parses UTC" );
+				$assert( $expected_datetime === CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10T21:30:00+07:00' ), "expiry({$tz}): +07:00 offset preserved" );
+				$assert( $expected_datetime === CustomerDownloadDataStore::parse_expiry_timestamp( '2026-12-10 09:30:00-05:00' ), "expiry({$tz}): -05:00 offset preserved" );
+				$assert( false === CustomerDownloadDataStore::parse_expiry_timestamp( null ), "expiry({$tz}): null returns false" );
+				$assert( false === CustomerDownloadDataStore::parse_expiry_timestamp( '' ), "expiry({$tz}): empty string returns false" );
+				$assert( false === CustomerDownloadDataStore::parse_expiry_timestamp( '0000-00-00 00:00:00' ), "expiry({$tz}): zero date returns false" );
+				$assert( false === CustomerDownloadDataStore::parse_expiry_timestamp( '2026-02-30 00:00:00' ), "expiry({$tz}): invalid calendar date returns false" );
+				$assert( false === CustomerDownloadDataStore::parse_expiry_timestamp( 'not-a-date' ), "expiry({$tz}): non-date string returns false" );
+
+				$row_dt = (object) array( 'order_id' => 58, 'downloads_remaining' => null, 'access_expires' => '2026-12-10 14:30:00' );
+				$assert( CustomerDownloadDataStore::is_permission_row_active( $row_dt, $expected_datetime - 1 ), "expiry({$tz}): before datetime expiry is active" );
+				$assert( CustomerDownloadDataStore::is_permission_row_active( $row_dt, $expected_datetime ), "expiry({$tz}): exact datetime expiry is active" );
+				$assert( ! CustomerDownloadDataStore::is_permission_row_active( $row_dt, $expected_datetime + 1 ), "expiry({$tz}): after datetime expiry is rejected" );
+
+				$row_date = (object) array( 'order_id' => 58, 'downloads_remaining' => null, 'access_expires' => '2026-12-10 00:00:00' );
+				$end_day  = ( new \DateTimeImmutable( '2026-12-10 23:59:59', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+				$next_day = ( new \DateTimeImmutable( '2026-12-11 00:00:00', new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
+				$assert( CustomerDownloadDataStore::is_permission_row_active( $row_date, $end_day ), "expiry({$tz}): date-only valid until 23:59:59 UTC" );
+				$assert( ! CustomerDownloadDataStore::is_permission_row_active( $row_date, $next_day ), "expiry({$tz}): date-only rejected at 00:00:00 next UTC day" );
+
+				$eval_null = WooCommerceDownloadsIntegration::evaluate_download_entry(
+					WooCommerceDownloadsTestHarness::order58_entry( null, '2026-12-10 14:30:00' ),
+					2,
+					$GLOBALS['ad_dl_test_orders'][58],
+					$GLOBALS['ad_dl_test_products'][39],
+					$expected_datetime - 1
+				);
+				$eval_zero = WooCommerceDownloadsIntegration::evaluate_download_entry(
+					WooCommerceDownloadsTestHarness::order58_entry( '0', '2026-12-10 14:30:00' ),
+					2,
+					$GLOBALS['ad_dl_test_orders'][58],
+					$GLOBALS['ad_dl_test_products'][39],
+					$expected_datetime - 1
+				);
+				$assert( $eval_null['is_unlimited'] && $eval_null['is_permitted'], "quota({$tz}): NULL remains unlimited" );
+				$assert( $eval_zero['is_exhausted'] && ! $eval_zero['is_permitted'], "quota({$tz}): 0 remains rejected" );
+			}
+		} finally {
+			date_default_timezone_set( $prev_tz );
+		}
 
 		fwrite( STDOUT, "All WooCommerceDownloadsIntegration tests passed.\n" );
 	}

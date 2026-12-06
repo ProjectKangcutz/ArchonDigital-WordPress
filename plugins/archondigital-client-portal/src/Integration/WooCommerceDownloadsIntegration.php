@@ -122,7 +122,7 @@ final class WooCommerceDownloadsIntegration {
 			return $list;
 		}
 
-		$now = function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time();
+		$now = function_exists( 'current_time' ) ? (int) current_time( 'timestamp', true ) : time();
 
 		foreach ( $rows as $row ) {
 			if ( ! is_object( $row ) ) {
@@ -835,7 +835,7 @@ final class WooCommerceDownloadsIntegration {
 			return $resolved;
 		}
 
-		$now          = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
+		$now          = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp', true ) : time() );
 		$order_cache  = array();
 		$order_dl_map = array();
 		$prod_cache   = array();
@@ -1112,18 +1112,10 @@ final class WooCommerceDownloadsIntegration {
 		$remaining_num = $is_unlimited ? null : max( 0, (int) $remaining_norm );
 		$is_exhausted  = ( ! $is_unlimited && null !== $remaining_num && $remaining_num <= 0 );
 
-		$now         = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp' ) : time() );
+		$now         = $now_ts ?? ( function_exists( 'current_time' ) ? (int) current_time( 'timestamp', true ) : time() );
 		$raw_expires = $download['access_expires'] ?? null;
 		$expires_ts  = CustomerDownloadDataStore::parse_expiry_timestamp( $raw_expires );
-		$is_expired  = false;
-		if ( false !== $expires_ts ) {
-			$is_date_only = ( '00:00:00' === gmdate( 'H:i:s', $expires_ts ) );
-			$cutoff_ts    = $is_date_only ? strtotime( 'midnight', $now ) : $now;
-			if ( false === $cutoff_ts ) {
-				$cutoff_ts = $now;
-			}
-			$is_expired = ( $expires_ts < $cutoff_ts );
-		}
+		$is_expired  = false !== $expires_ts && CustomerDownloadDataStore::is_expiry_timestamp_expired( $expires_ts, $now );
 
 		$is_permitted = (
 			'' !== $download_url
