@@ -2704,3 +2704,296 @@ header:has(> .ad-site-header),
 	flex-shrink: 0;
 }
 
+/* 24. Contact Page (/contact/) — Cinematic Tech Precision */
+.ad-contact-hero {
+	background-color: var(--ad-dark);
+	background-image:
+		linear-gradient(to right, rgba(41, 213, 232, 0.05) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(41, 213, 232, 0.05) 1px, transparent 1px),
+		radial-gradient(circle at 86% 14%, rgba(41, 213, 232, 0.16), transparent 44%),
+		radial-gradient(circle at 18% 92%, rgba(16, 36, 59, 0.9), transparent 58%);
+	background-size: 48px 48px, 48px 48px, auto, auto;
+	padding: 48px 20px 56px;
+}
+
+@media (min-width: 768px) {
+	.ad-contact-hero {
+		padding: 60px 32px 68px;
+	}
+}
+
+@media (min-width: 1024px) {
+	.ad-contact-hero {
+		padding: 72px 32px 80px;
+	}
+}
+
+.ad-contact-hero__grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 32px;
+	align-items: center;
+}
+
+@media (min-width: 1024px) {
+	.ad-contact-hero__grid {
+		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+		gap: 48px;
+	}
+}
+
+.ad-contact-hero__title {
+	margin: 18px 0 16px;
+	font-size: clamp(2rem, 3.8vw, 3rem);
+	line-height: 1.14;
+	letter-spacing: -0.025em;
+}
+
+.ad-contact-hero__subtitle {
+	margin: 0 0 28px;
+	max-width: 600px;
+}
+
+.ad-contact-panel__item-main {
+	min-width: 0;
+}
+
+.ad-contact-panel__value {
+	font-size: 1rem;
+	line-height: 1.4;
+}
+
+.ad-contact-main {
+	background-color: var(--ad-white);
+}
+
+.ad-contact-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 28px;
+	align-items: start;
+}
+
+@media (min-width: 1024px) {
+	.ad-contact-grid {
+		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+		gap: 32px;
+	}
+}
+
+.ad-contact-card {
+	padding: 24px;
+	border: 1px solid #c4c6cd;
+	border-radius: 16px;
+	min-width: 0;
+}
+
+@media (min-width: 768px) {
+	.ad-contact-card {
+		padding: 32px;
+	}
+}
+
+.ad-contact-eyebrow {
+	margin: 0 0 8px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.ad-contact-card__title {
+	margin: 0 0 12px;
+	font-family: var(--wp--preset--font-family--manrope);
+	font-size: clamp(1.375rem, 2vw, 1.625rem);
+	font-weight: 700;
+	line-height: 1.25;
+	letter-spacing: -0.015em;
+	color: var(--ad-navy);
+}
+
+.ad-contact-card__desc {
+	margin: 0 0 24px;
+	font-size: 0.9375rem;
+	line-height: 1.6;
+	color: var(--ad-slate);
+}
+
+.ad-contact-dl {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.ad-contact-dl__item {
+	padding-bottom: 16px;
+	border-bottom: 1px solid var(--ad-border);
+}
+
+.ad-contact-dl__item--last {
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+
+.ad-contact-dl__row {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	min-width: 0;
+}
+
+.ad-contact-dl__content {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ad-contact-dl__dt {
+	font-family: var(--wp--preset--font-family--jetbrains-mono);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--ad-muted);
+}
+
+.ad-contact-dl__dd {
+	margin: 6px 0 0;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: var(--ad-navy);
+	overflow-wrap: anywhere;
+}
+
+.ad-contact-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	margin: -8px 0;
+	color: var(--ad-cyan-ink);
+	font-weight: 600;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+
+.ad-contact-link:hover {
+	color: var(--ad-navy);
+	text-decoration: underline;
+}
+
+.ad-contact-fallback {
+	display: block;
+	font-size: 0.875rem;
+	font-weight: 400;
+	line-height: 1.55;
+	color: var(--ad-slate);
+}
+
+.ad-contact-wa-btn {
+	margin-top: 4px;
+	max-width: 100%;
+	white-space: normal;
+	text-align: center;
+}
+
+@media (max-width: 767px) {
+	.ad-contact-link {
+		min-height: 48px;
+	}
+
+	.ad-contact-wa-btn {
+		width: 100%;
+	}
+}
+
+.ad-contact-brief-box {
+	margin-top: 24px;
+	padding: 20px;
+	border-radius: 12px;
+	background-color: var(--ad-surface);
+	border: 1px solid var(--ad-border);
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.ad-contact-brief-box__text {
+	margin: 0;
+	font-size: 0.875rem;
+	line-height: 1.55;
+	color: var(--ad-slate);
+}
+
+.ad-contact-brief-box__btn {
+	align-self: flex-start;
+	white-space: normal;
+	text-align: center;
+}
+
+@media (max-width: 767px) {
+	.ad-contact-brief-box__btn {
+		width: 100%;
+	}
+}
+
+.ad-contact-notice {
+	margin: 0 0 22px;
+}
+
+.ad-contact-form {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.ad-contact-form__row {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 18px;
+}
+
+@media (min-width: 640px) {
+	.ad-contact-form__row {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.ad-form-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.ad-form-label {
+	display: block;
+	font-family: var(--wp--preset--font-family--inter);
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--ad-navy);
+}
+
+.ad-contact-form .ad-input,
+.ad-contact-form .ad-select,
+.ad-contact-form .ad-textarea {
+	width: 100%;
+	border-color: #c4c6cd;
+	background-color: var(--ad-white);
+	transition: border-color var(--ad-transition), box-shadow var(--ad-transition);
+}
+
+.ad-contact-form .ad-textarea {
+	min-height: 128px;
+	resize: vertical;
+}
+
+.ad-contact-submit {
+	width: 100%;
+	white-space: normal;
+	text-align: center;
+}
+
+@media (min-width: 640px) {
+	.ad-contact-submit {
+		align-self: flex-start;
+		width: auto;
+	}
+}
