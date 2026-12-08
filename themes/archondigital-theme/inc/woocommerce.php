@@ -50,19 +50,26 @@ function bootstrap(): void {
 	// Catalog sorting labels (price, popularity, latest, relevance).
 	add_filter( 'woocommerce_catalog_orderby', __NAMESPACE__ . '\\filter_catalog_orderby' );
 
-	// Wrap result count + ordering dropdown in a clean responsive control bar.
+	// Wrap result count + active reset control in a clean responsive summary bar (ordering moved into discovery toolbar).
+	remove_action( 'woocommerce_before_shop_loop', 'woocommerce_catalog_ordering', 30 );
 	add_action( 'woocommerce_before_shop_loop', __NAMESPACE__ . '\\render_loop_controls_open', 15 );
+	add_action( 'woocommerce_before_shop_loop', __NAMESPACE__ . '\\render_loop_reset_link', 32 );
 	add_action( 'woocommerce_before_shop_loop', __NAMESPACE__ . '\\render_loop_controls_close', 35 );
 
-	// Product loop card structure (valid HTML nesting + explicit Lihat Detail & Add to Cart).
+	// Product loop card structure (valid HTML nesting, Stitch card top/meta/excerpt, explicit Lihat Detail & Add to Cart).
 	remove_action( 'woocommerce_before_shop_loop_item', 'woocommerce_template_loop_product_link_open', 10 );
 	remove_action( 'woocommerce_shop_loop_item_title', 'woocommerce_template_loop_product_title', 10 );
+	remove_action( 'woocommerce_after_shop_loop_item_title', 'woocommerce_template_loop_rating', 5 );
 	remove_action( 'woocommerce_after_shop_loop_item', 'woocommerce_template_loop_product_link_close', 5 );
 
 	add_action( 'woocommerce_before_shop_loop_item', __NAMESPACE__ . '\\render_card_media_open', 10 );
 	add_action( 'woocommerce_before_shop_loop_item_title', __NAMESPACE__ . '\\render_card_media_close_and_body_open', 20 );
+	add_action( 'woocommerce_shop_loop_item_title', __NAMESPACE__ . '\\render_card_top_open', 4 );
 	add_action( 'woocommerce_shop_loop_item_title', __NAMESPACE__ . '\\render_card_badges', 5 );
 	add_action( 'woocommerce_shop_loop_item_title', __NAMESPACE__ . '\\render_card_title', 10 );
+	add_action( 'woocommerce_after_shop_loop_item_title', __NAMESPACE__ . '\\render_card_top_close', 12 );
+	add_action( 'woocommerce_after_shop_loop_item_title', __NAMESPACE__ . '\\render_card_short_description', 15 );
+	add_action( 'woocommerce_after_shop_loop_item_title', __NAMESPACE__ . '\\render_card_factual_meta', 18 );
 	add_action( 'woocommerce_after_shop_loop_item', __NAMESPACE__ . '\\render_card_actions_open', 8 );
 	add_action( 'woocommerce_after_shop_loop_item', __NAMESPACE__ . '\\render_card_actions_close', 20 );
 
@@ -169,14 +176,35 @@ function filter_catalog_orderby( array $options ): array {
 }
 
 /**
- * Open loop result-count + sort control bar.
+ * Open loop result-count + reset summary bar.
  */
 function render_loop_controls_open(): void {
 	echo '<div class="ad-wc-loop-controls">';
 }
 
 /**
- * Close loop result-count + sort control bar.
+ * Render Reset Filter link inside loop summary bar when category, search, or sort is active.
+ *
+ * @param string $reset_url Optional explicit reset URL.
+ */
+function render_loop_reset_link( string $reset_url = '' ): void {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog filter inspection.
+	$has_cat = is_product_category() || is_product_tag() || ( isset( $_GET['product_cat'] ) && '' !== trim( (string) $_GET['product_cat'] ) );
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog search inspection.
+	$has_search = is_search() || ( isset( $_GET['s'] ) && '' !== trim( (string) $_GET['s'] ) );
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog orderby inspection.
+	$has_sort = isset( $_GET['orderby'] ) && '' !== trim( (string) $_GET['orderby'] ) && 'menu_order' !== sanitize_key( wp_unslash( (string) $_GET['orderby'] ) );
+
+	if ( ! $has_cat && ! $has_search && ! $has_sort ) {
+		return;
+	}
+
+	$target = '' !== $reset_url ? $reset_url : get_shop_url();
+	echo '<a class="ad-wc-reset-link" href="' . esc_url( $target ) . '">' . esc_html__( 'Reset filter', 'archondigital-theme' ) . '</a>';
+}
+
+/**
+ * Close loop result-count + reset summary bar.
  */
 function render_loop_controls_close(): void {
 	echo '</div>';
@@ -200,7 +228,14 @@ function render_card_media_close_and_body_open(): void {
 }
 
 /**
- * Render factual category and digital product badges on product card.
+ * Open card top header split (category/title left, price right).
+ */
+function render_card_top_open(): void {
+	echo '<div class="ad-wc-card-top"><div class="ad-wc-card-head">';
+}
+
+/**
+ * Render factual category label and optional admin-set version inside card header.
  */
 function render_card_badges(): void {
 	global $product;
@@ -208,74 +243,147 @@ function render_card_badges(): void {
 		return;
 	}
 
-	$terms = get_the_terms( $product->get_id(), 'product_cat' );
-	echo '<div class="ad-wc-card-meta">';
+	$terms       = get_the_terms( $product->get_id(), 'product_cat' );
+	$kicker_bits = array();
 
 	if ( is_array( $terms ) && ! empty( $terms ) ) {
-		$primary = reset( $terms );
-		if ( $primary instanceof \WP_Term ) {
-			echo '<span class="ad-badge ad-badge-neutral">' . esc_html( $primary->name ) . '</span>';
+		foreach ( $terms as $term ) {
+			if ( $term instanceof \WP_Term && 'uncategorized' !== $term->slug ) {
+				$kicker_bits[] = $term->name;
+				break;
+			}
 		}
 	}
 
-	if ( $product->is_downloadable() || $product->is_virtual() ) {
-		echo '<span class="ad-badge ad-badge-info">' . esc_html__( 'Produk Digital', 'archondigital-theme' ) . '</span>';
+	$version = sanitize_text_field( (string) $product->get_meta( '_ad_product_version', true ) );
+	if ( '' !== $version ) {
+		$kicker_bits[] = $version;
 	}
 
-	if ( $product->is_type( 'variable' ) ) {
-		echo '<span class="ad-badge ad-badge-neutral">' . esc_html__( 'Pilihan Lisensi', 'archondigital-theme' ) . '</span>';
+	if ( ! empty( $kicker_bits ) ) {
+		echo '<span class="ad-wc-card-kicker ad-mono-meta">' . esc_html( implode( ' · ', $kicker_bits ) ) . '</span>';
 	}
-
-	echo '</div>';
 }
 
 /**
- * Render linked product title inside card body.
+ * Render linked product title inside card head and close .ad-wc-card-head before price.
  */
 function render_card_title(): void {
 	global $product;
 	$link = $product instanceof \WC_Product ? $product->get_permalink() : get_permalink();
 	echo '<h2 class="' . esc_attr( apply_filters( 'woocommerce_product_loop_title_classes', 'woocommerce-loop-product__title' ) ) . '">';
 	echo '<a href="' . esc_url( (string) $link ) . '">' . esc_html( get_the_title() ) . '</a>';
-	echo '</h2>';
+	echo '</h2></div>';
 }
 
 /**
- * Open card actions container with explicit "Lihat Detail" button before Add to Cart.
+ * Close card top header split after WooCommerce price output.
+ */
+function render_card_top_close(): void {
+	echo '</div>';
+}
+
+/**
+ * Render concise WooCommerce product short description inside catalog cards.
+ */
+function render_card_short_description(): void {
+	global $product;
+	if ( ! $product instanceof \WC_Product ) {
+		return;
+	}
+
+	$summary = trim( wp_strip_all_tags( (string) $product->get_short_description() ) );
+	if ( '' === $summary ) {
+		$summary = trim( wp_strip_all_tags( (string) $product->get_description() ) );
+	}
+	if ( '' === $summary ) {
+		return;
+	}
+
+	echo '<p class="ad-wc-card-excerpt">' . esc_html( wp_trim_words( $summary, 20, '...' ) ) . '</p>';
+}
+
+/**
+ * Render factual WooCommerce product metadata tags inside card body.
+ */
+function render_card_factual_meta(): void {
+	global $product;
+	if ( ! $product instanceof \WC_Product ) {
+		return;
+	}
+
+	$meta_items = array();
+	if ( $product->is_downloadable() ) {
+		$meta_items[] = __( 'Unduhan Digital', 'archondigital-theme' );
+	} elseif ( $product->is_virtual() ) {
+		$meta_items[] = __( 'Produk Digital', 'archondigital-theme' );
+	}
+
+	if ( $product->is_type( 'variable' ) ) {
+		$meta_items[] = __( 'Pilihan Lisensi', 'archondigital-theme' );
+	}
+
+	$compat = sanitize_text_field( (string) $product->get_meta( '_ad_product_compatibility', true ) );
+	if ( '' !== $compat ) {
+		$meta_items[] = $compat;
+	}
+
+	if ( empty( $meta_items ) ) {
+		return;
+	}
+
+	echo '<div class="ad-wc-card-meta">';
+	foreach ( $meta_items as $label ) {
+		echo '<span class="ad-badge ad-badge-neutral">' . esc_html( $label ) . '</span>';
+	}
+	echo '</div>';
+}
+
+/**
+ * Close .ad-wc-card-body and open Stitch-style card footer actions bar with "Lihat Detail" + Add to Cart.
  */
 function render_card_actions_open(): void {
 	global $product;
 	$link = $product instanceof \WC_Product ? $product->get_permalink() : get_permalink();
-	echo '<div class="ad-wc-card-actions">';
+	echo '</div><div class="ad-wc-card-actions">';
 	echo '<a class="ad-btn ad-btn-outline-light ad-wc-detail-btn" href="' . esc_url( (string) $link ) . '">' . esc_html__( 'Lihat Detail', 'archondigital-theme' ) . '</a>';
 }
 
 /**
- * Close card actions container and card body container.
+ * Close card actions footer container.
  */
 function render_card_actions_close(): void {
-	echo '</div></div>';
+	echo '</div>';
 }
 
 /**
  * Render clean empty state when no WooCommerce products match or exist yet.
+ *
+ * @param string $reset_url Optional explicit reset URL.
  */
-function render_empty_products_state(): void {
-	$shop_url = get_shop_url();
-	$is_filtered = is_product_category() || is_product_tag() || is_search() || isset( $_GET['product_cat'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+function render_empty_products_state( string $reset_url = '' ): void {
+	$shop_url = '' !== $reset_url ? $reset_url : get_shop_url();
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog empty-state check.
+	$is_filtered = is_product_category() || is_product_tag() || is_search() || ( isset( $_GET['product_cat'] ) && '' !== trim( (string) $_GET['product_cat'] ) ) || ( isset( $_GET['s'] ) && '' !== trim( (string) $_GET['s'] ) );
+	$icon_svg    = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+		? \ArchonDigital\Theme\get_icon_svg( 'search-off', 36 )
+		: '';
 	?>
 	<div class="ad-wc-empty-state">
+		<?php if ( '' !== $icon_svg ) : ?>
+			<div class="ad-wc-empty-state__icon" aria-hidden="true"><?php echo $icon_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?></div>
+		<?php endif; ?>
 		<h2>
 			<?php
 			echo $is_filtered
-				? esc_html__( 'Produk Tidak Ditemukan', 'archondigital-theme' )
+				? esc_html__( 'Tidak Ada Produk yang Cocok', 'archondigital-theme' )
 				: esc_html__( 'Belum Ada Produk Digital Tersedia', 'archondigital-theme' );
 			?>
 		</h2>
 		<p>
 			<?php
 			echo $is_filtered
-				? esc_html__( 'Tidak ada produk digital WooCommerce yang sesuai dengan pencarian atau filter kategori yang dipilih.', 'archondigital-theme' )
+				? esc_html__( 'Coba ubah kata kunci pencarian atau pilih kategori produk lainnya untuk melihat katalog yang tersedia.', 'archondigital-theme' )
 				: esc_html__( 'Saat ini belum ada produk digital yang dipublikasikan di katalog WooCommerce. Anda dapat melihat layanan pengembangan kami atau mengajukan Client Brief untuk solusi khusus.', 'archondigital-theme' );
 			?>
 		</p>
@@ -634,41 +742,159 @@ function get_shop_url(): string {
 }
 
 /**
- * Render Shop / Archive / Category / Product Search Header band with single H1.
+ * Render Store Header / Cinematic Dark Hero matching Stitch code(8).html with single H1 and hero search.
+ *
+ * @param string $mode 'archive' (WooCommerce archive/search) or 'page' (/products/ page template).
  */
-function render_shop_header(): void {
-	if ( ! is_active() ) {
-		return;
-	}
+function render_shop_header( string $mode = 'archive' ): void {
+	$is_wc_active = is_active();
 
-	$title = woocommerce_page_title( false );
-	if ( '' === trim( (string) $title ) ) {
-		$title = __( 'Katalog Produk Digital', 'archondigital-theme' );
-	}
-	?>
-	<div class="wp-block-group alignfull ad-section-compact has-surface-background-color has-background ad-wc-page-header" style="border-bottom-color:var(--wp--preset--color--border);border-bottom-width:1px">
-		<div class="wp-block-group ad-container-wide">
-			<?php woocommerce_breadcrumb(); ?>
-			<h1 class="wp-block-heading" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html( (string) $title ); ?></h1>
-			<?php
-			ob_start();
-			woocommerce_taxonomy_archive_description();
-			woocommerce_product_archive_description();
-			$description = trim( (string) ob_get_clean() );
+	$eyebrow = __( 'DIGITAL PRODUCTS / ARCHONDIGITAL STORE', 'archondigital-theme' );
+	$title   = __( 'Digital Products Built for Better Websites.', 'archondigital-theme' );
+	$desc    = __( 'Temukan WordPress theme, plugin, template, dan solusi digital yang dirancang untuk membantu membangun website secara lebih profesional.', 'archondigital-theme' );
 
-			if ( '' !== $description ) {
-				echo '<div class="ad-wc-archive-desc">' . wp_kses_post( $description ) . '</div>';
-			} else {
-				echo '<p class="has-slate-color has-text-color" style="margin-bottom:0">' . esc_html__( 'Katalog produk digital resmi ArchonDigital yang terhubung langsung dengan sistem keranjang, lisensi, dan unduhan WooCommerce.', 'archondigital-theme' ) . '</p>';
+	if ( $is_wc_active && 'archive' === $mode ) {
+		if ( is_product_category() ) {
+			$eyebrow = __( 'KATEGORI PRODUK / ARCHONDIGITAL STORE', 'archondigital-theme' );
+			$wc_t    = trim( (string) woocommerce_page_title( false ) );
+			if ( '' !== $wc_t ) {
+				$title = $wc_t;
 			}
-			?>
+		} elseif ( is_product_tag() ) {
+			$eyebrow = __( 'TAG PRODUK / ARCHONDIGITAL STORE', 'archondigital-theme' );
+			$wc_t    = trim( (string) woocommerce_page_title( false ) );
+			if ( '' !== $wc_t ) {
+				$title = $wc_t;
+			}
+		} elseif ( is_search() ) {
+			$eyebrow = __( 'PENCARIAN KATALOG / ARCHONDIGITAL STORE', 'archondigital-theme' );
+			$wc_t    = trim( (string) woocommerce_page_title( false ) );
+			if ( '' !== $wc_t ) {
+				$title = $wc_t;
+			}
+		}
+
+		ob_start();
+		woocommerce_taxonomy_archive_description();
+		woocommerce_product_archive_description();
+		$wc_desc = trim( (string) ob_get_clean() );
+		if ( '' !== $wc_desc ) {
+			$desc = wp_strip_all_tags( $wc_desc );
+		}
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog filter inspection.
+	$active_cat_slug = isset( $_GET['product_cat'] ) ? sanitize_title( wp_unslash( (string) $_GET['product_cat'] ) ) : '';
+	if ( '' === $active_cat_slug && $is_wc_active && is_tax( 'product_cat' ) ) {
+		$queried = get_queried_object();
+		if ( $queried instanceof \WP_Term ) {
+			$active_cat_slug = $queried->slug;
+		}
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog search inspection.
+	$search_query = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) : '';
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog sort inspection.
+	$orderby_val  = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( (string) $_GET['orderby'] ) ) : '';
+
+	$search_action = 'page' === $mode ? get_permalink() : home_url( '/' );
+	if ( ! is_string( $search_action ) || '' === $search_action ) {
+		$search_action = home_url( '/' );
+	}
+
+	$published_count = 0;
+	if ( $is_wc_active ) {
+		$counts          = wp_count_posts( 'product' );
+		$published_count = isset( $counts->publish ) ? (int) $counts->publish : 0;
+	}
+
+	$search_icon = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+		? \ArchonDigital\Theme\get_icon_svg( 'search', 20 )
+		: '';
+	?>
+	<section class="ad-cinematic-band ad-tech-grid-bg ad-wc-store-hero">
+		<div class="ad-container-wide">
+			<?php if ( $is_wc_active && 'archive' === $mode && ( is_product_category() || is_product_tag() || is_search() ) ) : ?>
+				<div class="ad-breadcrumb ad-breadcrumb--dark">
+					<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo esc_html__( 'Beranda', 'archondigital-theme' ); ?></a>
+					<span aria-hidden="true">/</span>
+					<a href="<?php echo esc_url( get_shop_url() ); ?>"><?php echo esc_html__( 'Produk Digital', 'archondigital-theme' ); ?></a>
+					<span aria-hidden="true">/</span>
+					<span><?php echo esc_html( $title ); ?></span>
+				</div>
+			<?php endif; ?>
+
+			<div class="ad-wc-store-hero__grid">
+				<div class="ad-wc-store-hero__main">
+					<div class="ad-hero-eyebrow-row">
+						<span class="ad-status-dot" aria-hidden="true"></span>
+						<span class="ad-mono-eyebrow"><?php echo esc_html( $eyebrow ); ?></span>
+					</div>
+
+					<h1 class="ad-wc-store-hero__title"><?php echo esc_html( $title ); ?></h1>
+
+					<p class="ad-wc-store-hero__desc"><?php echo esc_html( $desc ); ?></p>
+
+					<form role="search" method="get" class="ad-hero-search-form" action="<?php echo esc_url( $search_action ); ?>">
+						<?php if ( 'archive' === $mode ) : ?>
+							<input type="hidden" name="post_type" value="product" />
+						<?php endif; ?>
+						<?php if ( '' !== $active_cat_slug && 'uncategorized' !== $active_cat_slug ) : ?>
+							<input type="hidden" name="product_cat" value="<?php echo esc_attr( $active_cat_slug ); ?>" />
+						<?php endif; ?>
+						<?php if ( '' !== $orderby_val ) : ?>
+							<input type="hidden" name="orderby" value="<?php echo esc_attr( $orderby_val ); ?>" />
+						<?php endif; ?>
+
+						<label for="ad-wc-hero-search" class="screen-reader-text"><?php echo esc_html__( 'Cari tema, plugin, template, dan produk digital WordPress', 'archondigital-theme' ); ?></label>
+						<div class="ad-hero-search-box">
+							<span class="ad-hero-search-box__icon" aria-hidden="true"><?php echo $search_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?></span>
+							<input
+								id="ad-wc-hero-search"
+								type="search"
+								class="ad-hero-search-box__input"
+								name="s"
+								value="<?php echo esc_attr( $search_query ); ?>"
+								placeholder="<?php echo esc_attr__( 'Cari WordPress theme, plugin, template...', 'archondigital-theme' ); ?>"
+							/>
+							<button type="submit" class="ad-hero-search-box__submit"><?php echo esc_html__( 'Cari Katalog', 'archondigital-theme' ); ?></button>
+						</div>
+					</form>
+				</div>
+
+				<div class="ad-wc-store-hero__aside">
+					<div class="ad-catalog-status-card">
+						<div class="ad-catalog-status-card__head">
+							<span class="ad-mono-meta-dark">ARCHON // CATALOG</span>
+							<span class="ad-catalog-status-card__badge">
+								<span class="ad-status-dot ad-status-dot--sm" aria-hidden="true"></span>
+								<?php
+								echo $published_count > 0
+									/* translators: %d: count of published digital products */
+									? esc_html( sprintf( __( '%d TERSEDIA', 'archondigital-theme' ), $published_count ) )
+									: esc_html__( 'KATALOG RESMI', 'archondigital-theme' );
+								?>
+							</span>
+						</div>
+						<div class="ad-catalog-status-card__body">
+							<strong class="ad-catalog-status-card__title"><?php echo esc_html__( 'Pengiriman Digital Otomatis', 'archondigital-theme' ); ?></strong>
+							<p class="ad-catalog-status-card__copy"><?php echo esc_html__( 'Produk WordPress dan WooCommerce terverifikasi dengan akses unduhan resmi melalui Client Portal.', 'archondigital-theme' ); ?></p>
+						</div>
+						<div class="ad-catalog-status-card__tags">
+							<span class="ad-dark-tag">WordPress</span>
+							<span class="ad-dark-tag">WooCommerce</span>
+							<span class="ad-dark-tag"><?php echo esc_html__( 'Unduhan Instan', 'archondigital-theme' ); ?></span>
+						</div>
+					</div>
+				</div>
+			</div>
 		</div>
-	</div>
+	</section>
 	<?php
 }
 
 /**
- * Render real WooCommerce category filter chips + product search form.
+ * Render real WooCommerce category filter chips, keyword filter, and sort selector inside a white discovery bar.
  *
  * @param string $mode 'archive' (links to product_cat archives) or 'page' (filters ?product_cat= on /products/).
  */
@@ -699,60 +925,181 @@ function render_shop_toolbar( string $mode = 'archive' ): void {
 		$active_cat_slug = sanitize_title( wp_unslash( (string) $_GET['product_cat'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	}
 
-	$search_query = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-	?>
-	<div class="ad-wc-toolbar">
-		<div class="ad-filter-bar" role="navigation" aria-label="<?php echo esc_attr__( 'Filter kategori produk', 'archondigital-theme' ); ?>">
-			<a
-				class="ad-filter-btn"
-				href="<?php echo esc_url( $shop_url ); ?>"
-				aria-current="<?php echo esc_attr( '' === $active_cat_slug ? 'true' : 'false' ); ?>"
-				<?php echo '' === $active_cat_slug ? 'aria-pressed="true"' : 'aria-pressed="false"'; ?>
-			><?php echo esc_html__( 'Semua Produk', 'archondigital-theme' ); ?></a>
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog search inspection.
+	$search_query = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) : '';
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog ordering inspection.
+	$current_orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( (string) $_GET['orderby'] ) ) : 'menu_order';
 
-			<?php
-			if ( is_array( $categories ) ) :
-				foreach ( $categories as $term ) :
-					if ( ! $term instanceof \WP_Term || 'uncategorized' === $term->slug ) {
-						continue;
-					}
-					$term_url = 'page' === $mode
-						? add_query_arg( 'product_cat', $term->slug, $shop_url )
-						: get_term_link( $term );
-					if ( is_wp_error( $term_url ) ) {
-						continue;
-					}
-					$is_current = $active_cat_slug === $term->slug;
-					?>
+	$all_products_url = $shop_url;
+	if ( '' !== $current_orderby && 'menu_order' !== $current_orderby ) {
+		$all_products_url = add_query_arg( 'orderby', $current_orderby, $all_products_url );
+	}
+
+	$search_action = 'page' === $mode ? $shop_url : home_url( '/' );
+	$sort_action   = 'page' === $mode
+		? $shop_url
+		: ( '' !== $search_query
+			? home_url( '/' )
+			: ( is_tax( 'product_cat' ) && '' !== $active_cat_slug ? (string) get_term_link( $active_cat_slug, 'product_cat' ) : $shop_url ) );
+	if ( ! is_string( $sort_action ) || '' === $sort_action ) {
+		$sort_action = $shop_url;
+	}
+
+	$sort_options = filter_catalog_orderby( array() );
+	if ( '' !== $search_query && ! isset( $sort_options['relevance'] ) ) {
+		$sort_options = array_merge(
+			array( 'relevance' => __( 'Urutkan: Relevansi', 'archondigital-theme' ) ),
+			$sort_options
+		);
+	}
+	if ( ! isset( $sort_options[ $current_orderby ] ) ) {
+		$current_orderby = 'menu_order';
+	}
+
+	$search_icon = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
+		? \ArchonDigital\Theme\get_icon_svg( 'search', 18 )
+		: '';
+	?>
+	<section class="ad-discovery-bar" aria-label="<?php echo esc_attr__( 'Kontrol filter dan pengurutan katalog produk', 'archondigital-theme' ); ?>">
+		<div class="ad-container-wide">
+			<div class="ad-wc-toolbar">
+				<nav class="ad-filter-bar" aria-label="<?php echo esc_attr__( 'Filter kategori produk', 'archondigital-theme' ); ?>">
 					<a
 						class="ad-filter-btn"
-						href="<?php echo esc_url( (string) $term_url ); ?>"
-						aria-current="<?php echo esc_attr( $is_current ? 'true' : 'false' ); ?>"
-						<?php echo $is_current ? 'aria-pressed="true"' : 'aria-pressed="false"'; ?>
-					><?php echo esc_html( $term->name ); ?></a>
-					<?php
-				endforeach;
-			endif;
-			?>
-		</div>
+						href="<?php echo esc_url( $all_products_url ); ?>"
+						aria-current="<?php echo esc_attr( '' === $active_cat_slug ? 'true' : 'false' ); ?>"
+						<?php echo '' === $active_cat_slug ? 'aria-pressed="true"' : 'aria-pressed="false"'; ?>
+					><?php echo esc_html__( 'Semua Produk', 'archondigital-theme' ); ?></a>
 
-		<form role="search" method="get" class="ad-wc-search-form" action="<?php echo esc_url( home_url( '/' ) ); ?>">
-			<input type="hidden" name="post_type" value="product" />
-			<?php if ( '' !== $active_cat_slug ) : ?>
-				<input type="hidden" name="product_cat" value="<?php echo esc_attr( $active_cat_slug ); ?>" />
-			<?php endif; ?>
-			<label for="ad-wc-product-search" class="screen-reader-text"><?php echo esc_html__( 'Cari produk digital', 'archondigital-theme' ); ?></label>
-			<input
-				id="ad-wc-product-search"
-				type="search"
-				class="ad-input"
-				name="s"
-				value="<?php echo esc_attr( $search_query ); ?>"
-				placeholder="<?php echo esc_attr__( 'Cari produk digital...', 'archondigital-theme' ); ?>"
-			/>
-			<button type="submit" class="ad-btn ad-btn-primary"><?php echo esc_html__( 'Cari', 'archondigital-theme' ); ?></button>
-		</form>
-	</div>
+					<?php
+					if ( is_array( $categories ) ) :
+						foreach ( $categories as $term ) :
+							if ( ! $term instanceof \WP_Term || 'uncategorized' === $term->slug ) {
+								continue;
+							}
+							$term_url = 'page' === $mode
+								? add_query_arg( 'product_cat', $term->slug, $shop_url )
+								: get_term_link( $term );
+							if ( is_wp_error( $term_url ) ) {
+								continue;
+							}
+							if ( '' !== $current_orderby && 'menu_order' !== $current_orderby ) {
+								$term_url = add_query_arg( 'orderby', $current_orderby, (string) $term_url );
+							}
+							if ( '' !== $search_query && 'page' === $mode ) {
+								$term_url = add_query_arg( 's', $search_query, (string) $term_url );
+							}
+							$is_current = $active_cat_slug === $term->slug;
+							?>
+							<a
+								class="ad-filter-btn"
+								href="<?php echo esc_url( (string) $term_url ); ?>"
+								aria-current="<?php echo esc_attr( $is_current ? 'true' : 'false' ); ?>"
+								<?php echo $is_current ? 'aria-pressed="true"' : 'aria-pressed="false"'; ?>
+							><?php echo esc_html( $term->name ); ?></a>
+							<?php
+						endforeach;
+					endif;
+					?>
+				</nav>
+
+				<div class="ad-wc-toolbar__controls">
+					<form role="search" method="get" class="ad-wc-search-form" action="<?php echo esc_url( $search_action ); ?>">
+						<?php if ( 'archive' === $mode ) : ?>
+							<input type="hidden" name="post_type" value="product" />
+						<?php endif; ?>
+						<?php if ( '' !== $active_cat_slug && 'uncategorized' !== $active_cat_slug ) : ?>
+							<input type="hidden" name="product_cat" value="<?php echo esc_attr( $active_cat_slug ); ?>" />
+						<?php endif; ?>
+						<?php if ( '' !== $current_orderby && 'menu_order' !== $current_orderby ) : ?>
+							<input type="hidden" name="orderby" value="<?php echo esc_attr( $current_orderby ); ?>" />
+						<?php endif; ?>
+						<label for="ad-wc-product-search" class="screen-reader-text"><?php echo esc_html__( 'Filter produk berdasarkan kata kunci', 'archondigital-theme' ); ?></label>
+						<div class="ad-toolbar-search-input-wrap">
+							<span class="ad-toolbar-search-input-wrap__icon" aria-hidden="true"><?php echo $search_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?></span>
+							<input
+								id="ad-wc-product-search"
+								type="search"
+								class="ad-toolbar-search-input"
+								name="s"
+								value="<?php echo esc_attr( $search_query ); ?>"
+								placeholder="<?php echo esc_attr__( 'Filter katalog...', 'archondigital-theme' ); ?>"
+							/>
+						</div>
+					</form>
+
+					<form method="get" class="woocommerce-ordering ad-toolbar-sort-form" action="<?php echo esc_url( $sort_action ); ?>">
+						<?php if ( 'archive' === $mode && '' !== $search_query ) : ?>
+							<input type="hidden" name="post_type" value="product" />
+						<?php endif; ?>
+						<?php if ( '' !== $search_query ) : ?>
+							<input type="hidden" name="s" value="<?php echo esc_attr( $search_query ); ?>" />
+						<?php endif; ?>
+						<?php if ( 'page' === $mode && '' !== $active_cat_slug && 'uncategorized' !== $active_cat_slug ) : ?>
+							<input type="hidden" name="product_cat" value="<?php echo esc_attr( $active_cat_slug ); ?>" />
+						<?php endif; ?>
+						<label for="ad-wc-orderby" class="ad-toolbar-sort-label">
+							<span class="ad-toolbar-sort-label__text"><?php echo esc_html__( 'Urutkan', 'archondigital-theme' ); ?></span>
+							<select
+								id="ad-wc-orderby"
+								name="orderby"
+								class="orderby ad-select ad-toolbar-sort-select"
+								data-ad-auto-submit="true"
+								aria-label="<?php echo esc_attr__( 'Urutkan produk', 'archondigital-theme' ); ?>"
+							>
+								<?php foreach ( $sort_options as $id => $label ) : ?>
+									<option value="<?php echo esc_attr( $id ); ?>" <?php selected( $current_orderby, $id ); ?>>
+										<?php echo esc_html( $label ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+						<noscript>
+							<button type="submit" class="ad-btn ad-btn-outline-light"><?php echo esc_html__( 'Terapkan', 'archondigital-theme' ); ?></button>
+						</noscript>
+					</form>
+				</div>
+			</div>
+		</div>
+	</section>
+	<?php
+}
+
+/**
+ * Render Technical Assurance 3-column dark band above the global site footer on catalog pages.
+ */
+function render_store_assurance_band(): void {
+	$bolt_icon     = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' ) ? \ArchonDigital\Theme\get_icon_svg( 'bolt', 22 ) : '';
+	$code_icon     = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' ) ? \ArchonDigital\Theme\get_icon_svg( 'code', 22 ) : '';
+	$verified_icon = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' ) ? \ArchonDigital\Theme\get_icon_svg( 'verified', 22 ) : '';
+	?>
+	<section class="ad-store-assurance-band" aria-label="<?php echo esc_attr__( 'Jaminan teknis produk digital', 'archondigital-theme' ); ?>">
+		<div class="ad-container-wide">
+			<div class="ad-store-assurance-grid">
+				<div class="ad-store-assurance-item">
+					<span class="ad-store-assurance-item__icon" aria-hidden="true"><?php echo $bolt_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?></span>
+					<div>
+						<h2 class="ad-store-assurance-item__title"><?php echo esc_html__( 'Pengiriman Digital Instan', 'archondigital-theme' ); ?></h2>
+						<p class="ad-store-assurance-item__desc"><?php echo esc_html__( 'Akses langsung ke arsip produk, riwayat pesanan, dan halaman unduhan setelah pembayaran terkonfirmasi.', 'archondigital-theme' ); ?></p>
+					</div>
+				</div>
+				<div class="ad-store-assurance-item">
+					<span class="ad-store-assurance-item__icon" aria-hidden="true"><?php echo $code_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?></span>
+					<div>
+						<h2 class="ad-store-assurance-item__title"><?php echo esc_html__( 'Standar Rekayasa Bersih', 'archondigital-theme' ); ?></h2>
+						<p class="ad-store-assurance-item__desc"><?php echo esc_html__( 'Dikembangkan mengikuti standar arsitektur WordPress dan WooCommerce yang modular, ringan, dan siap produksi.', 'archondigital-theme' ); ?></p>
+					</div>
+				</div>
+				<div class="ad-store-assurance-item">
+					<span class="ad-store-assurance-item__icon" aria-hidden="true"><?php echo $verified_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG helper. ?></span>
+					<div>
+						<h2 class="ad-store-assurance-item__title"><?php echo esc_html__( 'Dokumentasi & Dukungan Teknis', 'archondigital-theme' ); ?></h2>
+						<p class="ad-store-assurance-item__desc"><?php echo esc_html__( 'Panduan penggunaan yang jelas, transparansi pembaruan, serta dukungan melalui Client Portal resmi.', 'archondigital-theme' ); ?></p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
 	<?php
 }
 

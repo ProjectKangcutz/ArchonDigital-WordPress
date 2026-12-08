@@ -398,6 +398,11 @@
 			"name": "page-contact",
 			"title": "ArchonDigital — Contact",
 			"postTypes": [ "page" ]
+		},
+		{
+			"name": "page-articles",
+			"title": "ArchonDigital — Articles Journal",
+			"postTypes": [ "page" ]
 		}
 	]
 }

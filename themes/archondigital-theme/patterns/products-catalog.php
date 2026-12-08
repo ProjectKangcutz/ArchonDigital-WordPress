@@ -3,7 +3,7 @@
  * Title: Halaman Katalog Produk Digital (WooCommerce)
  * Slug: archondigital-theme/products-catalog
  * Categories: archondigital-pages
- * Description: Katalog produk digital WooCommerce dengan filter kategori, pencarian, pengurutan, pagination, dan empty state tanpa data palsu.
+ * Description: Katalog produk digital WooCommerce dengan hero sinematik, discovery toolbar, filter kategori, pencarian, pengurutan, pagination, dan empty state tanpa data palsu.
  *
  * @package ArchonDigital\Theme
  */
@@ -11,33 +11,21 @@
 defined( 'ABSPATH' ) || exit;
 
 $wc_active = class_exists( 'WooCommerce' ) && function_exists( 'WC' );
+$page_url  = get_permalink();
+if ( ! is_string( $page_url ) || '' === $page_url ) {
+	$page_url = home_url( '/products/' );
+}
+
+if ( function_exists( 'ArchonDigital\\Theme\\WooCommerce\\render_shop_header' ) ) {
+	\ArchonDigital\Theme\WooCommerce\render_shop_header( 'page' );
+}
+
+if ( $wc_active && function_exists( 'ArchonDigital\\Theme\\WooCommerce\\render_shop_toolbar' ) ) {
+	\ArchonDigital\Theme\WooCommerce\render_shop_toolbar( 'page' );
+}
 ?>
-<!-- wp:group {"align":"full","className":"ad-section-compact ad-wc-page-header","style":{"border":{"bottom":{"color":"var:preset|color|border","width":"1px"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull ad-section-compact ad-wc-page-header has-surface-background-color has-background" style="border-bottom-color:var(--wp--preset--color--border);border-bottom-width:1px">
-	<!-- wp:group {"className":"ad-container-wide","layout":{"type":"default"}} -->
-	<div class="wp-block-group ad-container-wide">
-		<!-- wp:html -->
-		<nav class="ad-breadcrumb" aria-label="<?php echo esc_attr__( 'Breadcrumb', 'archondigital-theme' ); ?>">
-			<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo esc_html__( 'Beranda', 'archondigital-theme' ); ?></a>
-			<span aria-hidden="true">/</span>
-			<span><?php echo esc_html__( 'Produk Digital', 'archondigital-theme' ); ?></span>
-		</nav>
-		<!-- /wp:html -->
-
-		<!-- wp:heading {"level":1,"style":{"spacing":{"margin":{"top":"0","bottom":"var:preset|spacing|20"}}}} -->
-		<h1 class="wp-block-heading" style="margin-top:0;margin-bottom:var(--wp--preset--spacing--20)"><?php echo esc_html__( 'Katalog Produk Digital', 'archondigital-theme' ); ?></h1>
-		<!-- /wp:heading -->
-
-		<!-- wp:paragraph {"textColor":"slate","style":{"spacing":{"margin":{"bottom":"0"}}}} -->
-		<p class="has-slate-color has-text-color" style="margin-bottom:0"><?php echo esc_html__( 'Katalog produk digital resmi ArchonDigital yang dikelola langsung melalui WooCommerce lengkap dengan variasi lisensi, keranjang, dan akses unduhan.', 'archondigital-theme' ); ?></p>
-		<!-- /wp:paragraph -->
-	</div>
-	<!-- /wp:group -->
-</div>
-<!-- /wp:group -->
-
-<!-- wp:group {"align":"full","className":"ad-section ad-wc-section","backgroundColor":"white","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull ad-section ad-wc-section has-white-background-color has-background">
+<!-- wp:group {"align":"full","className":"ad-section ad-wc-section ad-wc-catalog-surface","backgroundColor":"surface","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull ad-section ad-wc-section ad-wc-catalog-surface has-surface-background-color has-background">
 	<!-- wp:group {"className":"ad-container-wide","layout":{"type":"default"}} -->
 	<div class="wp-block-group ad-container-wide">
 		<?php if ( ! $wc_active ) : ?>
@@ -52,32 +40,35 @@ $wc_active = class_exists( 'WooCommerce' ) && function_exists( 'WC' );
 		<?php else : ?>
 			<div class="woocommerce ad-wc-catalog-page">
 				<?php
-				if ( function_exists( 'ArchonDigital\\Theme\\WooCommerce\\render_shop_toolbar' ) ) {
-					\ArchonDigital\Theme\WooCommerce\render_shop_toolbar( 'page' );
-				}
-
 				if ( function_exists( 'wc_print_notices' ) ) {
 					wc_print_notices();
 				}
 
-				$paged = max( 1, absint( get_query_var( 'paged' ) ? get_query_var( 'paged' ) : ( get_query_var( 'page' ) ? get_query_var( 'page' ) : 1 ) ) );
+				$paged    = max( 1, absint( get_query_var( 'paged' ) ? get_query_var( 'paged' ) : ( get_query_var( 'page' ) ? get_query_var( 'page' ) : 1 ) ) );
 				$per_page = (int) apply_filters( 'loop_shop_per_page', wc_get_default_products_per_row() * wc_get_default_product_rows_per_page() );
 				if ( $per_page <= 0 ) {
 					$per_page = 12;
 				}
 
-				$ordering_args = WC()->query->get_catalog_ordering_args();
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog ordering query arg.
+				$orderby_val   = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( (string) $_GET['orderby'] ) ) : '';
+				$ordering_args = '' !== $orderby_val
+					? WC()->query->get_catalog_ordering_args( $orderby_val )
+					: WC()->query->get_catalog_ordering_args();
 				$tax_query     = WC()->query->get_tax_query();
 
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog category filter query arg.
 				$selected_cat = isset( $_GET['product_cat'] ) ? sanitize_title( wp_unslash( (string) $_GET['product_cat'] ) ) : '';
-				if ( '' !== $selected_cat ) {
+				if ( '' !== $selected_cat && 'uncategorized' !== $selected_cat ) {
 					$tax_query[] = array(
 						'taxonomy' => 'product_cat',
 						'field'    => 'slug',
 						'terms'    => $selected_cat,
 					);
 				}
+
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog keyword filter query arg.
+				$search_query = isset( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) ) : '';
 
 				$query_args = array(
 					'post_type'           => 'product',
@@ -90,6 +81,14 @@ $wc_active = class_exists( 'WooCommerce' ) && function_exists( 'WC' );
 					'meta_query'          => WC()->query->get_meta_query(),
 					'tax_query'           => $tax_query,
 				);
+
+				if ( '' !== $search_query ) {
+					$query_args['s'] = $search_query;
+					if ( 'relevance' === $orderby_val ) {
+						$query_args['orderby'] = 'relevance';
+						$query_args['order']   = 'DESC';
+					}
+				}
 
 				if ( ! empty( $ordering_args['meta_key'] ) ) {
 					$query_args['meta_key'] = $ordering_args['meta_key']; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
@@ -107,14 +106,23 @@ $wc_active = class_exists( 'WooCommerce' ) && function_exists( 'WC' );
 				if ( $products_query->have_posts() ) :
 					?>
 					<div class="ad-wc-loop-controls">
-						<?php woocommerce_result_count(); ?>
-						<?php woocommerce_catalog_ordering(); ?>
+						<?php
+						woocommerce_result_count();
+						if ( function_exists( 'ArchonDigital\\Theme\\WooCommerce\\render_loop_reset_link' ) ) {
+							\ArchonDigital\Theme\WooCommerce\render_loop_reset_link( $page_url );
+						}
+						?>
 					</div>
 					<?php
 					woocommerce_product_loop_start();
 
 					while ( $products_query->have_posts() ) :
 						$products_query->the_post();
+						$post_slug  = (string) get_post_field( 'post_name', get_the_ID() );
+						$post_title = trim( (string) get_the_title() );
+						if ( '' === $post_title || 'no-title' === $post_slug ) {
+							continue;
+						}
 						if ( function_exists( 'wc_setup_product_data' ) ) {
 							wc_setup_product_data( $GLOBALS['post'] );
 						}
@@ -125,7 +133,11 @@ $wc_active = class_exists( 'WooCommerce' ) && function_exists( 'WC' );
 
 					woocommerce_pagination();
 				else :
-					do_action( 'woocommerce_no_products_found' );
+					if ( function_exists( 'ArchonDigital\\Theme\\WooCommerce\\render_empty_products_state' ) ) {
+						\ArchonDigital\Theme\WooCommerce\render_empty_products_state( $page_url );
+					} else {
+						do_action( 'woocommerce_no_products_found' );
+					}
 				endif;
 
 				wc_reset_loop();
@@ -137,3 +149,7 @@ $wc_active = class_exists( 'WooCommerce' ) && function_exists( 'WC' );
 	<!-- /wp:group -->
 </div>
 <!-- /wp:group -->
+<?php
+if ( function_exists( 'ArchonDigital\\Theme\\WooCommerce\\render_store_assurance_band' ) ) {
+	\ArchonDigital\Theme\WooCommerce\render_store_assurance_band();
+}

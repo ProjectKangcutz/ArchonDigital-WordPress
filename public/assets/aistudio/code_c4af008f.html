@@ -1,0 +1,684 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Artikel &amp; Wawasan Digital — ArchonDigital Editorial Journal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-navy': '#10243B',
+        'on-primary-navy': '#FFFFFF',
+        'deep-background': '#000E20',
+        'on-deep-background': '#F3F6FA',
+        'accent-cyan': '#29D5E8',
+        'on-accent-cyan': '#001F23',
+        'light-background': '#F3F6FA',
+        'white': '#FFFFFF',
+        'primary': '#10243B',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#1E3149',
+        'on-primary-container': '#D3E4FF',
+        'secondary': '#006973',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#CEF8FF',
+        'on-secondary-container': '#001F23',
+        'surface': '#F3F6FA',
+        'on-surface': '#10243B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EEF1F5',
+        'surface-container': '#E0E3E7',
+        'surface-container-high': '#D3E4FF',
+        'on-surface-variant': '#44474D',
+        'outline': '#74777E',
+        'outline-variant': '#C4C6CD',
+        'dark-surface': '#000E20',
+        'on-dark-surface': '#F3F6FA',
+        'dark-surface-elevated': '#071C33',
+        'dark-surface-card': '#10243B',
+        'dark-outline': '#1E3149',
+        'dark-on-surface-muted': '#99ACC9',
+        'success': '#006973',
+        'on-success': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .tech-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(41, 213, 232, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(41, 213, 232, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Global Navigation (Consistent with ArchonDigital Shell) -->
+    <header class="bg-deep-background border-b border-dark-outline sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+        <a href="#top" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan rounded-sm">
+          <span class="w-7 h-7 rounded-sm bg-dark-surface-card border border-dark-outline flex items-center justify-center">
+            <span class="w-2.5 h-2.5 bg-accent-cyan rounded-sm"></span>
+          </span>
+          <span class="font-display text-title-md text-on-dark-surface tracking-tight" data-design-text-token="title-md">ArchonDigital</span>
+        </a>
+
+        <nav aria-label="Navigasi utama" class="hidden md:flex items-center gap-gutter-xl">
+          <a href="#beranda" class="font-label text-label-md text-dark-on-surface-muted hover:text-on-dark-surface transition-colors duration-state-change" data-design-text-token="label-md">Beranda</a>
+          <a href="#layanan" class="font-label text-label-md text-dark-on-surface-muted hover:text-on-dark-surface transition-colors duration-state-change" data-design-text-token="label-md">Layanan</a>
+          <a href="#portofolio" class="font-label text-label-md text-dark-on-surface-muted hover:text-on-dark-surface transition-colors duration-state-change" data-design-text-token="label-md">Portofolio</a>
+          <a href="#produk" class="font-label text-label-md text-dark-on-surface-muted hover:text-on-dark-surface transition-colors duration-state-change" data-design-text-token="label-md">Produk</a>
+          <a href="#artikel" class="font-label text-label-md text-accent-cyan border-b-2 border-accent-cyan py-5" aria-current="page" data-design-text-token="label-md">Artikel</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="#konsultasi" class="inline-flex items-center px-4 py-2 rounded bg-accent-cyan text-on-accent-cyan font-label text-label-md hover:bg-secondary-container transition-colors duration-state-change" data-design-text-token="label-md">
+            Hubungi Kami
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- A. Editorial Hero -->
+    <section id="top" class="bg-deep-background tech-grid-bg border-b border-dark-outline">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-12 md:py-16">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-accent-cyan shrink-0" aria-hidden="true"></span>
+              <span class="font-mono text-label-sm uppercase text-accent-cyan tracking-wider" data-design-text-token="label-sm">
+                ARCHONDIGITAL / INSIGHTS
+              </span>
+            </div>
+
+            <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-dark-surface text-balance" data-design-text-token="display-lg">
+              Wawasan Digital untuk Membangun Bisnis Lebih Baik.
+            </h1>
+
+            <p class="font-body text-body-lg text-dark-on-surface-muted max-w-2xl text-pretty" data-design-text-token="body-lg">
+              Artikel, panduan, dan perspektif praktis seputar website, WordPress, e-commerce, dan teknologi digital untuk mendukung pertumbuhan bisnis.
+            </p>
+
+            <!-- Editorial Search Form (WordPress ?s= compatible) -->
+            <form id="hero-search-form" data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="mt-2 w-full max-w-xl">
+              <div class="flex items-center w-full bg-dark-surface-card border border-dark-outline rounded overflow-hidden focus-within:border-accent-cyan transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[20px] text-dark-on-surface-muted pl-4" aria-hidden="true">search</span>
+                <input id="hero-search-input" name="s" type="search" aria-label="Cari artikel atau panduan" placeholder="Cari artikel, topik WordPress, atau tips bisnis..." class="w-full border-0 bg-transparent px-3 py-3.5 text-body-md text-on-dark-surface placeholder:text-dark-on-surface-muted focus:ring-0">
+                <button type="submit" aria-label="Cari artikel" class="m-1.5 px-5 py-2.5 rounded-sm bg-accent-cyan text-on-accent-cyan font-label text-label-md hover:bg-secondary-container transition-colors duration-state-change shrink-0">
+                  <span data-design-text-token="label-md">Cari Artikel</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Editorial Visual Preview Frame -->
+          <div class="lg:col-span-5">
+            <div class="bg-dark-surface-elevated border border-dark-outline rounded-lg overflow-hidden">
+              <div class="aspect-[16/10] w-full overflow-hidden border-b border-dark-outline">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAK7Jumo0vjD88fUmj2XZ9jN1-iyyPNWzRBncVaZwBVNDSjE-JapXpf0KTL94eUe6mttW9vGpWdBTq7W2Je9r69URFH4hI2WkTNLa2CLjrvdtlRojNCS5Ou7b7oektBCIElk5X4SGJrP9-qiZdo3eXfXcA0Ytp6EdlIB6FHAU1LbCi_fFqgPCFXDQi5PcZvCBMy4lZ2CXngXCr4X6bH52RMIiAiQupaAq1eVqrlQv4-6-w6P6wEzSo8Qc1C9_pBvaAVUHHvrJ7t8Q" alt="Ruang kerja rekayasa web ArchonDigital untuk publikasi artikel teknologi" class="w-full h-full object-cover">
+              </div>
+              <div class="p-gutter-md flex items-center justify-between gap-gutter-sm">
+                <span class="font-mono text-mono-sm text-dark-on-surface-muted" data-design-text-token="mono-sm">ARCHON // EDITORIAL JOURNAL</span>
+                <span class="font-mono text-mono-sm text-accent-cyan" data-design-text-token="mono-sm">WORDPRESS ARCHIVE</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- B. Featured Article (Sticky / Latest WordPress Post) -->
+    <section aria-label="Artikel pilihan" class="bg-surface border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-12">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+          <div class="lg:col-span-7 bg-dark-surface-elevated aspect-[16/10] lg:aspect-auto w-full overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrB2M8T4gUmH1J36hp_ovb0Fn_Xp5ouk5ZRWdKPB6-9n700oY7mg72DNfaODpgDMROcJkcnTpN7b3-iNZSomJyIu02q7j_NoSgdpQzau5d1gsx0F3U8iA8pj2_kkzAauKnWZ0wdzE5DSfTakkMx4792vjPoPQn-DYCHWMVJWPfb7-lBm7tNnX9Y0CFetV1w4h6MBx4OFZs5DHZ11EaCBFR5fPImtMPX03Z02PiIPnFwX7RBtS81JudhaA24vbaL3cRBT" alt="Ilustrasi optimasi arsitektur website WordPress untuk kecepatan dan stabilitas bisnis" class="w-full h-full object-cover">
+          </div>
+          <div class="lg:col-span-5 p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-sm bg-secondary-container text-on-secondary-container font-mono text-label-sm uppercase" data-design-text-token="label-sm">
+                  ARTIKEL PILIHAN
+                </span>
+                <span class="font-mono text-label-sm uppercase text-secondary" data-design-text-token="label-sm">
+                  Website &amp; Development
+                </span>
+              </div>
+
+              <h2 class="font-headline text-headline-lg-mobile md:text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+                Panduan Arsitektur Website Profesional untuk Meningkatkan Kredibilitas UMKM
+              </h2>
+
+              <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                Memahami fondasi struktur halaman, kecepatan muat, dan kejelasan informasi agar website bisnis mampu membangun kepercayaan calon pelanggan sejak kunjungan pertama.
+              </p>
+            </div>
+
+            <div class="pt-4 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3 font-mono text-mono-sm text-on-surface-variant">
+                <span data-design-text-token="mono-sm">18 Nov 2026</span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="mono-sm">6 menit baca</span>
+              </div>
+
+              <a href="#baca-artikel-pilihan" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Baca Artikel</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- C. Category Navigation & E. Search and Filtering Toolbar -->
+    <section aria-label="Navigasi kategori dan filter artikel" class="bg-surface-container-lowest border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-gutter-md flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+
+        <!-- Category Chips (WordPress Categories) -->
+        <nav aria-label="Kategori artikel" class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+          <button type="button" data-category="all" data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-primary text-on-primary border border-primary font-label text-label-md transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Semua Artikel</span>
+          </button>
+          <button type="button" data-category="website" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-md hover:border-primary hover:text-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Website &amp; Development</span>
+          </button>
+          <button type="button" data-category="wordpress" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-md hover:border-primary hover:text-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">WordPress</span>
+          </button>
+          <button type="button" data-category="ecommerce" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-md hover:border-primary hover:text-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">E-Commerce</span>
+          </button>
+          <button type="button" data-category="teknologi" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-md hover:border-primary hover:text-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Teknologi Digital</span>
+          </button>
+          <button type="button" data-category="bisnis" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-md hover:border-primary hover:text-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Tips Bisnis</span>
+          </button>
+        </nav>
+
+        <!-- Compact Search & Sort Controls -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm shrink-0">
+          <div class="flex items-center bg-surface-container-lowest border border-outline-variant rounded overflow-hidden focus-within:border-secondary focus-within:ring-2 focus-within:ring-secondary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant pl-3" aria-hidden="true">search</span>
+            <input id="toolbar-search-input" type="search" aria-label="Filter artikel" placeholder="Filter judul artikel..." class="w-full sm:w-44 border-0 bg-transparent px-2.5 py-2 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+          </div>
+
+          <label data-component-id="select-native" data-component-type="select" data-component-variant="native" class="inline-flex items-center gap-2">
+            <span class="font-mono text-label-sm uppercase text-on-surface-variant shrink-0" data-design-text-token="label-sm">Urutkan</span>
+            <select id="sort-select" aria-label="Urutkan artikel" class="rounded bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface py-2 pl-3 pr-9 focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition-colors duration-state-change">
+              <option value="latest" selected data-design-text-token="body-md">Terbaru</option>
+              <option value="title-asc" data-design-text-token="body-md">Judul A–Z</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- D. Article Grid + F. Empty State + Pagination -->
+    <main class="flex-1 bg-surface">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-12">
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-gutter-lg">
+          <p id="results-summary" class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">
+            ARSIP ARTIKEL · SEMUA KATEGORI
+          </p>
+          <button id="reset-filters-btn" type="button" class="hidden font-label text-label-md text-secondary hover:text-primary transition-colors duration-state-change" data-design-text-token="label-md">
+            Reset filter
+          </button>
+        </div>
+
+        <!-- 3-Column Desktop / 2-Column Tablet Editorial Grid -->
+        <div id="article-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+
+          <!-- Article 1 -->
+          <article data-article-card data-category="wordpress" data-latest="6" data-title="Checklist Keamanan Dasar WordPress untuk Website Perusahaan dan UMKM" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between h-full transition-colors duration-surface-enter ease-surface-enter hover:border-primary">
+            <div>
+              <div class="bg-dark-surface-elevated aspect-[16/9] w-full overflow-hidden border-b border-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCyrqPdWKodv78CnoGC6hU2MAbfvlBQ6IvbLGBX7oaGT_pFz50ONsMrmJSf-GkW4TgO_SJdwkHwJeKxlMFNeDjmU8nciyegOHMRyDLtOlX-zlB8-8542y-o123HSibw3UddOP8cHleSEYP9u4O8UdH7To1_HXF6d20Sm-PYhP4yN5C7b_zTJEN7rENtiqek2c3szel6vFe2gJyQE9IqPWbm4GjPXBYY3kC8JMIZufNAGsWw-20wkIcUa86igUDkR2Qf" alt="Ilustrasi keamanan server dan arsitektur perlindungan WordPress" class="w-full h-full object-cover">
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-3">
+                <span class="font-mono text-label-sm uppercase text-secondary" data-design-text-token="label-sm">
+                  WordPress
+                </span>
+                <h3 class="font-title text-title-lg text-on-surface text-balance" data-design-text-token="title-lg">
+                  Checklist Keamanan Dasar WordPress untuk Website Perusahaan dan UMKM
+                </h3>
+                <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Langkah praktis menjaga instalasi WordPress tetap aman melalui pembaruan rutin, pembatasan akses login, dan pencadangan terjadwal.
+                </p>
+              </div>
+            </div>
+            <footer class="px-gutter-lg py-gutter-md bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 font-mono text-mono-sm text-on-surface-variant">
+                <span data-design-text-token="mono-sm">14 Nov 2026</span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="mono-sm">5 mnt</span>
+              </div>
+              <a href="#artikel-1" class="inline-flex items-center gap-1 font-label text-label-md text-secondary hover:text-primary transition-colors" data-design-text-token="label-md">
+                <span>Baca Selengkapnya</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Article 2 -->
+          <article data-article-card data-category="ecommerce" data-latest="5" data-title="Membangun Toko Online WooCommerce yang Siap Menerima Pembayaran Lokal" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between h-full transition-colors duration-surface-enter ease-surface-enter hover:border-primary">
+            <div>
+              <div class="bg-dark-surface-elevated aspect-[16/9] w-full overflow-hidden border-b border-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZbsYPKb0iZY7Wvwa2wHrPNcwIB3xah3Yp4nx2MEBAiDQ5w5RXdYTiV-vedCoSCOeGoEX5Co5ncERtqsvlZBtvXaxsIuGAEf2wu9Qugqpw9QSNLolvdYxJVhipRHBOQlZdd1c8FBzlTtMsYKo8hVxubSrShLNjWCm-RXOleLFqjfyYOd0l94iTV631hBzZqF6SajNVMZzIhg9sMalW-hh-A7KEGl23N1KrbNBcO_iapX6Jwo7IUmlywXUF4Z6e4d7i" alt="Pemilik usaha mengelola pesanan toko online WooCommerce" class="w-full h-full object-cover">
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-3">
+                <span class="font-mono text-label-sm uppercase text-secondary" data-design-text-token="label-sm">
+                  E-Commerce
+                </span>
+                <h3 class="font-title text-title-lg text-on-surface text-balance" data-design-text-token="title-lg">
+                  Membangun Toko Online WooCommerce yang Siap Menerima Pembayaran Lokal
+                </h3>
+                <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Panduan menyusun katalog produk, integrasi payment gateway Indonesia, serta alur checkout yang ringkas bagi pembeli.
+                </p>
+              </div>
+            </div>
+            <footer class="px-gutter-lg py-gutter-md bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 font-mono text-mono-sm text-on-surface-variant">
+                <span data-design-text-token="mono-sm">10 Nov 2026</span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="mono-sm">7 mnt</span>
+              </div>
+              <a href="#artikel-2" class="inline-flex items-center gap-1 font-label text-label-md text-secondary hover:text-primary transition-colors" data-design-text-token="label-md">
+                <span>Baca Selengkapnya</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Article 3 -->
+          <article data-article-card data-category="website" data-latest="4" data-title="Mengoptimalkan Core Web Vitals agar Website Bisnis Lebih Cepat Diakses" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between h-full transition-colors duration-surface-enter ease-surface-enter hover:border-primary">
+            <div>
+              <div class="bg-dark-surface-elevated aspect-[16/9] w-full overflow-hidden border-b border-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrB2M8T4gUmH1J36hp_ovb0Fn_Xp5ouk5ZRWdKPB6-9n700oY7mg72DNfaODpgDMROcJkcnTpN7b3-iNZSomJyIu02q7j_NoSgdpQzau5d1gsx0F3U8iA8pj2_kkzAauKnWZ0wdzE5DSfTakkMx4792vjPoPQn-DYCHWMVJWPfb7-lBm7tNnX9Y0CFetV1w4h6MBx4OFZs5DHZ11EaCBFR5fPImtMPX03Z02PiIPnFwX7RBtS81JudhaA24vbaL3cRBT" alt="Pengujian performa dan kecepatan muat halaman website modern" class="w-full h-full object-cover">
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-3">
+                <span class="font-mono text-label-sm uppercase text-secondary" data-design-text-token="label-sm">
+                  Website &amp; Development
+                </span>
+                <h3 class="font-title text-title-lg text-on-surface text-balance" data-design-text-token="title-lg">
+                  Mengoptimalkan Core Web Vitals agar Website Bisnis Lebih Cepat Diakses
+                </h3>
+                <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Memahami pengaruh ukuran gambar, font web, dan caching server terhadap pengalaman pengunjung di perangkat mobile.
+                </p>
+              </div>
+            </div>
+            <footer class="px-gutter-lg py-gutter-md bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 font-mono text-mono-sm text-on-surface-variant">
+                <span data-design-text-token="mono-sm">05 Nov 2026</span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="mono-sm">5 mnt</span>
+              </div>
+              <a href="#artikel-3" class="inline-flex items-center gap-1 font-label text-label-md text-secondary hover:text-primary transition-colors" data-design-text-token="label-md">
+                <span>Baca Selengkapnya</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Article 4 -->
+          <article data-article-card data-category="teknologi" data-latest="3" data-title="Kapan Bisnis Membutuhkan Sistem Web Custom Dibanding Template Standar" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between h-full transition-colors duration-surface-enter ease-surface-enter hover:border-primary">
+            <div>
+              <div class="bg-dark-surface-elevated aspect-[16/9] w-full overflow-hidden border-b border-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAK7Jumo0vjD88fUmj2XZ9jN1-iyyPNWzRBncVaZwBVNDSjE-JapXpf0KTL94eUe6mttW9vGpWdBTq7W2Je9r69URFH4hI2WkTNLa2CLjrvdtlRojNCS5Ou7b7oektBCIElk5X4SGJrP9-qiZdo3eXfXcA0Ytp6EdlIB6FHAU1LbCi_fFqgPCFXDQi5PcZvCBMy4lZ2CXngXCr4X6bH52RMIiAiQupaAq1eVqrlQv4-6-w6P6wEzSo8Qc1C9_pBvaAVUHHvrJ7t8Q" alt="Perencanaan arsitektur sistem web custom untuk operasional perusahaan" class="w-full h-full object-cover">
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-3">
+                <span class="font-mono text-label-sm uppercase text-secondary" data-design-text-token="label-sm">
+                  Teknologi Digital
+                </span>
+                <h3 class="font-title text-title-lg text-on-surface text-balance" data-design-text-token="title-lg">
+                  Kapan Bisnis Membutuhkan Sistem Web Custom Dibanding Template Standar
+                </h3>
+                <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Evaluasi kebutuhan integrasi API, alur kerja internal, dan skalabilitas jangka panjang sebelum memilih pendekatan pengembangan.
+                </p>
+              </div>
+            </div>
+            <footer class="px-gutter-lg py-gutter-md bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 font-mono text-mono-sm text-on-surface-variant">
+                <span data-design-text-token="mono-sm">29 Okt 2026</span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="mono-sm">6 mnt</span>
+              </div>
+              <a href="#artikel-4" class="inline-flex items-center gap-1 font-label text-label-md text-secondary hover:text-primary transition-colors" data-design-text-token="label-md">
+                <span>Baca Selengkapnya</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Article 5 -->
+          <article data-article-card data-category="bisnis" data-latest="2" data-title="Menyusun Struktur Halaman Company Profile yang Menjawab Pertanyaan Klien" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between h-full transition-colors duration-surface-enter ease-surface-enter hover:border-primary">
+            <div>
+              <div class="bg-dark-surface-elevated aspect-[16/9] w-full overflow-hidden border-b border-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBhUXhzfk24mmAnj78fXARIZtirj3WaAgWoJIdwJQViikk_M4wsgF1MCfXoVNypghsttiRvw9PHG_ZgGPlD7NqKwGggI5dfmRHi84Q2QibsjK4HmvWKLnl7wl3vsqUM4i4hT-lRQveNtHnZ089b9RFcVS7RLjh3os5tOkS2PTpfTI8hCRPRomj07EVyZBZqVxJAb9sfjvxPhZMASoWEQUhPJE2D71P0NlcuBSqWUIJqfmwyzytRnbHn7KVHwbd_tqU" alt="Sketsa struktur informasi halaman company profile bisnis" class="w-full h-full object-cover">
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-3">
+                <span class="font-mono text-label-sm uppercase text-secondary" data-design-text-token="label-sm">
+                  Tips Bisnis
+                </span>
+                <h3 class="font-title text-title-lg text-on-surface text-balance" data-design-text-token="title-lg">
+                  Menyusun Struktur Halaman Company Profile yang Menjawab Pertanyaan Klien
+                </h3>
+                <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Menata profil layanan, portofolio, dan alur kontak agar calon mitra bisnis dapat memahami nilai usaha Anda dengan cepat.
+                </p>
+              </div>
+            </div>
+            <footer class="px-gutter-lg py-gutter-md bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 font-mono text-mono-sm text-on-surface-variant">
+                <span data-design-text-token="mono-sm">21 Okt 2026</span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="mono-sm">4 mnt</span>
+              </div>
+              <a href="#artikel-5" class="inline-flex items-center gap-1 font-label text-label-md text-secondary hover:text-primary transition-colors" data-design-text-token="label-md">
+                <span>Baca Selengkapnya</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Article 6 -->
+          <article data-article-card data-category="wordpress" data-latest="1" data-title="Mengenal Gutenberg Block Editor untuk Pengelolaan Konten yang Lebih Konsisten" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between h-full transition-colors duration-surface-enter ease-surface-enter hover:border-primary">
+            <div>
+              <div class="bg-dark-surface-elevated aspect-[16/9] w-full overflow-hidden border-b border-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBhUXhzfk24mmAnj78fXARIZtirj3WaAgWoJIdwJQViikk_M4wsgF1MCfXoVNypghsttiRvw9PHG_ZgGPlD7NqKwGggI5dfmRHi84Q2QibsjK4HmvWKLnl7wl3vsqUM4i4hT-lRQveNtHnZ089b9RFcVS7RLjh3os5tOkS2PTpfTI8hCRPRomj07EVyZBZqVxJAb9sfjvxPhZMASoWEQUhPJE2D71P0NlcuBSqWUIJqfmwyzytRnbHn7KVHwbd_tqU" alt="Sistem blok editorial WordPress untuk konsistensi tata letak konten" class="w-full h-full object-cover">
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-3">
+                <span class="font-mono text-label-sm uppercase text-secondary" data-design-text-token="label-sm">
+                  WordPress
+                </span>
+                <h3 class="font-title text-title-lg text-on-surface text-balance" data-design-text-token="title-lg">
+                  Mengenal Gutenberg Block Editor untuk Pengelolaan Konten yang Lebih Konsisten
+                </h3>
+                <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Cara memanfaatkan block pattern bawaan WordPress agar tim internal dapat menerbitkan artikel tanpa merusak tata letak.
+                </p>
+              </div>
+            </div>
+            <footer class="px-gutter-lg py-gutter-md bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 font-mono text-mono-sm text-on-surface-variant">
+                <span data-design-text-token="mono-sm">15 Okt 2026</span>
+                <span aria-hidden="true">·</span>
+                <span data-design-text-token="mono-sm">5 mnt</span>
+              </div>
+              <a href="#artikel-6" class="inline-flex items-center gap-1 font-label text-label-md text-secondary hover:text-primary transition-colors" data-design-text-token="label-md">
+                <span>Baca Selengkapnya</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </footer>
+          </article>
+
+        </div>
+
+        <!-- F. Article Empty State -->
+        <div id="empty-state" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="hidden bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-xl text-center max-w-xl mx-auto">
+          <span class="material-symbols-outlined text-[36px] text-on-surface-variant mb-3">article</span>
+          <h3 class="font-title text-title-lg text-on-surface mb-2" data-design-text-token="title-lg">
+            Belum Ada Artikel yang Sesuai
+          </h3>
+          <p class="font-body text-body-md text-on-surface-variant mb-6 text-pretty" data-design-text-token="body-md">
+            Tidak ditemukan artikel untuk kata kunci atau kategori yang dipilih. Atur ulang filter untuk melihat seluruh publikasi yang tersedia.
+          </p>
+          <button id="empty-reset-btn" type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-container transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Tampilkan Semua Artikel</span>
+          </button>
+        </div>
+
+        <!-- WordPress Archive Pagination -->
+        <nav aria-label="Navigasi halaman artikel" class="mt-12 pt-8 border-t border-outline-variant flex items-center justify-between gap-4">
+          <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Halaman 1 dari 2</span>
+          <div class="flex items-center gap-2">
+            <button type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant cursor-not-allowed font-label text-label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
+              <span data-design-text-token="label-md">Sebelumnya</span>
+            </button>
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-primary text-on-primary font-mono text-mono-sm" aria-current="page" data-design-text-token="mono-sm">1</span>
+            <a href="#page-2" class="inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary font-mono text-mono-sm transition-colors" data-design-text-token="mono-sm">2</a>
+            <a href="#page-2" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary font-label text-label-md transition-colors">
+              <span data-design-text-token="label-md">Selanjutnya</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+            </a>
+          </div>
+        </nav>
+
+      </div>
+    </main>
+
+    <!-- G. Closing CTA Section -->
+    <section aria-label="Ajakan konsultasi layanan" class="bg-dark-surface-elevated border-t border-dark-outline">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-14 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-xl">
+        <div class="max-w-2xl flex flex-col gap-3">
+          <span class="font-mono text-label-sm uppercase text-accent-cyan" data-design-text-token="label-sm">
+            ARCHONDIGITAL SERVICES
+          </span>
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-dark-surface text-balance" data-design-text-token="headline-lg">
+            Ubah Ide Menjadi Website Profesional.
+          </h2>
+          <p class="font-body text-body-lg text-dark-on-surface-muted text-pretty" data-design-text-token="body-lg">
+            Temukan solusi pengembangan website yang sesuai dengan kebutuhan bisnis Anda.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <a href="#layanan" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center px-5 py-3 rounded bg-accent-cyan text-on-accent-cyan font-label text-label-lg hover:bg-secondary-container transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Jelajahi Layanan</span>
+          </a>
+          <a href="#kontak" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center px-5 py-3 rounded bg-dark-surface-card text-on-dark-surface border border-dark-outline font-label text-label-lg hover:border-accent-cyan transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Hubungi ArchonDigital</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- H. Footer (Consistent with ArchonDigital Shell) -->
+    <footer class="bg-deep-background border-t border-dark-outline text-on-dark-surface">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-display text-title-md text-on-dark-surface" data-design-text-token="title-md">ArchonDigital</span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-muted" data-design-text-token="mono-sm">archondigital.web.id/articles</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-lg">
+          <a href="#beranda" class="font-body text-body-sm text-dark-on-surface-muted hover:text-on-dark-surface transition-colors" data-design-text-token="body-sm">Beranda</a>
+          <a href="#layanan" class="font-body text-body-sm text-dark-on-surface-muted hover:text-on-dark-surface transition-colors" data-design-text-token="body-sm">Layanan</a>
+          <a href="#portofolio" class="font-body text-body-sm text-dark-on-surface-muted hover:text-on-dark-surface transition-colors" data-design-text-token="body-sm">Portofolio</a>
+          <a href="#produk" class="font-body text-body-sm text-dark-on-surface-muted hover:text-on-dark-surface transition-colors" data-design-text-token="body-sm">Produk</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const heroInput = document.getElementById('hero-search-input');
+      const toolbarInput = document.getElementById('toolbar-search-input');
+      const heroForm = document.getElementById('hero-search-form');
+      const sortSelect = document.getElementById('sort-select');
+      const chips = Array.from(document.querySelectorAll('.cat-chip'));
+      const grid = document.getElementById('article-grid');
+      const cards = Array.from(document.querySelectorAll('[data-article-card]'));
+      const emptyState = document.getElementById('empty-state');
+      const resultsSummary = document.getElementById('results-summary');
+      const resetBtn = document.getElementById('reset-filters-btn');
+      const emptyResetBtn = document.getElementById('empty-reset-btn');
+
+      let activeCategory = 'all';
+      let query = '';
+
+      const catLabels = {
+        all: 'SEMUA KATEGORI',
+        website: 'WEBSITE & DEVELOPMENT',
+        wordpress: 'WORDPRESS',
+        ecommerce: 'E-COMMERCE',
+        teknologi: 'TEKNOLOGI DIGITAL',
+        bisnis: 'TIPS BISNIS'
+      };
+
+      function updateArticles() {
+        const sortBy = sortSelect.value;
+        const q = query.trim().toLowerCase();
+
+        const sorted = cards.slice().sort(function (a, b) {
+          if (sortBy === 'latest') {
+            return Number(b.dataset.latest) - Number(a.dataset.latest);
+          }
+          return a.dataset.title.localeCompare(b.dataset.title, 'id');
+        });
+
+        let visibleCount = 0;
+        sorted.forEach(function (card) {
+          grid.appendChild(card);
+          const matchesCat = activeCategory === 'all' || card.dataset.category === activeCategory;
+          const matchesQuery = !q || card.dataset.title.toLowerCase().includes(q) || card.textContent.toLowerCase().includes(q);
+          if (matchesCat && matchesQuery) {
+            card.classList.remove('hidden');
+            visibleCount++;
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+
+        if (visibleCount === 0) {
+          grid.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+        } else {
+          grid.classList.remove('hidden');
+          emptyState.classList.add('hidden');
+        }
+
+        if (activeCategory !== 'all' || q.length > 0) {
+          resetBtn.classList.remove('hidden');
+        } else {
+          resetBtn.classList.add('hidden');
+        }
+
+        resultsSummary.textContent = 'ARSIP ARTIKEL · ' + catLabels[activeCategory];
+      }
+
+      function syncSearch(val, src) {
+        query = val;
+        if (src !== heroInput) heroInput.value = val;
+        if (src !== toolbarInput) toolbarInput.value = val;
+        updateArticles();
+      }
+
+      heroInput.addEventListener('input', function (e) { syncSearch(e.target.value, heroInput); });
+      toolbarInput.addEventListener('input', function (e) { syncSearch(e.target.value, toolbarInput); });
+      heroForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      sortSelect.addEventListener('change', updateArticles);
+
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          activeCategory = chip.dataset.category;
+          chips.forEach(function (c) {
+            const selected = c.dataset.category === activeCategory;
+            c.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            c.className = selected
+              ? 'cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-primary text-on-primary border border-primary font-label text-label-md transition-colors duration-state-change'
+              : 'cat-chip shrink-0 inline-flex items-center px-3.5 py-2 rounded-sm bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-md hover:border-primary hover:text-on-surface transition-colors duration-state-change';
+          });
+          updateArticles();
+        });
+      });
+
+      function resetAll() {
+        activeCategory = 'all';
+        syncSearch('', null);
+        chips[0].click();
+      }
+
+      resetBtn.addEventListener('click', resetAll);
+      emptyResetBtn.addEventListener('click', resetAll);
+    })();
+  </script>
+
+
+</body></html>

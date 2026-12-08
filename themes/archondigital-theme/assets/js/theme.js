@@ -577,6 +577,20 @@
 		}
 	}
 
+	/**
+	 * 8. Progressive Enhancement: Auto-submit server-side sort selects (Articles / Products).
+	 */
+	function initAutoSubmitSelects() {
+		document.querySelectorAll( '[data-ad-auto-submit]' ).forEach( function ( selectEl ) {
+			selectEl.addEventListener( 'change', function () {
+				const form = selectEl.closest( 'form' );
+				if ( form ) {
+					form.submit();
+				}
+			} );
+		} );
+	}
+
 	initHeaderNavigation();
 	initArticleToc();
 	initPortfolioInteractions();
@@ -584,4 +598,5 @@
 	initPricingTabs();
 	initClientBriefPreview();
 	initPreviewFormNotice();
+	initAutoSubmitSelects();
 } )();

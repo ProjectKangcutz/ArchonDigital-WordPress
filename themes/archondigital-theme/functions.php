@@ -413,8 +413,13 @@ function get_icon_svg( string $name, int $size = 20, string $class = '' ): strin
 		'external'     => '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
 		'file-text'    => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
 		'play-circle'  => '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>',
+		'chevron-left' => '<path d="m15 18-6-6 6-6"/>',
 		'chevron-right'=> '<path d="m9 18 6-6-6-6"/>',
 		'chevron-down' => '<path d="m6 9 6 6 6-6"/>',
+		'search'       => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+		'search-off'   => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/>',
+		'bolt'         => '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+		'article'      => '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
 	);
 
 	$body = $paths[ $name ] ?? $paths['check-circle'];
@@ -616,3 +621,195 @@ function add_dashboard_body_class( array $classes ): array {
 	return $classes;
 }
 add_filter( 'body_class', __NAMESPACE__ . '\\add_dashboard_body_class' );
+
+/**
+ * Get validated sort option for the Editorial Journal (/articles/ and post archives).
+ *
+ * @return string 'latest' or 'title-asc'.
+ */
+function get_articles_sort_param(): string {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public archive sorting query param.
+	$raw = isset( $_GET['ad_sort'] ) ? sanitize_key( wp_unslash( (string) $_GET['ad_sort'] ) ) : 'latest';
+	return 'title-asc' === $raw ? 'title-asc' : 'latest';
+}
+
+/**
+ * Estimate factual reading time in minutes from real WordPress post content.
+ * Returns 0 when post content has no countable text so callers omit the badge.
+ *
+ * @param int|\WP_Post $post_or_id Post object or ID.
+ * @return int Reading time in minutes (>= 1) or 0 when unavailable.
+ */
+function get_reading_time_minutes( int|\WP_Post $post_or_id ): int {
+	$post_id = $post_or_id instanceof \WP_Post ? $post_or_id->ID : $post_or_id;
+	if ( $post_id <= 0 ) {
+		return 0;
+	}
+
+	$content = (string) get_post_field( 'post_content', $post_id );
+	$plain   = trim( wp_strip_all_tags( strip_shortcodes( $content ) ) );
+	if ( '' === $plain ) {
+		return 0;
+	}
+
+	$words = preg_split( '/\s+/u', $plain, -1, PREG_SPLIT_NO_EMPTY );
+	$count = is_array( $words ) ? count( $words ) : 0;
+	if ( $count <= 0 ) {
+		return 0;
+	}
+
+	return max( 1, (int) ceil( $count / 200 ) );
+}
+
+/**
+ * Resolve the Featured Article post ID (published sticky post first, else latest published post).
+ * Cached statically per request so pre_get_posts and templates always agree.
+ */
+function get_featured_article_id(): int {
+	static $cached_id = null;
+	if ( null !== $cached_id ) {
+		return $cached_id;
+	}
+
+	$sticky_ids = get_option( 'sticky_posts' );
+	if ( is_array( $sticky_ids ) && ! empty( $sticky_ids ) ) {
+		$sticky_ids = array_values( array_filter( array_map( 'absint', $sticky_ids ) ) );
+		if ( ! empty( $sticky_ids ) ) {
+			$sticky_query = new \WP_Query(
+				array(
+					'post_type'           => 'post',
+					'post_status'         => 'publish',
+					'post__in'            => $sticky_ids,
+					'posts_per_page'      => 1,
+					'orderby'             => 'date',
+					'order'               => 'DESC',
+					'ignore_sticky_posts' => true,
+					'fields'              => 'ids',
+					'no_found_rows'       => true,
+				)
+			);
+			if ( ! empty( $sticky_query->posts ) ) {
+				$cached_id = (int) $sticky_query->posts[0];
+				return $cached_id;
+			}
+		}
+	}
+
+	$latest_query = new \WP_Query(
+		array(
+			'post_type'           => 'post',
+			'post_status'         => 'publish',
+			'posts_per_page'      => 1,
+			'orderby'             => 'date',
+			'order'               => 'DESC',
+			'ignore_sticky_posts' => true,
+			'fields'              => 'ids',
+			'no_found_rows'       => true,
+		)
+	);
+
+	$cached_id = ! empty( $latest_query->posts ) ? (int) $latest_query->posts[0] : 0;
+	return $cached_id;
+}
+
+/**
+ * Determine whether the Editorial Journal should render the Featured Article hero card.
+ */
+function should_show_featured_article(): bool {
+	if ( is_category() || is_tag() || is_author() || is_date() || is_search() ) {
+		return false;
+	}
+
+	$is_journal_root = is_home() || is_page( 'articles' );
+	if ( ! $is_journal_root ) {
+		return false;
+	}
+
+	$paged = max( 1, absint( get_query_var( 'paged' ) ? get_query_var( 'paged' ) : ( get_query_var( 'page' ) ? get_query_var( 'page' ) : 1 ) ) );
+	if ( $paged > 1 ) {
+		return false;
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public archive filter inspection.
+	$search_q = isset( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) ) : '';
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public archive filter inspection.
+	$cat_q    = isset( $_GET['cat'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['cat'] ) ) ) : '';
+
+	if ( '' !== $search_q || '' !== $cat_q || 'latest' !== get_articles_sort_param() ) {
+		return false;
+	}
+
+	return get_featured_article_id() > 0;
+}
+
+/**
+ * Apply real WordPress sorting and featured-post deduplication on main blog/archive queries.
+ *
+ * @param \WP_Query $query Main WP_Query instance.
+ */
+function filter_articles_archive_query( \WP_Query $query ): void {
+	if ( is_admin() || ! $query->is_main_query() || $query->is_feed() ) {
+		return;
+	}
+
+	if ( function_exists( 'wp_is_serving_rest_request' ) && wp_is_serving_rest_request() ) {
+		return;
+	}
+
+	if ( $query->is_post_type_archive() || ( function_exists( 'is_woocommerce' ) && is_woocommerce() ) ) {
+		return;
+	}
+
+	$post_type_arg = $query->get( 'post_type' );
+	if ( 'product' === $post_type_arg || ( is_array( $post_type_arg ) && in_array( 'product', $post_type_arg, true ) ) ) {
+		return;
+	}
+
+	$is_article_archive = ( $query->is_home() && ! $query->is_front_page() )
+		|| $query->is_category()
+		|| $query->is_tag()
+		|| $query->is_author()
+		|| $query->is_date()
+		|| $query->is_search();
+
+	if ( ! $is_article_archive ) {
+		return;
+	}
+
+	$sort = get_articles_sort_param();
+	if ( 'title-asc' === $sort ) {
+		$query->set( 'orderby', 'title' );
+		$query->set( 'order', 'ASC' );
+		$query->set( 'ignore_sticky_posts', 1 );
+	}
+
+	// Exclude the featured post across unfiltered main journal pages so it is never duplicated.
+	if (
+		$query->is_home()
+		&& ! $query->is_category()
+		&& ! $query->is_tag()
+		&& ! $query->is_author()
+		&& ! $query->is_date()
+		&& ! $query->is_search()
+		&& 'latest' === $sort
+	) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public archive filter inspection.
+		$search_q = isset( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public archive filter inspection.
+		$cat_q    = isset( $_GET['cat'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['cat'] ) ) ) : '';
+
+		if ( '' === $search_q && '' === $cat_q ) {
+			$featured_id = get_featured_article_id();
+			if ( $featured_id > 0 ) {
+				$existing = $query->get( 'post__not_in' );
+				$excluded = is_array( $existing ) ? array_map( 'absint', $existing ) : array();
+				if ( ! in_array( $featured_id, $excluded, true ) ) {
+					$excluded[] = $featured_id;
+				}
+				$query->set( 'post__not_in', $excluded );
+				$query->set( 'ignore_sticky_posts', 1 );
+			}
+		}
+	}
+}
+add_action( 'pre_get_posts', __NAMESPACE__ . '\\filter_articles_archive_query' );
