@@ -303,6 +303,193 @@
 	}
 
 	/**
+	 * 6b. Live Contact Form submission via WordPress admin-ajax.php.
+	 */
+	function initContactForm() {
+		document.querySelectorAll( '[data-ad-contact-form]' ).forEach( function ( form ) {
+			const statusEl = form.querySelector( '[data-ad-contact-status]' );
+			const submitBtn = form.querySelector( '[data-ad-submit-btn]' );
+			let isSubmitting = false;
+
+			function clearErrors() {
+				form.querySelectorAll( '[aria-invalid="true"]' ).forEach( function ( el ) {
+					el.removeAttribute( 'aria-invalid' );
+				} );
+				form.querySelectorAll( '[data-ad-field-error]' ).forEach( function ( errEl ) {
+					errEl.textContent = '';
+					errEl.setAttribute( 'hidden', 'hidden' );
+				} );
+				if ( statusEl ) {
+					statusEl.textContent = '';
+					statusEl.className = 'ad-alert';
+					statusEl.setAttribute( 'hidden', 'hidden' );
+				}
+			}
+
+			const allowedFieldNames = new Set( [ 'name', 'email', 'subject', 'service', 'message' ] );
+
+			function setFieldError( fieldName, message ) {
+				if ( ! allowedFieldNames.has( fieldName ) ) {
+					return null;
+				}
+				const input = form.querySelector( '[name="' + fieldName + '"]' );
+				const errEl = form.querySelector( '[data-ad-field-error="' + fieldName + '"]' );
+				if ( input ) {
+					input.setAttribute( 'aria-invalid', 'true' );
+				}
+				if ( errEl ) {
+					errEl.textContent = message;
+					errEl.removeAttribute( 'hidden' );
+				}
+				return input;
+			}
+
+			function showStatus( type, message ) {
+				if ( ! statusEl ) {
+					return;
+				}
+				statusEl.className = 'ad-alert ' + ( 'success' === type ? 'ad-alert-success' : 'ad-alert-error' );
+				statusEl.textContent = message;
+				statusEl.removeAttribute( 'hidden' );
+			}
+
+			function getFieldValue( fieldName ) {
+				const el = form.querySelector( '[name="' + fieldName + '"]' );
+				return el && typeof el.value === 'string' ? el.value.trim() : '';
+			}
+
+			function validateClientSide() {
+				const errors = {};
+				const nameVal = getFieldValue( 'name' );
+				const emailVal = getFieldValue( 'email' );
+				const subjectVal = getFieldValue( 'subject' );
+				const messageVal = getFieldValue( 'message' );
+
+				if ( nameVal.length < 2 ) {
+					errors.name = 'Nama lengkap wajib diisi (minimal 2 karakter).';
+				}
+				if ( ! /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test( emailVal ) ) {
+					errors.email = 'Masukkan alamat email yang valid.';
+				}
+				if ( subjectVal.length < 3 ) {
+					errors.subject = 'Subjek pesan wajib diisi (minimal 3 karakter).';
+				}
+				if ( messageVal.length < 10 ) {
+					errors.message = 'Pesan wajib diisi (minimal 10 karakter).';
+				}
+				return errors;
+			}
+
+			form.addEventListener( 'submit', async function ( event ) {
+				event.preventDefault();
+				if ( isSubmitting ) {
+					return;
+				}
+
+				clearErrors();
+
+				const clientErrors = validateClientSide();
+				const clientErrorKeys = Object.keys( clientErrors );
+				if ( clientErrorKeys.length > 0 ) {
+					let firstInvalid = null;
+					clientErrorKeys.forEach( function ( key ) {
+						const fieldEl = setFieldError( key, clientErrors[ key ] );
+						if ( ! firstInvalid && fieldEl ) {
+							firstInvalid = fieldEl;
+						}
+					} );
+					showStatus( 'error', 'Mohon lengkapi seluruh kolom wajib dengan format yang benar.' );
+					if ( firstInvalid ) {
+						firstInvalid.focus();
+					} else if ( statusEl ) {
+						statusEl.focus();
+					}
+					return;
+				}
+
+				const actionUrl = form.getAttribute( 'action' ) || '';
+				if ( ! actionUrl ) {
+					showStatus( 'error', 'Endpoint formulir tidak tersedia. Silakan hubungi kami melalui WhatsApp resmi.' );
+					return;
+				}
+
+				isSubmitting = true;
+				const defaultLabel = submitBtn ? ( submitBtn.getAttribute( 'data-label-default' ) || 'Kirim Pesan' ) : 'Kirim Pesan';
+				const sendingLabel = submitBtn ? ( submitBtn.getAttribute( 'data-label-sending' ) || 'Mengirim...' ) : 'Mengirim...';
+				if ( submitBtn ) {
+					submitBtn.disabled = true;
+					submitBtn.textContent = sendingLabel;
+				}
+
+				try {
+					const response = await fetch( actionUrl, {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: {
+							Accept: 'application/json',
+							'X-Requested-With': 'XMLHttpRequest',
+						},
+						body: new FormData( form ),
+					} );
+
+					let payload = null;
+					try {
+						payload = await response.json();
+					} catch ( parseErr ) {
+						payload = null;
+					}
+
+					if ( response.ok && payload && payload.success ) {
+						form.reset();
+						showStatus(
+							'success',
+							payload.data && payload.data.message
+								? String( payload.data.message )
+								: 'Terima kasih, pesan Anda telah berhasil dikirim.'
+						);
+						if ( statusEl ) {
+							statusEl.focus();
+						}
+					} else {
+						const data = payload && payload.data ? payload.data : {};
+						let firstServerInvalid = null;
+						if ( data.errors && typeof data.errors === 'object' ) {
+							Object.keys( data.errors ).forEach( function ( key ) {
+								const fieldEl = setFieldError( key, String( data.errors[ key ] ) );
+								if ( ! firstServerInvalid && fieldEl ) {
+									firstServerInvalid = fieldEl;
+								}
+							} );
+						}
+						showStatus(
+							'error',
+							data.message
+								? String( data.message )
+								: 'Maaf, pesan Anda belum dapat dikirim saat ini. Silakan coba beberapa saat lagi.'
+						);
+						if ( firstServerInvalid ) {
+							firstServerInvalid.focus();
+						} else if ( statusEl ) {
+							statusEl.focus();
+						}
+					}
+				} catch ( networkErr ) {
+					showStatus( 'error', 'Terjadi kendala koneksi saat mengirim pesan. Silakan coba lagi atau hubungi WhatsApp resmi.' );
+					if ( statusEl ) {
+						statusEl.focus();
+					}
+				} finally {
+					isSubmitting = false;
+					if ( submitBtn ) {
+						submitBtn.disabled = false;
+						submitBtn.textContent = defaultLabel;
+					}
+				}
+			} );
+		} );
+	}
+
+	/**
 	 * 7. Header Navigation: Desktop Dropdown (Hover/Click/Keyboard) & Mobile Drawer.
 	 */
 	function initHeaderNavigation() {
@@ -598,5 +785,6 @@
 	initPricingTabs();
 	initClientBriefPreview();
 	initPreviewFormNotice();
+	initContactForm();
 	initAutoSubmitSelects();
 } )();

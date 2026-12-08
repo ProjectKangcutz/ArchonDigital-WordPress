@@ -3,7 +3,7 @@
  * Title: Halaman Kontak & Konsultasi
  * Slug: archondigital-theme/contact-section
  * Categories: archondigital-pages
- * Description: Informasi saluran resmi ArchonDigital tanpa kontak fiktif, disertai pratinjau formulir konsultasi.
+ * Description: Informasi saluran resmi ArchonDigital dan formulir kontak aktif untuk pengiriman pesan melalui email.
  *
  * @package ArchonDigital\Theme
  */
@@ -47,7 +47,7 @@ $icon_file_text = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' ) ? \Arc
 
 				<h1 class="ad-hero-title ad-contact-hero__title"><?php echo esc_html__( 'Kontak & Diskusi Teknis', 'archondigital-theme' ); ?></h1>
 
-				<p class="ad-hero-subtitle ad-contact-hero__subtitle"><?php echo esc_html__( 'Saluran komunikasi resmi ArchonDigital dan pratinjau formulir konsultasi awal.', 'archondigital-theme' ); ?></p>
+				<p class="ad-hero-subtitle ad-contact-hero__subtitle"><?php echo esc_html__( 'Saluran komunikasi resmi ArchonDigital dan formulir konsultasi awal untuk proyek website Anda.', 'archondigital-theme' ); ?></p>
 
 				<div class="ad-hero-actions">
 					<?php if ( '' !== $whatsapp_url ) : ?>
@@ -196,46 +196,123 @@ $icon_file_text = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' ) ? \Arc
 			</section>
 
 			<section id="formulir-kontak" class="ad-card ad-contact-card" aria-labelledby="ad-contact-form-heading">
-				<p class="ad-mono-meta ad-contact-eyebrow"><?php echo esc_html__( 'PRATINJAU ANTARMUKA FORMULIR', 'archondigital-theme' ); ?></p>
+				<p class="ad-mono-meta ad-contact-eyebrow"><?php echo esc_html__( 'KIRIM PESAN LANGSUNG', 'archondigital-theme' ); ?></p>
 				<h2 id="ad-contact-form-heading" class="ad-contact-card__title"><?php echo esc_html__( 'Formulir Konsultasi Awal', 'archondigital-theme' ); ?></h2>
-				<div class="ad-alert ad-alert-info ad-contact-notice">
-					<strong><?php echo esc_html__( 'Catatan Teknis Tahap 3:', 'archondigital-theme' ); ?></strong>
-					<?php echo esc_html__( 'Formulir ini menampilkan struktur antarmuka visual dan belum terhubung ke layanan pengiriman email atau penyimpanan basis data.', 'archondigital-theme' ); ?>
-				</div>
+				<p class="ad-contact-card__desc"><?php echo esc_html__( 'Sampaikan kebutuhan website atau pertanyaan teknis Anda. Pesan akan diteruskan ke tim ArchonDigital melalui email.', 'archondigital-theme' ); ?></p>
 
-				<form data-ad-preview-form novalidate class="ad-contact-form">
+				<form
+					data-ad-contact-form
+					method="post"
+					action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
+					novalidate
+					class="ad-contact-form"
+				>
+					<input type="hidden" name="action" value="archondigital_submit_contact" />
+					<?php wp_nonce_field( 'ad_contact_submit', 'ad_contact_nonce', false ); ?>
+
+					<div class="ad-contact-hp" aria-hidden="true">
+						<label for="ad-contact-hp-website"><?php echo esc_html__( 'Situs Web Perusahaan', 'archondigital-theme' ); ?></label>
+						<input id="ad-contact-hp-website" name="ad_company_website" type="text" value="" tabindex="-1" autocomplete="off" />
+					</div>
+
 					<div class="ad-contact-form__row">
 						<div class="ad-form-field">
-							<label for="ad-contact-name" class="ad-form-label"><?php echo esc_html__( 'Nama Lengkap', 'archondigital-theme' ); ?></label>
-							<input id="ad-contact-name" name="name" type="text" class="ad-input" placeholder="<?php echo esc_attr__( 'Nama Anda', 'archondigital-theme' ); ?>" />
+							<label for="ad-contact-name" class="ad-form-label">
+								<?php echo esc_html__( 'Nama Lengkap', 'archondigital-theme' ); ?><span class="ad-required-mark" aria-hidden="true">*</span>
+							</label>
+							<input
+								id="ad-contact-name"
+								name="name"
+								type="text"
+								class="ad-input"
+								required
+								aria-required="true"
+								minlength="2"
+								maxlength="100"
+								autocomplete="name"
+								placeholder="<?php echo esc_attr__( 'Nama Anda', 'archondigital-theme' ); ?>"
+							/>
+							<p class="ad-field-error" data-ad-field-error="name" hidden></p>
 						</div>
 
 						<div class="ad-form-field">
-							<label for="ad-contact-email" class="ad-form-label"><?php echo esc_html__( 'Alamat Email', 'archondigital-theme' ); ?></label>
-							<input id="ad-contact-email" name="email" type="email" class="ad-input" placeholder="nama@perusahaan.co.id" />
+							<label for="ad-contact-email" class="ad-form-label">
+								<?php echo esc_html__( 'Alamat Email', 'archondigital-theme' ); ?><span class="ad-required-mark" aria-hidden="true">*</span>
+							</label>
+							<input
+								id="ad-contact-email"
+								name="email"
+								type="email"
+								class="ad-input"
+								required
+								aria-required="true"
+								maxlength="150"
+								autocomplete="email"
+								placeholder="nama@perusahaan.co.id"
+							/>
+							<p class="ad-field-error" data-ad-field-error="email" hidden></p>
+						</div>
+					</div>
+
+					<div class="ad-contact-form__row">
+						<div class="ad-form-field">
+							<label for="ad-contact-subject" class="ad-form-label">
+								<?php echo esc_html__( 'Subjek', 'archondigital-theme' ); ?><span class="ad-required-mark" aria-hidden="true">*</span>
+							</label>
+							<input
+								id="ad-contact-subject"
+								name="subject"
+								type="text"
+								class="ad-input"
+								required
+								aria-required="true"
+								minlength="3"
+								maxlength="150"
+								placeholder="<?php echo esc_attr__( 'Contoh: Konsultasi pembuatan website bisnis', 'archondigital-theme' ); ?>"
+							/>
+							<p class="ad-field-error" data-ad-field-error="subject" hidden></p>
+						</div>
+
+						<div class="ad-form-field">
+							<label for="ad-contact-service" class="ad-form-label"><?php echo esc_html__( 'Topik Layanan (Opsional)', 'archondigital-theme' ); ?></label>
+							<select id="ad-contact-service" name="service" class="ad-select">
+								<option value=""><?php echo esc_html__( 'Pilih Topik Layanan (Opsional)', 'archondigital-theme' ); ?></option>
+								<option value="umkm-landing"><?php echo esc_html__( 'Website UMKM & Landing Page', 'archondigital-theme' ); ?></option>
+								<option value="company-profile"><?php echo esc_html__( 'Company Profile', 'archondigital-theme' ); ?></option>
+								<option value="ecommerce"><?php echo esc_html__( 'Website E-Commerce', 'archondigital-theme' ); ?></option>
+								<option value="custom-web"><?php echo esc_html__( 'Custom Web Development', 'archondigital-theme' ); ?></option>
+							</select>
+							<p class="ad-field-error" data-ad-field-error="service" hidden></p>
 						</div>
 					</div>
 
 					<div class="ad-form-field">
-						<label for="ad-contact-service" class="ad-form-label"><?php echo esc_html__( 'Topik Layanan', 'archondigital-theme' ); ?></label>
-						<select id="ad-contact-service" name="service" class="ad-select">
-							<option value="umkm-landing"><?php echo esc_html__( 'Website UMKM & Landing Page', 'archondigital-theme' ); ?></option>
-							<option value="company-profile"><?php echo esc_html__( 'Company Profile', 'archondigital-theme' ); ?></option>
-							<option value="ecommerce"><?php echo esc_html__( 'Website E-Commerce', 'archondigital-theme' ); ?></option>
-							<option value="custom-web"><?php echo esc_html__( 'Custom Web Development', 'archondigital-theme' ); ?></option>
-						</select>
+						<label for="ad-contact-message" class="ad-form-label">
+							<?php echo esc_html__( 'Pesan', 'archondigital-theme' ); ?><span class="ad-required-mark" aria-hidden="true">*</span>
+						</label>
+						<textarea
+							id="ad-contact-message"
+							name="message"
+							rows="5"
+							class="ad-textarea"
+							required
+							aria-required="true"
+							minlength="10"
+							maxlength="3000"
+							placeholder="<?php echo esc_attr__( 'Tuliskan kebutuhan website, pertanyaan teknis, atau target waktu Anda...', 'archondigital-theme' ); ?>"
+						></textarea>
+						<p class="ad-field-error" data-ad-field-error="message" hidden></p>
 					</div>
 
-					<div class="ad-form-field">
-						<label for="ad-contact-message" class="ad-form-label"><?php echo esc_html__( 'Ringkasan Kebutuhan', 'archondigital-theme' ); ?></label>
-						<textarea id="ad-contact-message" name="message" rows="4" class="ad-textarea" placeholder="<?php echo esc_attr__( 'Ceritakan tujuan website atau kendala teknis yang ingin didiskusikan...', 'archondigital-theme' ); ?>"></textarea>
-					</div>
+					<button
+						type="submit"
+						class="ad-btn ad-btn-primary ad-contact-submit"
+						data-ad-submit-btn
+						data-label-default="<?php echo esc_attr__( 'Kirim Pesan', 'archondigital-theme' ); ?>"
+						data-label-sending="<?php echo esc_attr__( 'Mengirim...', 'archondigital-theme' ); ?>"
+					><?php echo esc_html__( 'Kirim Pesan', 'archondigital-theme' ); ?></button>
 
-					<button type="submit" class="ad-btn ad-btn-primary ad-contact-submit"><?php echo esc_html__( 'Pratinjau Pengiriman (Belum Aktif)', 'archondigital-theme' ); ?></button>
-
-					<div data-ad-form-status class="ad-alert ad-alert-warning" tabindex="-1" hidden>
-						<?php echo esc_html__( 'Pengiriman belum aktif pada Tahap 3 karena endpoint backend/plugin belum dipasang. Tidak ada data yang dikirim atau disimpan.', 'archondigital-theme' ); ?>
-					</div>
+					<div data-ad-contact-status class="ad-alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
 				</form>
 			</section>
 		</div>

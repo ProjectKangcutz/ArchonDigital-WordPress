@@ -2997,3 +2997,47 @@ header:has(> .ad-site-header),
 		width: auto;
 	}
 }
+
+.ad-contact-submit:disabled {
+	opacity: 0.72;
+	cursor: wait;
+}
+
+.ad-contact-hp {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+.ad-required-mark {
+	color: #b91c1c;
+	margin-left: 3px;
+}
+
+.ad-field-error {
+	margin: 2px 0 0;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+	font-weight: 500;
+	color: #b91c1c;
+}
+
+.ad-contact-form .ad-input[aria-invalid="true"],
+.ad-contact-form .ad-select[aria-invalid="true"],
+.ad-contact-form .ad-textarea[aria-invalid="true"] {
+	border-color: #b91c1c;
+}
+
+.ad-alert-success {
+	color: #065f46;
+	background-color: #ecfdf5;
+	border: 1px solid #a7f3d0;
+}
+
+.ad-alert-error {
+	color: #991b1b;
+	background-color: #fef2f2;
+	border: 1px solid #fecaca;
+}

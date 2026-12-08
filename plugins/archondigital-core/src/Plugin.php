@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace ArchonDigital\Core;
 
 use ArchonDigital\Core\Admin\AdminMenu;
+use ArchonDigital\Core\Contact\ContactModule;
 use ArchonDigital\Core\Portfolio\PortfolioModule;
 use ArchonDigital\Core\WooCommerce\WooCommerceModule;
 
@@ -64,6 +65,7 @@ final class Plugin {
 
 		( new PortfolioModule() )->register();
 		( new WooCommerceModule() )->register();
+		( new ContactModule() )->register();
 
 		if ( is_admin() ) {
 			( new AdminMenu() )->register();

@@ -774,12 +774,13 @@ function render_shop_header( string $mode = 'archive' ): void {
 			}
 		}
 
-		ob_start();
-		woocommerce_taxonomy_archive_description();
-		woocommerce_product_archive_description();
-		$wc_desc = trim( (string) ob_get_clean() );
-		if ( '' !== $wc_desc ) {
-			$desc = wp_strip_all_tags( $wc_desc );
+		if ( is_product_category() || is_product_tag() ) {
+			ob_start();
+			woocommerce_taxonomy_archive_description();
+			$wc_desc = trim( (string) ob_get_clean() );
+			if ( '' !== $wc_desc ) {
+				$desc = wp_strip_all_tags( $wc_desc );
+			}
 		}
 	}
 
