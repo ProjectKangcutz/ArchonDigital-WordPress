@@ -508,7 +508,7 @@
 		const drawerCloseBtn = header.querySelector( '[data-ad-nav-close]' );
 		const backdrop = header.querySelector( '[data-ad-nav-backdrop]' );
 		const dropdowns = Array.from( header.querySelectorAll( '[data-ad-dropdown]' ) );
-		const desktopQuery = window.matchMedia( '(min-width: 1024px)' );
+		const desktopQuery = window.matchMedia( '(min-width: 1200px)' );
 		let lockedScrollY = 0;
 
 		function isDesktop() {
@@ -836,13 +836,31 @@
 		} );
 	}
 
-	initHeaderNavigation();
-	initArticleToc();
-	initPortfolioInteractions();
-	initServiceFilters();
-	initPricingTabs();
-	initClientBriefPreview();
-	initPreviewFormNotice();
-	initContactForm();
-	initAutoSubmitSelects();
+	function initAll() {
+		[
+			initHeaderNavigation,
+			initArticleToc,
+			initPortfolioInteractions,
+			initServiceFilters,
+			initPricingTabs,
+			initClientBriefPreview,
+			initPreviewFormNotice,
+			initContactForm,
+			initAutoSubmitSelects,
+		].forEach( function ( fn ) {
+			try {
+				fn();
+			} catch ( err ) {
+				if ( window.console && typeof window.console.error === 'function' ) {
+					window.console.error( '[ArchonDigital Theme]', err );
+				}
+			}
+		} );
+	}
+
+	if ( 'loading' === document.readyState ) {
+		document.addEventListener( 'DOMContentLoaded', initAll );
+	} else {
+		initAll();
+	}
 } )();

@@ -82,6 +82,24 @@ function get_google_fonts_url(): string {
 }
 
 /**
+ * Build cache-busted asset version string using file modification time when available.
+ *
+ * @param string $relative_path Path relative to theme root.
+ * @param string $base_version  Fallback theme version.
+ */
+function get_asset_version( string $relative_path, string $base_version ): string {
+	$full_path = get_theme_file_path( $relative_path );
+	if ( is_string( $full_path ) && file_exists( $full_path ) ) {
+		$mtime = filemtime( $full_path );
+		if ( false !== $mtime ) {
+			return $base_version . '.' . (string) $mtime;
+		}
+	}
+
+	return $base_version;
+}
+
+/**
  * Enqueue frontend theme styles and progressive enhancement scripts.
  */
 function enqueue_assets(): void {
@@ -101,21 +119,21 @@ function enqueue_assets(): void {
 		'archondigital-theme-style',
 		get_stylesheet_uri(),
 		array( 'archondigital-google-fonts' ),
-		$theme_version
+		get_asset_version( 'style.css', $theme_version )
 	);
 
 	wp_enqueue_style(
 		'archondigital-theme-enhancements',
 		get_theme_file_uri( 'assets/css/theme.css' ),
 		array( 'archondigital-theme-style' ),
-		$theme_version
+		get_asset_version( 'assets/css/theme.css', $theme_version )
 	);
 
 	wp_enqueue_script(
 		'archondigital-theme-script',
 		get_theme_file_uri( 'assets/js/theme.js' ),
 		array(),
-		$theme_version,
+		get_asset_version( 'assets/js/theme.js', $theme_version ),
 		array(
 			'strategy'  => 'defer',
 			'in_footer' => true,
@@ -125,10 +143,11 @@ function enqueue_assets(): void {
 add_action( 'wp_enqueue_scripts', __NAMESPACE__ . '\\enqueue_assets' );
 
 /**
- * Mark document root as JS-enabled early to avoid FOUC while preserving no-JS navigation fallback.
+ * Mark document root as JS-enabled early and provide a noscript-only mobile nav fallback.
  */
 function print_js_detection_class(): void {
 	echo "<script>document.documentElement.classList.add('archondigital-js-ready');</script>\n";
+	echo "<noscript><style>@media (max-width:1199px){.ad-nav-toggle,.ad-nav-drawer-header,.ad-nav-backdrop{display:none!important}.ad-site-header .ad-header-inner{flex-wrap:wrap;padding:8px 0}.ad-primary-nav{display:block!important;position:static!important;order:3;flex:1 0 100%;background:transparent!important;border:0!important;border-top:1px solid var(--ad-border,#e2e8f0)!important;box-shadow:none!important;max-height:none!important;padding:8px 0 2px!important;margin-top:4px}.ad-nav-list{flex-direction:row!important;flex-wrap:wrap;gap:4px 10px}.ad-nav-item{width:auto!important}.ad-nav-link{width:auto!important;color:var(--ad-slate,#44474d)!important;padding:8px 10px!important}.ad-nav-item--has-dropdown:hover>.ad-nav-submenu,.ad-nav-item--has-dropdown:focus-within>.ad-nav-submenu{display:flex!important}.ad-nav-sublink{color:var(--ad-slate,#44474d)!important}}</style></noscript>\n";
 }
 add_action( 'wp_head', __NAMESPACE__ . '\\print_js_detection_class', 1 );
 
