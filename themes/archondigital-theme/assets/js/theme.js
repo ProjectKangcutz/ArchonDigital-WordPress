@@ -498,23 +498,64 @@
 			return;
 		}
 
+		if ( 'true' === header.getAttribute( 'data-ad-nav-ready' ) ) {
+			return;
+		}
+		header.setAttribute( 'data-ad-nav-ready', 'true' );
+
 		const nav = header.querySelector( '[data-ad-primary-nav]' );
 		const navToggle = header.querySelector( '[data-ad-nav-toggle]' );
+		const drawerCloseBtn = header.querySelector( '[data-ad-nav-close]' );
 		const backdrop = header.querySelector( '[data-ad-nav-backdrop]' );
 		const dropdowns = Array.from( header.querySelectorAll( '[data-ad-dropdown]' ) );
 		const desktopQuery = window.matchMedia( '(min-width: 1024px)' );
+		let lockedScrollY = 0;
 
 		function isDesktop() {
 			return desktopQuery.matches;
 		}
 
-		function setNavDrawerState( open ) {
+		function lockBodyScroll() {
+			if ( document.documentElement.classList.contains( 'ad-nav-open' ) ) {
+				return;
+			}
+			lockedScrollY = window.scrollY || window.pageYOffset || 0;
+			document.body.style.top = '-' + lockedScrollY + 'px';
+			document.documentElement.classList.add( 'ad-nav-open' );
+		}
+
+		function unlockBodyScroll() {
+			if ( ! document.documentElement.classList.contains( 'ad-nav-open' ) ) {
+				return;
+			}
+			const prevBehavior = document.documentElement.style.scrollBehavior;
+			document.documentElement.style.scrollBehavior = 'auto';
+			document.documentElement.classList.remove( 'ad-nav-open' );
+			document.body.style.top = '';
+			window.scrollTo( 0, lockedScrollY );
+			document.documentElement.style.scrollBehavior = prevBehavior;
+		}
+
+		function safeFocus( el ) {
+			if ( ! el || typeof el.focus !== 'function' ) {
+				return;
+			}
+			try {
+				el.focus( { preventScroll: true } );
+			} catch ( err ) {
+				el.focus();
+			}
+		}
+
+		function setNavDrawerState( open, options ) {
+			const opts = options || {};
 			if ( ! nav || ! navToggle ) {
 				return;
 			}
 
 			const openLabel = navToggle.getAttribute( 'data-label-open' ) || 'Buka menu navigasi';
 			const closeLabel = navToggle.getAttribute( 'data-label-close' ) || 'Tutup menu navigasi';
+			const wasOpen = nav.classList.contains( 'is-menu-open' );
 
 			nav.classList.toggle( 'is-menu-open', open );
 			navToggle.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
@@ -529,6 +570,7 @@
 			}
 
 			if ( open && ! isDesktop() ) {
+				lockBodyScroll();
 				dropdowns.forEach( function ( dropdown ) {
 					if ( 'true' === dropdown.getAttribute( 'data-ad-has-active-child' ) ) {
 						const toggle = dropdown.querySelector( '[data-ad-dropdown-toggle]' );
@@ -538,6 +580,19 @@
 						}
 					}
 				} );
+				if ( ! wasOpen && opts.focusDrawer ) {
+					const firstFocusable = nav.querySelector( 'a.ad-nav-link, button.ad-nav-dropdown-toggle, [data-ad-nav-close]' );
+					if ( firstFocusable ) {
+						window.requestAnimationFrame( function () {
+							safeFocus( firstFocusable );
+						} );
+					}
+				}
+			} else {
+				unlockBodyScroll();
+				if ( wasOpen && opts.restoreFocus ) {
+					safeFocus( navToggle );
+				}
 			}
 		}
 
@@ -690,13 +745,19 @@
 		if ( navToggle && nav ) {
 			navToggle.addEventListener( 'click', function () {
 				const willOpen = ! nav.classList.contains( 'is-menu-open' );
-				setNavDrawerState( willOpen );
+				setNavDrawerState( willOpen, { focusDrawer: willOpen, restoreFocus: ! willOpen } );
+			} );
+		}
+
+		if ( drawerCloseBtn ) {
+			drawerCloseBtn.addEventListener( 'click', function () {
+				setNavDrawerState( false, { restoreFocus: true } );
 			} );
 		}
 
 		if ( backdrop ) {
 			backdrop.addEventListener( 'click', function () {
-				setNavDrawerState( false );
+				setNavDrawerState( false, { restoreFocus: true } );
 			} );
 		}
 
@@ -741,10 +802,7 @@
 			} );
 
 			if ( ! closedAnyDropdown && nav && nav.classList.contains( 'is-menu-open' ) ) {
-				setNavDrawerState( false );
-				if ( navToggle ) {
-					navToggle.focus();
-				}
+				setNavDrawerState( false, { restoreFocus: true } );
 			}
 		} );
 

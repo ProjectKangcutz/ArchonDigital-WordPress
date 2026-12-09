@@ -125,6 +125,14 @@ function enqueue_assets(): void {
 add_action( 'wp_enqueue_scripts', __NAMESPACE__ . '\\enqueue_assets' );
 
 /**
+ * Mark document root as JS-enabled early to avoid FOUC while preserving no-JS navigation fallback.
+ */
+function print_js_detection_class(): void {
+	echo "<script>document.documentElement.classList.add('archondigital-js-ready');</script>\n";
+}
+add_action( 'wp_head', __NAMESPACE__ . '\\print_js_detection_class', 1 );
+
+/**
  * Register custom block pattern categories for ArchonDigital.
  */
 function register_pattern_categories(): void {

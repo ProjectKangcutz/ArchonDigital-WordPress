@@ -46,7 +46,7 @@ $chev_icon  = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
 		<!-- wp:html -->
 		<a class="ad-brand-link" href="<?php echo esc_url( home_url( '/' ) ); ?>">
 			<span class="ad-brand-mark" aria-hidden="true"><?php echo $brand_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped static SVG helper. ?></span>
-			<span><?php echo esc_html( get_bloginfo( 'name' ) ? get_bloginfo( 'name' ) : 'ArchonDigital' ); ?></span>
+			<span class="ad-brand-text"><?php echo esc_html( get_bloginfo( 'name' ) ? get_bloginfo( 'name' ) : 'ArchonDigital' ); ?></span>
 		</a>
 
 		<nav
@@ -55,6 +55,21 @@ $chev_icon  = function_exists( 'ArchonDigital\\Theme\\get_icon_svg' )
 			aria-label="<?php echo esc_attr__( 'Navigasi utama', 'archondigital-theme' ); ?>"
 			data-ad-primary-nav
 		>
+			<div class="ad-nav-drawer-header">
+				<span class="ad-nav-drawer-title"><?php echo esc_html__( 'Menu Navigasi', 'archondigital-theme' ); ?></span>
+				<button
+					type="button"
+					class="ad-nav-drawer-close"
+					aria-label="<?php echo esc_attr__( 'Tutup menu navigasi', 'archondigital-theme' ); ?>"
+					data-ad-nav-close
+				>
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<line x1="18" y1="6" x2="6" y2="18"></line>
+						<line x1="6" y1="6" x2="18" y2="18"></line>
+					</svg>
+				</button>
+			</div>
+
 			<ul class="ad-nav-list" role="list">
 				<?php foreach ( $nav_items as $item ) : ?>
 					<?php
